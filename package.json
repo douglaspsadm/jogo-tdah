@@ -1,0 +1,10 @@
+{
+  "name": "jogo-tdah",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jogo digital neuroafirmativo e baseado em evidências para apoio ao foco, funções executivas e regulação emocional no TDAH.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

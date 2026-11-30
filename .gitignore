@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build & dist
+dist/
+build/
+.vite/
+
+# Local tools & caches
+graphify-out/
+.context-mode/
+.cache/
+*.log
+.DS_Store
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Large media / temporary recordings
+*.mp4
+*.mov
+*.mkv
+tmp/
