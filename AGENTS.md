@@ -16,6 +16,11 @@ Desenvolver um jogo digital neuroafirmativo, offline-first, baseado em evidênci
 4. **Dosagem Saudável:** micro-missões de 3–5 minutos com encerramento gentil (*wrap-up*) e teto diário configurável para prevenir hiperestimulação e *Internet Gaming Disorder* (IGD).
 5. **Privacidade e Offline-First:** zero cadastro obrigatório, armazenamento 100% local (IndexedDB/localStorage), zero envio de dados pessoais ou áudio infantil à nuvem, zero *chatbot* aberto de IA para menores.
 
+## 1.1 Avaliação Obrigatória de Novas Ideias (`guardiao-padrao-ouro`)
+Antes de implementar qualquer nova mecânica, sistema de progressão, personalização ou conteúdo sugerido:
+- Aplique o protocolo do agente `.agents/agents/guardiao-padrao-ouro.md` e da skill `.agents/skills/auditoria-padrao-ouro/SKILL.md`.
+- Emita sempre um veredito explícito (**✅ APROVADA**, **⚠️ APROVADA COM GUARDRAILS** ou **🚫 RECUSADA**) cruzando a ideia com as 5 pesquisas (`docs/pesquisas/01..05`), W3C COGA e o marco legal brasileiro.
+
 ## 2. Stack de Economia de Tokens (`perf-stack`)
 1. **Retomada rápida:** leia `STATE.md` primeiro ao iniciar qualquer sessão para recuperar o contexto sem varrer o repositório.
 2. **Ferramentas:** garanta `rtk`, `graphify`, `context-mode` e `headroom` em `$HOME/.local/bin`; se faltarem, rode `bash scripts/setup-perf-tools.sh`.
