@@ -1309,3 +1309,61 @@ input:focus-visible {
     animation: none;
   }
 }
+
+/* === TELA DE CELEBRAÇÃO / ENCERRAMENTO === */
+.card--celebration {
+  text-align: center;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.card--celebration[data-kind='adult'] {
+  text-align: left;
+  border-color: rgba(100, 116, 139, 0.25);
+}
+
+.celebration-guardian {
+  margin: 1rem auto 0.75rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.celebration-guardian img {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.14));
+  animation: celebration-float 4s ease-in-out infinite;
+}
+
+@keyframes celebration-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.celebration-meta {
+  font-size: 0.92rem;
+  color: var(--muted, #475569);
+  margin: 0.25rem 0 1rem;
+}
+
+.celebration-next {
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: rgba(14, 165, 233, 0.08);
+  border: 1px solid rgba(14, 165, 233, 0.22);
+  font-weight: 600;
+}
+
+[data-low-stim='true'] .celebration-guardian img {
+  animation: none;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration-guardian img {
+    animation: none;
+  }
+}

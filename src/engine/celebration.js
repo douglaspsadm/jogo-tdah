@@ -1,0 +1,98 @@
+import { getBossSpriteConfig } from './sprites.js';
+import { getWorldMeta, getWorldNumberForStage, STAGES_PER_WORLD } from './worldmap.js';
+
+const BOSS_SPRITE_PATHS = {
+  bossVagalume: './src/assets/boss-vagalume.png',
+  bossManta: './src/assets/boss-manta.png',
+  bossPrisma: './src/assets/boss-prisma.png',
+};
+
+/**
+ * Resolve os dados da tela de celebração/encerramento conforme:
+ * - Tipo A: Missão concluída (padrão)
+ * - Tipo B: Mundo concluído (5ª fase do mundo)
+ * - Tipo C: Sessão encerrada voluntariamente (completedFully === false)
+ * - Tipo D: Experiência adulta (profileId === 'adults')
+ */
+export function buildCelebrationViewModel({
+  profileId = 'kids',
+  stage = 1,
+  stageTitle = '',
+  completedFully = true,
+  unlockedItem = null,
+}) {
+  const worldNumber = getWorldNumberForStage(stage);
+  const stageInWorld = ((Math.max(1, stage) - 1) % STAGES_PER_WORLD) + 1;
+  const isWorldComplete = completedFully && stageInWorld === STAGES_PER_WORLD;
+  const worldInfo = getWorldMeta(worldNumber);
+  const nextWorldInfo = getWorldMeta(worldNumber + 1);
+  const bossConfig = getBossSpriteConfig(worldNumber);
+  const guardianSrc = BOSS_SPRITE_PATHS[bossConfig.key] || BOSS_SPRITE_PATHS.bossVagalume;
+
+  // Tipo C — Sessão encerrada voluntariamente (sempre respeitoso, nunca fracasso)
+  if (!completedFully) {
+    return {
+      kind: 'voluntary',
+      pill: profileId === 'adults' ? 'Sessão finalizada' : 'Pausa segura',
+      title: 'Sessão encerrada.',
+      subtitle:
+        profileId === 'adults'
+          ? 'Registro de atividade salvo localmente. Você pode retomar quando desejar.'
+          : 'Está tudo bem parar por aqui. Seu progresso já salvo continua seguro.',
+      meta: `${worldInfo.name} · Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
+      unlockText: null,
+      nextDestination: null,
+      guardianSrc: null,
+      guardianAlt: '',
+      primaryActionLabel: 'Ver resumo da sessão',
+    };
+  }
+
+  // Tipo D — Experiência adulta (minimalista e informativa)
+  if (profileId === 'adults') {
+    return {
+      kind: 'adult',
+      pill: isWorldComplete ? `Capítulo ${worldNumber} concluído` : 'Sessão finalizada',
+      title: isWorldComplete ? `${worldInfo.name} concluído.` : 'Sessão finalizada.',
+      subtitle: isWorldComplete
+        ? `Registro de atividade completo. Próximo capítulo disponível: ${nextWorldInfo.name}.`
+        : 'Registro de atividade disponível no resumo da sessão.',
+      meta: `${worldInfo.name} · Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
+      unlockText: unlockedItem ? `Desbloqueado: ${unlockedItem.label}` : null,
+      nextDestination: isWorldComplete ? `Próximo destino: ${nextWorldInfo.name}` : null,
+      guardianSrc,
+      guardianAlt: bossConfig.name,
+      primaryActionLabel: 'Ver registro da sessão',
+    };
+  }
+
+  // Tipo B — Mundo concluído (5ª fase do mundo)
+  if (isWorldComplete) {
+    return {
+      kind: 'world',
+      pill: `Mundo ${worldNumber} concluído`,
+      title: `${worldInfo.name} voltou a brilhar!`,
+      subtitle: `Você completou as 5 fases deste capítulo e alcançou ${bossConfig.name}.`,
+      meta: `Capítulo ${worldNumber} · ${worldInfo.name}`,
+      unlockText: unlockedItem ? `Recompensa da expedição: ${unlockedItem.label}` : null,
+      nextDestination: `Uma nova expedição aguarda em ${nextWorldInfo.name}.`,
+      guardianSrc,
+      guardianAlt: bossConfig.name,
+      primaryActionLabel: 'Ver resumo da sessão',
+    };
+  }
+
+  // Tipo A — Missão concluída
+  return {
+    kind: 'mission',
+    pill: 'Missão concluída',
+    title: 'Você conseguiu!',
+    subtitle: `Guardião alcançado! Mais uma etapa da sua expedição em ${worldInfo.name} concluída.`,
+    meta: `Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
+    unlockText: unlockedItem ? `Desbloqueado: ${unlockedItem.label}` : null,
+    nextDestination: null,
+    guardianSrc,
+    guardianAlt: bossConfig.name,
+    primaryActionLabel: 'Ver resumo da sessão',
+  };
+}

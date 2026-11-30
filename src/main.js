@@ -13,6 +13,7 @@ import {
   switchCrewMember,
 } from './engine/crew.js';
 import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
+import { buildCelebrationViewModel } from './engine/celebration.js';
 import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './engine/memory.js';
 import { aggregateProgress, buildProgressSvg, parseBackupJson } from './engine/progress.js';
 import {
@@ -63,12 +64,24 @@ const screens = {
   energy: document.getElementById('screen-energy'),
   prep: document.getElementById('screen-prep'),
   game: document.getElementById('screen-game'),
+  celebration: document.getElementById('screen-celebration'),
   summary: document.getElementById('screen-summary'),
   memory: document.getElementById('screen-memory'),
   progress: document.getElementById('screen-progress'),
 };
 
 const el = {
+  celebrationCard: document.getElementById('celebration-card'),
+  celebrationPill: document.getElementById('celebration-pill'),
+  celebrationGuardianWrap: document.getElementById('celebration-guardian-wrap'),
+  celebrationGuardianImg: document.getElementById('celebration-guardian-img'),
+  celebrationTitle: document.getElementById('celebration-title'),
+  celebrationSubtitle: document.getElementById('celebration-subtitle'),
+  celebrationMeta: document.getElementById('celebration-meta'),
+  celebrationUnlock: document.getElementById('celebration-unlock'),
+  celebrationNext: document.getElementById('celebration-next'),
+  btnCelebrationSummary: document.getElementById('btn-celebration-summary'),
+  btnCelebrationMap: document.getElementById('btn-celebration-map'),
   topbar: document.getElementById('topbar'),
   crewExistingWrap: document.getElementById('crew-existing-wrap'),
   crewListHome: document.getElementById('crew-list-home'),
@@ -808,13 +821,69 @@ function startMission() {
       }
       recordCompletedSession(store, result);
       saveStore(store);
-      renderSummary(result, unlockedItem);
-      showScreen('summary');
+      renderCelebration(result, stageConfig.title, unlockedItem);
+      showScreen('celebration');
     },
   });
 
   engine.start();
 }
+
+let pendingSummaryState = null;
+
+function renderCelebration(result, stageTitle = '', unlockedItem = null) {
+  pendingSummaryState = { result, unlockedItem };
+  const vm = buildCelebrationViewModel({
+    profileId: result.profileId || currentProfile.id,
+    stage: result.stage,
+    stageTitle,
+    completedFully: result.completedFully,
+    unlockedItem,
+  });
+
+  el.celebrationCard.dataset.kind = vm.kind;
+  el.celebrationPill.textContent = vm.pill;
+  el.celebrationTitle.textContent = vm.title;
+  el.celebrationSubtitle.textContent = vm.subtitle;
+  el.celebrationMeta.textContent = vm.meta;
+
+  if (vm.guardianSrc) {
+    el.celebrationGuardianWrap.hidden = false;
+    el.celebrationGuardianImg.src = vm.guardianSrc;
+    el.celebrationGuardianImg.alt = vm.guardianAlt;
+  } else {
+    el.celebrationGuardianWrap.hidden = true;
+    el.celebrationGuardianImg.removeAttribute('src');
+    el.celebrationGuardianImg.alt = '';
+  }
+
+  if (vm.unlockText) {
+    el.celebrationUnlock.hidden = false;
+    el.celebrationUnlock.textContent = vm.unlockText;
+  } else {
+    el.celebrationUnlock.hidden = true;
+  }
+
+  if (vm.nextDestination) {
+    el.celebrationNext.hidden = false;
+    el.celebrationNext.textContent = vm.nextDestination;
+  } else {
+    el.celebrationNext.hidden = true;
+  }
+
+  el.btnCelebrationSummary.textContent = vm.primaryActionLabel;
+}
+
+el.btnCelebrationSummary?.addEventListener('click', () => {
+  if (!pendingSummaryState) return;
+  renderSummary(pendingSummaryState.result, pendingSummaryState.unlockedItem);
+  showScreen('summary');
+});
+
+el.btnCelebrationMap?.addEventListener('click', () => {
+  renderPrepScreen();
+  showScreen('prep');
+});
 
 function renderSummary(result, unlockedItem = null) {
   const s = result.summary;
@@ -832,10 +901,11 @@ function renderSummary(result, unlockedItem = null) {
   // Mostra uma Descoberta/Curiosidade curada ligada aos interesses do jogador!
   showFreshCuriosity('summary');
 
+  const fmtPct = (v) => (typeof v === 'number' ? `${v}%` : 'Dados insuficientes');
   const cards = [
-    { val: `${s.navigationAccuracy}%`, label: 'Fluxo na Trilha' },
-    { val: `${s.selectiveAttention}%`, label: 'Atenção Seletiva' },
-    { val: `${s.impulseControl}%`, label: 'Controle do Impulso' },
+    { val: fmtPct(s.navigationAccuracy), label: 'Fluxo na Trilha' },
+    { val: fmtPct(s.selectiveAttention), label: 'Atenção Seletiva' },
+    { val: fmtPct(s.impulseControl), label: 'Controle do Impulso' },
     { val: `${s.peakSpeedRatio.toFixed(1)}x`, label: 'Pico de Ritmo' },
   ];
 
