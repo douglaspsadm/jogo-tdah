@@ -130,4 +130,13 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
   - 4 cenários originais 16:9 em WebP otimizado (`src/assets/biomes/biome-{river,clouds,forest,nebula}-bg.webp`, 30–81 KB cada), com ~55% centrais calmos e detalhes nas margens, sem pista, nave, Guardião, UI ou texto.
   - Refatoração de `FocusGameEngine.render()` (`src/engine/game.js`) em camadas explícitas (fundo WebP com *cover* proporcional ou fallback procedural → pista central limpa semitransparente → elementos dinâmicos), preservando a paisagem estática no modo de baixo estímulo (`lowStim`) e `prefers-reduced-motion` sem partículas nem `speedLines`.
   - Pré-carregamento assíncrono em `src/engine/sprites.js`, precache offline em `sw.js` (`v13`) e catálogo atualizado em `docs/guia-de-assets-visuais.md`.
+- **Nova Identidade dos Quatro Guardiões (Etapa 7):**
+  - 4 Guardiões distintos para os 4 Mundos: `boss-vagalume` (Vale dos Vagalumes), `boss-manta` (Ilhas das Nuvens), `boss-forest` (novo sprite 512×512 RGBA para Bosque dos Ventos) e `boss-prisma` (Nebulosa Calma), mantendo retrocompatibilidade com nomes legados e chave `bossCaptures`.
+  - 4 retratos dedicados 512×512 RGBA (`src/assets/guardians/guardian-{vagalume,manta,forest,prism}-portrait.png`) integrados na tela de celebração (`src/engine/celebration.js`) e em cache offline (`sw.js` `v14+`).
+  - Linguagem acolhedora de encontro/conexão/sintonia e efeitos suaves em `triggerBossCaptureFx()`, `renderBoss()` e feixe harmônico (`game.js`), sem flashes intensos nem partículas no modo baixo estímulo.
+- **Sistema de Personalização Desacoplado (Etapa 8):**
+  - Separação explícita de `originalBiome`, `selectedBiome`, `selectedCraft` e `worldGuardian` (`resolveMissionCustomization()` em `src/engine/campaign.js` e `FocusGameEngine` em `src/engine/game.js`), preservando o Guardião do mundo mesmo ao trocar o cenário.
+  - Seletor rápido de bioma e nave desbloqueados antes de qualquer fase disponível, com botão **"Restaurar bioma original do mundo"** e persistência local sem alterar o progresso da campanha (`src/engine/storage.js`).
+- **Validação Final e Documentação Completa (Etapa 9):**
+  - Integridade 100% verificada entre `src/` e `sw.js` (`v15`), 56/56 testes automatizados passando e validação responsiva em navegador headless (Desktop, Mobile Retrato e Mobile Paisagem), documentados em `docs/plano-de-validacao.md` e `docs/guia-de-assets-visuais.md`.
 

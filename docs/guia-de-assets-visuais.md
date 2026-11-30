@@ -254,23 +254,24 @@ Manter a tabela abaixo atualizada. Um arquivo só deve receber status `PRODUÇÃ
 
 | Arquivo | Categoria | Dimensões | Origem/autor | Licença/autorização | Status | Observações |
 |---|---|---:|---|---|---|---|
-| `biome-river-bg.webp` | Fundo do bioma rio | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Sem pista ou UI. |
-| `biome-clouds-bg.webp` | Fundo do bioma nuvens | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Centro com baixa complexidade. |
-| `biome-forest-bg.webp` | Fundo do bioma floresta | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Vegetação nas laterais. |
-| `biome-nebula-bg.webp` | Fundo do bioma nebulosa | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Sem cintilação intensa. |
-| `nave-casco.png` | Nave | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Parte da nave. |
-| `nave-cupula.png` | Nave | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Parte da nave. |
-| `nave-fogo.png` | Nave | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Efeito/parte da nave. |
-| `piloto-raposa.png` | Piloto | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Sprite de piloto. |
-| `piloto-golfinho.png` | Piloto | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Sprite de piloto. |
-| `piloto-coruja.png` | Piloto | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Sprite de piloto. |
-| `boss-vagalume.png` | Guardião/gameplay | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Conferir mapeamento. |
-| `boss-manta.png` | Guardião/gameplay | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Conferir mapeamento. |
-| `boss-prisma.png` | Guardião/gameplay | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Conferir mapeamento. |
-| `guardian-vagalume-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Separado do sprite de gameplay. |
-| `guardian-manta-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Separado do sprite de gameplay. |
-| `guardian-floresta-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Confirmar se há guardião próprio. |
-| `guardian-prisma-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Separado do sprite de gameplay. |
+| `src/assets/biomes/biome-river-bg.webp` | Fundo do bioma rio | 1920×1080 | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 40.3 KB; sem pista ou UI; cache `v15`. |
+| `src/assets/biomes/biome-clouds-bg.webp` | Fundo do bioma nuvens | 1920×1080 | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 44.2 KB; centro calmo; cache `v15`. |
+| `src/assets/biomes/biome-forest-bg.webp` | Fundo do bioma floresta | 1920×1080 | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 80.9 KB; vegetação nas laterais; cache `v15`. |
+| `src/assets/biomes/biome-nebula-bg.webp` | Fundo do bioma nebulosa | 1920×1080 | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 30.0 KB; sem cintilação intensa; cache `v15`. |
+| `src/assets/nave-casco.png` | Nave | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Camada base da nave; cache `v15`. |
+| `src/assets/nave-cupula.png` | Nave | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Camada de vidro/cúpula; cache `v15`. |
+| `src/assets/nave-fogo.png` | Nave | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Camada de propulsor; cache `v15`. |
+| `src/assets/piloto-raposa.png` | Piloto | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Sprite de piloto; cache `v15`. |
+| `src/assets/piloto-golfinho.png` | Piloto | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Sprite de piloto; cache `v15`. |
+| `src/assets/piloto-coruja.png` | Piloto | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Sprite de piloto; cache `v15`. |
+| `src/assets/boss-vagalume.png` | Guardião/gameplay | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Mundo 1 (nome legado preservado); cache `v15`. |
+| `src/assets/boss-manta.png` | Guardião/gameplay | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Mundo 2 (nome legado preservado); cache `v15`. |
+| `src/assets/boss-forest.png` | Guardião/gameplay | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Mundo 3 (Bosque dos Ventos); 245.2 KB; cache `v15`. |
+| `src/assets/boss-prisma.png` | Guardião/gameplay | 256×256 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Mundo 4 (nome legado preservado); cache `v15`. |
+| `src/assets/guardians/guardian-vagalume-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 188.8 KB; Mundo 1; cache `v15`. |
+| `src/assets/guardians/guardian-manta-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 99.6 KB; Mundo 2; cache `v15`. |
+| `src/assets/guardians/guardian-forest-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 365.5 KB; Mundo 3; cache `v15`. |
+| `src/assets/guardians/guardian-prism-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 233.4 KB; Mundo 4; cache `v15`. |
 
 ### Status permitidos para o catálogo
 

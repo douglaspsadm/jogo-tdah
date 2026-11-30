@@ -249,7 +249,7 @@ A documentação deve descrever o produto que realmente existe, não apenas a in
 
 ## 7. Status Consolidado de Auditoria e Execução (30/11/2026 — `feat/desenvolvimento`)
 
-Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 47/47 passando):
+Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 56/56 passando):
 
 | Etapa | Escopo | Parecer Padrão Ouro | Estado Real |
 |---|---|---|---|
@@ -260,6 +260,6 @@ Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real veri
 | **Etapa 4** | Identidade adolescente (15–17) e adulta (18+ "Foco & Clareza") + confirmação não destrutiva de `adults` legados | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage4_profiles_migration.test.mjs`, `sw.js` `v11`) |
 | **Etapa 5** | Novo painel de evolução modularizado (`src/ui/progress-panel.js`): Expedição vs. Sessões, `n/N` + RT±var + `d'` educacional, gráfico 3 séries (calibração 75–85%) e reflexão opcional restrita a 18+ local | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage5_progress_panel.test.mjs`, `sw.js` `v12`) |
 | **Etapa 6** | Evolução visual híbrida dos 4 biomas (4 WebPs 1920×1080 leves + refatoração de camadas em `game.js` + paisagem estática no baixo estímulo + fallback procedural) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage6_biomes.test.mjs`, `sw.js` `v13`) |
-| **Etapa 7** | Evolução visual e narrativa dos 4 Guardiões (incluindo Bosque + retratos de celebração + conexão suave) | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |
-| **Etapa 8** | Personalização desacoplada (`originalBiome`, `selectedBiome`, `selectedCraft`, `worldGuardian`) + restaurar bioma original | **✅ APROVADA** | **Aprovada — pendente** |
-| **Etapa 9** | Validação final (automatizada + manual/visual) e revisão documental completa | — | **Pendente** |
+| **Etapa 7** | Nova identidade dos 4 Guardiões (`boss-forest.png` 512×512 RGBA + 4 retratos dedicados `guardian-*-portrait.png` 512×512 RGBA + efeitos suaves de conexão/sintonia sem flashes) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage7_guardians.test.mjs`, `sw.js` `v14`) |
+| **Etapa 8** | Personalização desacoplada (`originalBiome`, `selectedBiome`, `selectedCraft`, `worldGuardian`) + seletor rápido antes de qualquer fase + botão "Restaurar bioma original do mundo" | **✅ APROVADA** | **Implementada** (`tests/stage8_customization.test.mjs`, `sw.js` `v15`) |
+| **Etapa 9** | Validação final (56/56 testes automatizados + auditoria 100% do `sw.js` + validação responsiva em navegador headless) e documentação completa | — | **Concluída** (`tests/stage9_validation.test.mjs`) |

@@ -378,3 +378,22 @@ Para cada etapa ou conjunto coerente de alterações:
 Uma mudança está pronta quando o comportamento foi testado, os dados permanecem íntegros, a experiência continua acessível, os assets têm procedência conhecida, o funcionamento offline foi preservado quando aplicável e a documentação descreve com honestidade o que foi feito.
 
 **O jogador não precisa provar que consegue continuar. O jogo precisa oferecer uma experiência que faça sentido enquanto ele está aqui.**
+
+---
+
+## 13. Registro de Execução — Validação Final (Etapa 9 · 30/11/2026)
+
+### O que foi executado e verificado
+1. **Suíte automatizada (`npm test`):** **56/56 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`, `tests/stage8_customization.test.mjs`, `tests/stage9_validation.test.mjs`).
+2. **Integridade do Service Worker (`sw.js` `trilha-do-foco-v15`):** 35/35 arquivos de `src/` + `index.html`, `manifest.webmanifest` e `./` presentes no precache; 0 caminhos quebrados; limpeza de caches antigos validada no evento `activate`.
+3. **Validação responsiva e funcional em navegador real (Google Chrome headless via Playwright contra `scripts/serve.mjs`):**
+   - **Desktop (`1280×800`):** fluxo completo (criação de tripulante → check-in de energia → mapa → início de missão → alternância de Modo Baixo Estímulo → teclado `ArrowRight` + `Escape` para Pausa Segura), `0` erros de página (`pageerror`), `0` overflow horizontal.
+   - **Mobile Retrato (`390×844`):** fluxo completo validado, `0` erros de página, `0` overflow horizontal.
+   - **Mobile Paisagem (`844×390`):** fluxo completo validado, `0` erros de página, `0` overflow horizontal.
+   - *Observação honesta:* o navegador registrou 404 automático para `/favicon.ico` (recurso opcional não declarado em `<head>`), sem impacto em nenhum asset do jogo.
+
+### O que NÃO foi executado nesta etapa (pendências para ciclos futuros)
+1. **Testes presenciais de usabilidade com usuários reais** (crianças 7–10, adolescentes 11–17, adultos 18+ e pessoas com daltonismo/baixa visão).
+2. **Testes em aparelhos móveis físicos** (sensação tátil de toque, desempenho térmico/FPS em Android de entrada real, acelerômetro/inclinação real e instalação PWA offline em modo avião no celular).
+3. **Estudos científicos de eficácia:** este documento e a suíte automatizada validam qualidade técnica e ergonomia, **não** demonstram eficácia clínica ou terapêutica.
+

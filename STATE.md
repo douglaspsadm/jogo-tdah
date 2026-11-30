@@ -4,16 +4,17 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `main` protegida).
-- **Marco atual:** **Etapas 0 a 8 concluídas e validadas.** Pronto para iniciar a **Etapa 9** (Validação Final e Documentação Completa).
+- **Marco atual:** **Todas as Etapas 0 a 9 concluídas e validadas** em `feat/desenvolvimento`, prontas para revisão do usuário (push e merge na `main` aguardam autorização explícita).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v15` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js`, os 10 PNGs de sprites, os 4 retratos dedicados dos Guardiões e os 4 fundos de bioma WebP).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v15` (100% dos 35 arquivos de `src/` + raiz em precache, 0 caminhos quebrados, limpeza de caches antigos no `activate`).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
-- **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
+- **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte (toda a arte em produção é original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **54/54 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`, `tests/stage8_customization.test.mjs`).
+- `npm test`: **56/56 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`, `tests/stage8_customization.test.mjs`, `tests/stage9_validation.test.mjs`).
+- **Validação responsiva em Google Chrome headless (Playwright contra `scripts/serve.mjs`):** Desktop `1280×800`, Mobile Retrato `390×844` e Mobile Paisagem `844×390` — fluxo completo (tripulação → energia → mapa → gameplay → baixo estímulo → teclado `ArrowRight` + `Escape` Pausa Segura) com `0` erros de página e `0` overflow horizontal.
 
-## Etapas Concluídas (0 a 8)
+## Etapas Concluídas (0 a 9)
 - [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
 - [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
   - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
@@ -47,16 +48,11 @@
 - [x] **Etapa 8 — Sistema de Personalização Desacoplado:**
   - `resolveMissionCustomization()` (`src/engine/campaign.js`) e `FocusGameEngine` (`src/engine/game.js`) desacoplam explicitamente `originalBiome`, `selectedBiome`, `selectedCraft` e `worldGuardian` (preservando o Guardião do mundo mesmo ao trocar o cenário).
   - Seletor rápido de bioma (`#quick-biome-bar`) e nave antes de qualquer fase disponível, botão **"Restaurar bioma original do mundo"** (`#btn-restore-original-biome` e `#btn-settings-restore-biome`), persistência local sem alterar progresso (`setCustomBiome`, `restoreOriginalBiome`, `setCustomCraft` em `storage.js`) e `tests/stage8_customization.test.mjs`.
+- [x] **Etapa 9 — Validação Final e Documentação Completa:**
+  - `docs/plano-de-validacao.md`, `docs/guia-de-assets-visuais.md`, `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md` revisados e sincronizados.
+  - Auditoria automatizada de 100% do `sw.js` (`tests/stage9_validation.test.mjs`) e validação responsiva em Google Chrome headless (Desktop, Mobile Retrato e Mobile Paisagem).
 
----
-
-## Checklist Obrigatório da Etapa Final (9)
-
-> **Regra para qualquer agente:** execute **uma etapa por vez**, nesta ordem exata. Antes de marcar uma etapa como concluída: (1) rode `npm test`, (2) atualize `sw.js` sempre que adicionar arquivos/assets novos, (3) atualize `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`, e (4) crie commits pequenos e descritivos apenas em `feat/desenvolvimento`. **Nunca** inicie a etapa seguinte se houver falha na anterior.
-
-### [ ] Etapa 9 — Validação Final e Documentação Completa (`docs/`, `sw.js`, `STATE.md`, testes)
-- [ ] Criar `docs/plano-de-validacao.md` (distinguindo testes de usabilidade de estudos científicos de eficácia).
-- [ ] Finalizar `docs/guia-de-assets-visuais.md` (origem, dimensões, formato, licença, estado e dependências de todos os assets).
-- [ ] Atualizar `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`.
-- [ ] Validar `sw.js` (todos os arquivos e assets em cache, sem resíduos de versões antigas).
-- [ ] Executar `npm test` completo e realizar validação visual/responsiva real (Desktop, mobile retrato/paisagem, baixo estímulo, teclado) reportando honestamente o que foi e o que não foi executado.
+## Próximos Passos (Aguardando Autorização do Usuário)
+1. Revisar os commits locais em `feat/desenvolvimento` e autorizar `git push origin feat/desenvolvimento` (e eventual PR/merge para `main`).
+2. Realizar testes presenciais em celulares reais (toque, inclinação, PWA offline em modo avião) e sessões de usabilidade com participantes das 4 faixas etárias.
+3. Opcional: adicionar `favicon.ico` / ícone SVG para eliminar o 404 automático de favicon no console do navegador.
