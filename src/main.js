@@ -154,6 +154,7 @@ const el = {
   btnResume: document.getElementById('btn-resume'),
   btnFinishEarly: document.getElementById('btn-finish-early'),
 
+  summaryPill: document.getElementById('summary-pill'),
   summaryTitle: document.getElementById('summary-title'),
   summarySubtitle: document.getElementById('summary-subtitle'),
   summaryUnlock: document.getElementById('summary-unlock'),
@@ -823,6 +824,7 @@ function startMission() {
       saveStore(store);
       renderCelebration(result, stageConfig.title, unlockedItem);
       showScreen('celebration');
+      el.celebrationTitle?.focus();
     },
   });
 
@@ -885,13 +887,52 @@ el.btnCelebrationMap?.addEventListener('click', () => {
   showScreen('prep');
 });
 
+function buildMetricCardNode({ val, label, sub = '' }) {
+  const card = document.createElement('div');
+  card.className = 'metric-card';
+
+  const valEl = document.createElement('div');
+  valEl.className = 'metric-card__val';
+  valEl.textContent = val;
+
+  const labelEl = document.createElement('div');
+  labelEl.className = 'metric-card__label';
+  labelEl.textContent = label;
+
+  card.append(valEl, labelEl);
+
+  if (sub) {
+    const subEl = document.createElement('div');
+    subEl.className = 'metric-card__sub';
+    subEl.textContent = sub;
+    card.appendChild(subEl);
+  }
+  return card;
+}
+
 function renderSummary(result, unlockedItem = null) {
   const s = result.summary;
-  el.summaryTitle.textContent = currentProfile.copy.finishTitle;
-  el.summarySubtitle.textContent = currentProfile.copy.finishSubtitle;
+  const isVoluntary = result.completedFully === false;
+
+  if (el.summaryPill) {
+    el.summaryPill.textContent = isVoluntary
+      ? 'Sessão encerrada'
+      : currentProfile.id === 'adults'
+        ? 'Registro de atividade'
+        : 'Missão concluída';
+  }
+
+  if (isVoluntary) {
+    el.summaryTitle.textContent = 'Resumo da sessão encerrada';
+    el.summarySubtitle.textContent =
+      'Você parou no seu ritmo. Seu progresso anterior continua salvo localmente.';
+  } else {
+    el.summaryTitle.textContent = currentProfile.copy.finishTitle;
+    el.summarySubtitle.textContent = currentProfile.copy.finishSubtitle;
+  }
   el.summaryTip.textContent = currentProfile.copy.dailyTip;
 
-  if (unlockedItem) {
+  if (unlockedItem && !isVoluntary) {
     el.summaryUnlock.hidden = false;
     el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${store.currentStage} no Mapa.`;
   } else {
@@ -902,32 +943,46 @@ function renderSummary(result, unlockedItem = null) {
   showFreshCuriosity('summary');
 
   const fmtPct = (v) => (typeof v === 'number' ? `${v}%` : 'Dados insuficientes');
+  const navSub =
+    typeof s.zonesTotal === 'number' && s.zonesTotal > 0
+      ? `${s.zonesHit ?? 0} de ${s.zonesTotal} portais`
+      : 'Sem portais observados';
+  const targetSub =
+    typeof s.targetsShown === 'number' && s.targetsShown > 0
+      ? `${s.hits ?? 0} de ${s.targetsShown} alvos`
+      : 'Sem alvos observados';
+  const impulseSub =
+    typeof s.distractorsShown === 'number' && s.distractorsShown > 0
+      ? `${s.correctRejections ?? 0} de ${s.distractorsShown} distratores`
+      : 'Sem distratores observados';
+
   const cards = [
-    { val: fmtPct(s.navigationAccuracy), label: 'Fluxo na Trilha' },
-    { val: fmtPct(s.selectiveAttention), label: 'Atenção Seletiva' },
-    { val: fmtPct(s.impulseControl), label: 'Controle do Impulso' },
-    { val: `${s.peakSpeedRatio.toFixed(1)}x`, label: 'Pico de Ritmo' },
+    { val: fmtPct(s.navigationAccuracy), label: 'Fluxo na Trilha', sub: navSub },
+    { val: fmtPct(s.selectiveAttention), label: 'Atenção Seletiva', sub: targetSub },
+    { val: fmtPct(s.impulseControl), label: 'Controle do Impulso', sub: impulseSub },
+    { val: `${s.peakSpeedRatio.toFixed(1)}x`, label: 'Pico de Ritmo', sub: 'Ajuste adaptativo da sessão' },
   ];
 
   if (s.bossCaptures > 0) {
-    cards.push({ val: `${s.bossCaptures}`, label: 'Guardiões Alcançados' });
+    cards.push({ val: `${s.bossCaptures}`, label: 'Guardiões Alcançados', sub: 'Marcos concluídos na trilha' });
   }
   if (currentProfile.showReactionMs && s.avgReactionMs !== null) {
-    cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação' });
+    const rtSub =
+      typeof s.rtVariabilityMs === 'number'
+        ? `Tempo médio ao alvo (variação ±${s.rtVariabilityMs} ms)`
+        : 'Tempo médio de resposta ao alvo';
+    cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação', sub: rtSub });
   }
   if (currentProfile.id === 'adults' && s.dPrime !== null) {
-    cards.push({ val: `${s.dPrime.toFixed(2)}`, label: "Discriminação (d')" });
+    cards.push({
+      val: `${s.dPrime.toFixed(2)}`,
+      label: "Discriminação (d')",
+      sub: 'Separação entre alvos e distratores (métrica educacional)',
+    });
   }
 
-  el.summaryMetrics.innerHTML = cards
-    .map(
-      (c) => `
-      <div class="metric-card">
-        <div class="metric-card__val">${c.val}</div>
-        <div class="metric-card__label">${c.label}</div>
-      </div>`
-    )
-    .join('');
+  el.summaryMetrics.innerHTML = '';
+  cards.forEach((c) => el.summaryMetrics.appendChild(buildMetricCardNode(c)));
 
   updateDosageBanner(el.summaryDosage);
 }
@@ -1182,15 +1237,8 @@ function renderProgressPanel() {
     kpis.push({ val: agg.avgDPrime.toFixed(2), label: "d' Médio" });
   }
 
-  el.progressKpis.innerHTML = kpis
-    .map(
-      (k) => `
-      <div class="metric-card">
-        <div class="metric-card__val">${k.val}</div>
-        <div class="metric-card__label">${k.label}</div>
-      </div>`
-    )
-    .join('');
+  el.progressKpis.innerHTML = '';
+  kpis.forEach((k) => el.progressKpis.appendChild(buildMetricCardNode(k)));
 
   el.progressChart.innerHTML = buildProgressSvg(agg.trendPoints);
 
