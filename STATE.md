@@ -20,5 +20,4 @@
 - `npm test` (19 testes unitários e de estrutura passando).
 
 ## Próximos Passos
-1. Validação visual responsiva (Mobile + Desktop) e polimento fino pós-teste do usuário.
-2. Novas ideias do usuário avaliadas sempre pelo agente `guardiao-padrao-ouro`.
+1: Seguir o desenvolvimento na Brach de desenvolvimento: https://github.com/douglaspsadm/jogo-tdah/tree/feat/desenvolvimento
