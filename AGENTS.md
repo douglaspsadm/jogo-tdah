@@ -56,6 +56,7 @@ Antes de implementar qualquer nova mecânica, sistema de progressão, personaliz
    - Não incluir alterações do usuário que não pertençam à tarefa e não usar `git add .` indiscriminadamente quando houver alterações alheias.
 5. **Push, publicação e integração:**
    - Na branch `feat/desenvolvimento`, o `git push origin feat/desenvolvimento` é **permitido** após concluir e validar as etapas (sempre com os commits assinados pelo usuário original configurado acima).
+   - **Espelho obrigatório no Google Drive (`Jogo Atual`):** sempre que um `git push` for realizado, subir/atualizar os arquivos do projeto também na pasta do Google Drive **[Jogo Atual](https://drive.google.com/drive/folders/14rYZ9kgX3rPkC81xBG5PJTzpm-UjhOFn)** (ID: `14rYZ9kgX3rPkC81xBG5PJTzpm-UjhOFn`), preservando a estrutura de diretórios do repositório (atualizando arquivos existentes com `gdrive mutate update` e enviando novos com `gdrive mutate upload`, excluindo `.git/` e `node_modules/`).
    - `git push` para a `main`, `git push --all`, `git push --tags` e `merge` na `main` exigem **autorização explícita** do usuário.
 6. **Segurança do histórico:**
    - Não executar sem autorização explícita: `git reset --hard`, `git push --force`, `git push --force-with-lease`, rebase que reescreva histórico compartilhado, exclusão de branches remotas, exclusão de commits ou operações que descartem alterações locais.
