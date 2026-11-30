@@ -71,152 +71,223 @@ export const CRAFT_SKINS = [
   },
 ];
 
+const WORLD_DEFINITIONS = [
+  {
+    worldNumber: 1,
+    worldName: 'Vale dos Vagalumes',
+    originalBiome: 'river',
+    guardianKey: 'boss-vagalume',
+  },
+  {
+    worldNumber: 2,
+    worldName: 'Ilhas das Nuvens',
+    originalBiome: 'clouds',
+    guardianKey: 'boss-manta',
+  },
+  {
+    worldNumber: 3,
+    worldName: 'Bosque dos Ventos',
+    originalBiome: 'forest',
+    guardianKey: 'boss-prisma',
+  },
+  {
+    worldNumber: 4,
+    worldName: 'Nebulosa Calma',
+    originalBiome: 'nebula',
+    guardianKey: 'boss-vagalume',
+  },
+];
+
+// Arco pedagógico de 5 etapas por mundo (hipótese de UX alinhada à escada adaptativa 75%–85%)
+const STAGE_ARCHETYPES = [
+  {
+    stageInWorld: 1,
+    gameplayGoal: 'Ambientação no cenário, navegação visuomotora e atenção seletiva estável',
+  },
+  {
+    stageInWorld: 2,
+    gameplayGoal: 'Atenção sustentada e calibração gradual de ritmo',
+  },
+  {
+    stageInWorld: 3,
+    gameplayGoal: 'Mudança anunciada de foco com flexibilidade cognitiva',
+  },
+  {
+    stageInWorld: 4,
+    gameplayGoal: 'Consolidação de trocas anunciadas e controle inibitório',
+  },
+  {
+    stageInWorld: 5,
+    gameplayGoal: 'Integração das habilidades e encontro com o Guardião do Mundo',
+  },
+];
+
 const FIXED_STAGES = {
   // Mundo 1 · Vale dos Vagalumes (Fases 1–5)
   1: {
     title: 'Fase 1 · Primeiro Voo',
-    description: 'Escolha 1 símbolo-alvo e mantenha o foco do início ao fim.',
+    narrativeGoal: 'Despertar a travessia pelo Vale dos Vagalumes.',
+    description: 'Escolha 1 símbolo-alvo e familiarize-se com a navegação e os controles.',
     ruleSwitches: 0,
     speedScale: 1.0,
     unlock: { type: 'craft', id: 'comet', label: 'Nave Cometa' },
   },
   2: {
-    title: 'Fase 2 · Caça ao Guardião',
-    description: 'Foco único com ritmo mais rápido para alcançar o Guardião.',
+    title: 'Fase 2 · Correnteza Serena',
+    narrativeGoal: 'Seguir o brilho calmo das margens até o horizonte.',
+    description: 'Prática de atenção sustentada com foco único e adaptação gradual.',
     ruleSwitches: 0,
-    speedScale: 1.06,
-    unlock: { type: 'biome', id: 'clouds', label: 'Bioma: Trilha das Nuvens' },
+    speedScale: 1.03,
+    unlock: { type: 'biome', id: 'clouds', label: 'Bioma: Ilhas das Nuvens' },
   },
   3: {
     title: 'Fase 3 · Troca de Foco',
-    description: 'Novidade: o símbolo-alvo muda 1 vez durante a fase!',
+    narrativeGoal: 'Acompanhar o primeiro sinal luminoso do vale.',
+    description: 'Primeira mudança anunciada de foco durante a travessia.',
     ruleSwitches: 1,
-    speedScale: 1.12,
+    speedScale: 1.06,
     unlock: { type: 'biome', id: 'forest', label: 'Bioma: Bosque dos Ventos' },
   },
   4: {
     title: 'Fase 4 · Mente Flexível',
-    description: '2 trocas de foco anunciadas + aceleração progressiva.',
+    narrativeGoal: 'Manter a clareza enquanto a rota muda duas vezes.',
+    description: 'Consolidação com 2 trocas anunciadas de foco e controle inibitório.',
     ruleSwitches: 2,
-    speedScale: 1.18,
+    speedScale: 1.09,
     unlock: { type: 'craft', id: 'aurora', label: 'Nave Aurora' },
   },
   5: {
     title: 'Fase 5 · Guardião do Vale',
-    description: 'Marco final do Mundo 1: 2 trocas de foco e encontro com o Guardião.',
+    narrativeGoal: 'Alcançar o Guardião dos Vagalumes e iluminar o capítulo.',
+    description: 'Integração do Mundo 1: 2 trocas anunciadas e encontro com o Guardião.',
     ruleSwitches: 2,
-    speedScale: 1.22,
+    speedScale: 1.12,
     unlock: { type: 'biome', id: 'nebula', label: 'Bioma: Nebulosa Calma' },
   },
 
   // Mundo 2 · Ilhas das Nuvens (Fases 6–10)
   6: {
     title: 'Fase 6 · Vento nas Nuvens',
-    description: 'Entrada no Mundo 2 com 2 trocas de foco em céu aberto.',
-    ruleSwitches: 2,
-    speedScale: 1.25,
+    narrativeGoal: 'Iniciar a expedição aérea entre as ilhas suspensas.',
+    description: 'Entrada serena no Mundo 2 com 1 troca anunciada para ambientação.',
+    ruleSwitches: 1,
+    speedScale: 1.06,
     unlock: { type: 'craft', id: 'emerald', label: 'Nave Esmeralda' },
   },
   7: {
     title: 'Fase 7 · Correnteza Celeste',
-    description: 'Ritmo fluido com até 3 trocas de foco anunciadas.',
-    ruleSwitches: 3,
-    speedScale: 1.28,
+    narrativeGoal: 'Sustentar o trajeto acima das camadas de nuvens.',
+    description: 'Atenção sustentada em céu aberto com 1 troca anunciada.',
+    ruleSwitches: 1,
+    speedScale: 1.08,
     unlock: { type: 'badge', id: 'badge_7', label: 'Insígnia: Brisa Serena' },
   },
   8: {
     title: 'Fase 8 · Pontes de Algodão',
-    description: 'Atenção seletiva firme entre nuvens e distratores.',
-    ruleSwitches: 3,
-    speedScale: 1.31,
+    narrativeGoal: 'Alternar a rota entre nuvens altas sem perder a calma.',
+    description: 'Atenção seletiva firme com 2 trocas anunciadas de foco.',
+    ruleSwitches: 2,
+    speedScale: 1.1,
     unlock: { type: 'badge', id: 'badge_8', label: 'Insígnia: Asa Firme' },
   },
   9: {
     title: 'Fase 9 · Mirante das Alturas',
-    description: '3 trocas de foco com velocidade estável e leitura rápida.',
-    ruleSwitches: 3,
-    speedScale: 1.34,
+    narrativeGoal: 'Consolidar a travessia antes do encontro celeste.',
+    description: 'Consolidação com 2 trocas anunciadas e rejeição serena de distratores.',
+    ruleSwitches: 2,
+    speedScale: 1.13,
     unlock: { type: 'craft', id: 'solar', label: 'Nave Solar' },
   },
   10: {
     title: 'Fase 10 · Guardião das Nuvens',
-    description: 'Marco final do Mundo 2: supere a Manta Celeste com calma.',
+    narrativeGoal: 'Conectar-se ao Guardião das Nuvens no topo do arquipélago.',
+    description: 'Marco final do Mundo 2: integração com 3 trocas anunciadas de foco.',
     ruleSwitches: 3,
-    speedScale: 1.37,
+    speedScale: 1.16,
     unlock: { type: 'badge', id: 'badge_10', label: 'Insígnia: Mestre das Nuvens (Fase 10)' },
   },
 
   // Mundo 3 · Bosque dos Ventos (Fases 11–15)
   11: {
     title: 'Fase 11 · Trilha das Copas',
-    description: 'Entrada no Mundo 3 com 3 trocas de foco entre as árvores.',
-    ruleSwitches: 3,
-    speedScale: 1.4,
+    narrativeGoal: 'Adentrar o Bosque dos Ventos em ritmo equilibrado.',
+    description: 'Entrada no Mundo 3 com 1 troca anunciada e leitura limpa do cenário.',
+    ruleSwitches: 1,
+    speedScale: 1.08,
     unlock: { type: 'badge', id: 'badge_11', label: 'Insígnia: Folha Ágil' },
   },
   12: {
     title: 'Fase 12 · Clareira Sonora',
-    description: 'Mantenha o ritmo constante sem ceder aos impulsos.',
-    ruleSwitches: 3,
-    speedScale: 1.43,
+    narrativeGoal: 'Atravessar a clareira mantendo atenção sustentada.',
+    description: 'Ritmo estável com 2 trocas anunciadas sem ceder aos impulsos.',
+    ruleSwitches: 2,
+    speedScale: 1.1,
     unlock: { type: 'craft', id: 'sapphire', label: 'Nave Safira' },
   },
   13: {
     title: 'Fase 13 · Sopro da Floresta',
-    description: '3 trocas de foco com resposta rápida e controle inibitório.',
-    ruleSwitches: 3,
-    speedScale: 1.46,
+    narrativeGoal: 'Ajustar o foco ao movimento suave do bosque.',
+    description: 'Prática de flexibilidade cognitiva com 2 trocas anunciadas.',
+    ruleSwitches: 2,
+    speedScale: 1.12,
     unlock: { type: 'badge', id: 'badge_13', label: 'Insígnia: Raiz Firme' },
   },
   14: {
     title: 'Fase 14 · Sendero Dourado',
-    description: 'Aceleração suave preparando para o Guardião do Bosque.',
+    narrativeGoal: 'Preparar a chegada ao coração do Bosque dos Ventos.',
+    description: 'Consolidação com 3 trocas anunciadas e precisão estável.',
     ruleSwitches: 3,
-    speedScale: 1.49,
+    speedScale: 1.15,
     unlock: { type: 'badge', id: 'badge_14', label: 'Insígnia: Olhar Atento' },
   },
   15: {
     title: 'Fase 15 · Guardião do Bosque',
-    description: 'Marco final do Mundo 3: foco sustentado até o último segundo.',
+    narrativeGoal: 'Alcançar o marco final do Bosque dos Ventos.',
+    description: 'Encontro do Mundo 3: foco sustentado e 3 trocas anunciadas.',
     ruleSwitches: 3,
-    speedScale: 1.52,
+    speedScale: 1.18,
     unlock: { type: 'badge', id: 'badge_15', label: 'Insígnia: Guardião Verde' },
   },
 
   // Mundo 4 · Nebulosa Calma (Fases 16–20)
   16: {
     title: 'Fase 16 · Poeira Estelar',
-    description: 'Entrada no Mundo 4: navegação serena em espaço profundo.',
-    ruleSwitches: 3,
-    speedScale: 1.55,
+    narrativeGoal: 'Iniciar a navegação serena pelo espaço profundo.',
+    description: 'Entrada no Mundo 4 com 1 troca anunciada e horizonte amplo.',
+    ruleSwitches: 1,
+    speedScale: 1.1,
     unlock: { type: 'badge', id: 'badge_16', label: 'Insígnia: Luz Cósmica' },
   },
   17: {
     title: 'Fase 17 · Órbita Silenciosa',
-    description: '3 trocas de foco em ritmo elevado e precisão estável.',
-    ruleSwitches: 3,
-    speedScale: 1.58,
+    narrativeGoal: 'Manter a constância entre arcos de luz distantes.',
+    description: 'Atenção sustentada na nebulosa com 2 trocas anunciadas.',
+    ruleSwitches: 2,
+    speedScale: 1.12,
     unlock: { type: 'badge', id: 'badge_17', label: 'Insígnia: Órbita Clara' },
   },
   18: {
     title: 'Fase 18 · Véu de Aurora',
-    description: 'Controle inibitório avançado sem perder a calma.',
-    ruleSwitches: 3,
-    speedScale: 1.61,
+    narrativeGoal: 'Alternar o foco com serenidade sob luz violeta.',
+    description: 'Controle inibitório e 2 trocas anunciadas em ritmo fluido.',
+    ruleSwitches: 2,
+    speedScale: 1.15,
     unlock: { type: 'badge', id: 'badge_18', label: 'Insígnia: Véu Serena' },
   },
   19: {
     title: 'Fase 19 · Horizonte Violeta',
-    description: 'Última etapa antes do grande marco da Nebulosa Calma.',
+    narrativeGoal: 'Aproximar-se do marco final da campanha base.',
+    description: 'Consolidação com 3 trocas anunciadas antes do Guardião.',
     ruleSwitches: 3,
-    speedScale: 1.64,
+    speedScale: 1.18,
     unlock: { type: 'badge', id: 'badge_19', label: 'Insígnia: Horizonte Vivo' },
   },
   20: {
     title: 'Fase 20 · Guardião da Nebulosa',
-    description: 'Marco final da Campanha Base! Desbloqueia as Constelações Infinitas.',
+    narrativeGoal: 'Concluir a Campanha Base e abrir as Constelações Infinitas.',
+    description: 'Marco final do Mundo 4: integração completa e encontro com o Guardião.',
     ruleSwitches: 3,
-    speedScale: 1.68,
+    speedScale: 1.2,
     unlock: { type: 'badge', id: 'badge_20', label: 'Insígnia: Viajante das Estrelas' },
   },
 };
@@ -230,23 +301,54 @@ const INFINITE_BADGES = [
   'Estrela Guia',
 ];
 
+const INFINITE_SPEED_ARC = [1.12, 1.14, 1.16, 1.19, 1.22];
+const INFINITE_SWITCH_ARC = [1, 2, 2, 3, 3];
+const INFINITE_NARRATIVE_ARC = [
+  'Explorar uma nova rota na constelação em ritmo calmo.',
+  'Sustentar a atenção ao longo da travessia estelar.',
+  'Adaptar o foco com trocas anunciadas de rota.',
+  'Consolidar precisão e controle do impulso no trajeto.',
+  'Alcançar o Guardião desta constelação.',
+];
+
 export function getStageConfig(stageNumber = 1) {
   const stage = Math.max(1, Math.floor(Number(stageNumber) || 1));
+  const worldNumber = Math.floor((stage - 1) / 5) + 1;
+  const stageInWorld = ((stage - 1) % 5) + 1;
+  const worldDef = WORLD_DEFINITIONS[(worldNumber - 1) % WORLD_DEFINITIONS.length];
+  const archetype = STAGE_ARCHETYPES[stageInWorld - 1];
+
   if (FIXED_STAGES[stage]) {
-    return { stage, ...FIXED_STAGES[stage] };
+    return {
+      stage,
+      worldNumber,
+      stageInWorld,
+      worldName: worldDef.worldName,
+      originalBiome: worldDef.originalBiome,
+      guardianKey: worldDef.guardianKey,
+      gameplayGoal: archetype.gameplayGoal,
+      ...FIXED_STAGES[stage],
+    };
   }
 
   const extra = stage - 20;
-  const worldNumber = Math.floor((stage - 1) / 5) + 1;
-  const stageInWorld = ((stage - 1) % 5) + 1;
-  const speedScale = +(1.68 + Math.min(0.16, extra * 0.015)).toFixed(3);
+  const speedScale = INFINITE_SPEED_ARC[stageInWorld - 1];
+  const ruleSwitches = INFINITE_SWITCH_ARC[stageInWorld - 1];
+  const narrativeGoal = INFINITE_NARRATIVE_ARC[stageInWorld - 1];
   const badgeName = INFINITE_BADGES[(extra - 1) % INFINITE_BADGES.length];
 
   return {
     stage,
+    worldNumber,
+    stageInWorld,
+    worldName: `Constelação ${worldNumber} · ${worldDef.worldName}`,
+    originalBiome: worldDef.originalBiome,
+    guardianKey: worldDef.guardianKey,
+    narrativeGoal,
+    gameplayGoal: archetype.gameplayGoal,
     title: `Fase ${stage} · Constelação ${worldNumber} (${stageInWorld}/5)`,
-    description: `Ritmo ${Math.round(speedScale * 100)}% com 3 trocas de foco e perseguição contínua.`,
-    ruleSwitches: 3,
+    description: `${archetype.gameplayGoal} (${ruleSwitches} ${ruleSwitches === 1 ? 'troca anunciada' : 'trocas anunciadas'}).`,
+    ruleSwitches,
     speedScale,
     unlock: {
       type: 'badge',

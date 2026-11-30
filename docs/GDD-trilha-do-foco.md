@@ -103,3 +103,19 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 - **Cenário Paralaxe Suave (`BIOMES`) & Baixo Estímulo:**
   - Detalhes ambientais apenas nas margens externas e horizonte (baixo contraste, dessaturados no `greyscaleBlend`).
   - Quando `lowStim` ou `prefers-reduced-motion` está ativo, a flutuação é reduzida, chamas ficam estáveis e detalhes decorativos de cenário são ocultados. Alvos `SPECIMENS` mantêm formas geométricas puras com dupla codificação.
+
+---
+
+## 6. Evolução Estrutural — Etapas 0 a 3 (Concluídas)
+- **Auditoria & Decisões (`docs/decisoes-de-design.md`):** propostas A–H avaliadas sob os 6 pilares do Guardião Padrão Ouro, separando explicitamente evidência científica de hipótese de UX.
+- **Ciclo de Vida, Segurança HTML e Integridade de Métricas (Etapa 1):**
+  - `FocusGameEngine` encerra `requestAnimationFrame`, listeners e `pendingTimers` de forma idempotente ao concluir ou sair da missão.
+  - Renderização de tripulação, resumo, KPIs e histórico via DOM API segura (`textContent`) e sanitização estruturada em `parseBackupJson()`.
+  - Métricas sem observações preservam `null` (exibem *"Dados insuficientes"*), nunca são plotadas como `0%` no SVG de evolução e exibem contagem `n de N` + contexto explicativo não clínico para $d'$ e Tempo de Reação.
+- **Sistema de Celebrações e Encerramentos (Etapa 2):**
+  - Fluxo `GAMEPLAY → CELEBRAÇÃO → RESUMO → ESCOLHA` sem espera obrigatória nem auto-avanço (`src/engine/celebration.js`, `screen-celebration` com foco acessível e `sw.js` `v10`).
+  - Quatro variantes: **A** (Missão concluída), **B** (Mundo concluído na 5ª fase), **C** (Encerramento voluntário respeitoso, sem som de vitória nem desbloqueio indevido) e **D** (Experiência adulta minimalista).
+- **Campanha 4 Mundos × 5 Fases + Infinito Coerente (Etapa 3):**
+  - `src/engine/campaign.js` alinhado a `STAGES_PER_WORLD = 5` (Fases 1–20 + Constelações 21+) com metadados completos (`worldNumber`, `stageInWorld`, `worldName`, `originalBiome`, `guardianKey`, `narrativeGoal`, `gameplayGoal`, `ruleSwitches`, `speedScale`, `unlock`).
+  - `speedScale` contido (`1.00` a `1.22`, reiniciando suavemente na entrada de cada novo mundo) para que a dificuldade real continue calibrada individualmente pela escada adaptativa 75%–85%.
+
