@@ -358,6 +358,13 @@ export function getStageConfig(stageNumber = 1) {
   };
 }
 
+export const BIOME_ID_TO_INDEX = Object.freeze({
+  river: 0,
+  clouds: 1,
+  forest: 2,
+  nebula: 3,
+});
+
 /**
  * Retorna os IDs de biomas desbloqueados até a fase atual.
  */
@@ -374,4 +381,47 @@ export function getUnlockedBiomeIds(currentStage = 1) {
  */
 export function getUnlockedCraftSkins(currentStage = 1) {
   return CRAFT_SKINS.filter((skin) => currentStage >= skin.unlockedAtStage);
+}
+
+/**
+ * Resolve explicitamente as 4 variáveis desacopladas de personalização de uma missão:
+ * 1. originalBiome — bioma canônico do mundo da fase
+ * 2. selectedBiome — bioma escolhido pelo jogador entre os desbloqueados (ou originalBiome)
+ * 3. selectedCraft — nave escolhida pelo jogador entre as desbloqueadas
+ * 4. worldGuardian — Guardião associado ao mundo da fase (preservado mesmo ao trocar o cenário)
+ */
+export function resolveMissionCustomization({
+  stage = 1,
+  currentStage = 1,
+  selectedBiomeId = null,
+  selectedCraftId = 'classic',
+} = {}) {
+  const stageConfig = getStageConfig(stage);
+  const progressStage = Math.max(1, Number(currentStage) || 1);
+  const unlockedBiomes = getUnlockedBiomeIds(progressStage);
+  const unlockedCrafts = getUnlockedCraftSkins(progressStage);
+
+  const originalBiome = stageConfig.originalBiome;
+  const fallbackBiome = unlockedBiomes.includes(originalBiome) ? originalBiome : 'river';
+  const selectedBiome =
+    selectedBiomeId && unlockedBiomes.includes(selectedBiomeId)
+      ? selectedBiomeId
+      : fallbackBiome;
+
+  const selectedCraft =
+    unlockedCrafts.find((skin) => skin.id === selectedCraftId) ||
+    unlockedCrafts[0] ||
+    CRAFT_SKINS[0];
+
+  return {
+    stageConfig,
+    originalBiome,
+    selectedBiome,
+    selectedBiomeIndex: BIOME_ID_TO_INDEX[selectedBiome] ?? 0,
+    isUsingCustomBiome: selectedBiome !== originalBiome,
+    selectedCraft,
+    worldGuardian: stageConfig.guardianKey,
+    unlockedBiomes,
+    unlockedCrafts,
+  };
 }

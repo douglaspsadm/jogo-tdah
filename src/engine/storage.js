@@ -158,3 +158,45 @@ export function saveSessionReflection(storeData, sessionId, text, ageId) {
   }
   return { ok: true, reflection: target.reflection || '' };
 }
+
+/**
+ * Persiste a escolha de cenário desbloqueado sem alterar currentStage, badges ou sessões.
+ */
+export function setCustomBiome(storeData, biomeId, unlockedBiomes = ['river'], biomeIndexMap = {}) {
+  if (!storeData) return { ok: false, reason: 'invalid_store' };
+  storeData.preferences = storeData.preferences || {};
+  if (!biomeId) {
+    storeData.preferences.selectedBiomeId = null;
+    return { ok: true, selectedBiomeId: null };
+  }
+  if (!unlockedBiomes.includes(biomeId)) {
+    return { ok: false, reason: 'biome_locked' };
+  }
+  storeData.preferences.selectedBiomeId = biomeId;
+  if (typeof biomeIndexMap[biomeId] === 'number') {
+    storeData.preferences.biomeIndex = biomeIndexMap[biomeId];
+  }
+  return { ok: true, selectedBiomeId: biomeId };
+}
+
+/**
+ * Restaura o uso automático do bioma original de cada mundo sem alterar progresso da campanha.
+ */
+export function restoreOriginalBiome(storeData) {
+  if (!storeData) return { ok: false, reason: 'invalid_store' };
+  storeData.preferences = storeData.preferences || {};
+  storeData.preferences.selectedBiomeId = null;
+  return { ok: true, selectedBiomeId: null };
+}
+
+/**
+ * Persiste a escolha de nave desbloqueada sem alterar progresso da campanha.
+ */
+export function setCustomCraft(storeData, craftId, unlockedCrafts = []) {
+  if (!storeData) return { ok: false, reason: 'invalid_store' };
+  const valid = unlockedCrafts.some((c) => c.id === craftId);
+  if (!valid) return { ok: false, reason: 'craft_locked' };
+  storeData.preferences = storeData.preferences || {};
+  storeData.preferences.craftSkinId = craftId;
+  return { ok: true, craftSkinId: craftId };
+}

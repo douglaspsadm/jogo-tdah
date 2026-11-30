@@ -2,10 +2,12 @@ import { AGE_PROFILES, BIOMES, ENERGY_STATES, SPECIMENS } from './config/profile
 import { INTEREST_TOPICS, pickCuriosity } from './data/curiosities.js';
 import { audio } from './engine/audio.js';
 import {
+  BIOME_ID_TO_INDEX,
   CRAFT_SKINS,
   getStageConfig,
   getUnlockedBiomeIds,
   getUnlockedCraftSkins,
+  resolveMissionCustomization,
 } from './engine/campaign.js';
 import {
   addCrewMember,
@@ -23,8 +25,11 @@ import {
   getTodayMinutes,
   loadRegistry,
   recordCompletedSession,
+  restoreOriginalBiome,
   saveRegistry,
   saveSessionReflection,
+  setCustomBiome,
+  setCustomCraft,
 } from './engine/storage.js';
 import {
   PILOT_OPTIONS,
@@ -108,6 +113,9 @@ const el = {
   quickPilotChips: document.getElementById('quick-pilot-chips'),
   quickCraftBar: document.getElementById('quick-craft-bar'),
   quickCraftChips: document.getElementById('quick-craft-chips'),
+  quickBiomeBar: document.getElementById('quick-biome-bar'),
+  quickBiomeChips: document.getElementById('quick-biome-chips'),
+  btnRestoreOriginalBiome: document.getElementById('btn-restore-original-biome'),
   interestsGrid: document.getElementById('interests-grid'),
   btnPeekCuriosity: document.getElementById('btn-peek-curiosity'),
   mapCuriosityBox: document.getElementById('map-curiosity-box'),
@@ -116,6 +124,7 @@ const el = {
   btnSpeakMapCuriosity: document.getElementById('btn-speak-map-curiosity'),
   energyGrid: document.getElementById('energy-grid'),
   selectBiome: document.getElementById('select-biome'),
+  btnSettingsRestoreBiome: document.getElementById('btn-settings-restore-biome'),
   selectCraft: document.getElementById('select-craft'),
   selectPilot: document.getElementById('select-pilot'),
   selectDuration: document.getElementById('select-duration'),
@@ -453,7 +462,13 @@ function updateDosagePill() {
 function renderStagePrep() {
   renderWorldMap();
   updateDosagePill();
-  const stageCfg = getStageConfig(selectedStage);
+  const custom = resolveMissionCustomization({
+    stage: selectedStage,
+    currentStage: store.currentStage,
+    selectedBiomeId: store.preferences.selectedBiomeId || null,
+    selectedCraftId: store.preferences.craftSkinId || 'classic',
+  });
+  const stageCfg = custom.stageConfig;
   const isReplay = selectedStage < store.currentStage;
   el.stageTitle.textContent = stageCfg.title;
   el.stageUnlockPreview.textContent = isReplay
@@ -462,22 +477,27 @@ function renderStagePrep() {
   el.stageDesc.textContent = stageCfg.description;
   el.btnStartMission.textContent = `▶ Jogar Fase ${stageCfg.stage} →`;
 
-  const unlockedBiomes = getUnlockedBiomeIds(store.currentStage);
+  const unlockedBiomes = custom.unlockedBiomes;
   el.selectBiome.innerHTML = '';
-  BIOMES.forEach((b, idx) => {
+  BIOMES.forEach((b) => {
     const isUnlocked = unlockedBiomes.includes(b.id);
+    const isOriginal = b.id === custom.originalBiome;
     const opt = document.createElement('option');
-    opt.value = String(idx);
+    opt.value = b.id;
     opt.disabled = !isUnlocked;
-    opt.textContent = isUnlocked ? b.name : `🔒 ${b.name}`;
+    opt.textContent = isUnlocked
+      ? isOriginal
+        ? `${b.name} (original do mundo)`
+        : b.name
+      : `🔒 ${b.name}`;
     el.selectBiome.appendChild(opt);
   });
-  const savedIdx = Number(store.preferences.biomeIndex) || 0;
-  const savedBiome = BIOMES[savedIdx];
-  el.selectBiome.value =
-    savedBiome && unlockedBiomes.includes(savedBiome.id) ? String(savedIdx) : '0';
+  el.selectBiome.value = custom.selectedBiome;
+  if (el.btnSettingsRestoreBiome) {
+    el.btnSettingsRestoreBiome.hidden = !custom.isUsingCustomBiome;
+  }
 
-  const unlockedCrafts = getUnlockedCraftSkins(store.currentStage);
+  const unlockedCrafts = custom.unlockedCrafts;
   el.selectCraft.innerHTML = '';
   CRAFT_SKINS.forEach((skin) => {
     const isUnlocked = unlockedCrafts.some((u) => u.id === skin.id);
@@ -487,8 +507,7 @@ function renderStagePrep() {
     opt.textContent = isUnlocked ? skin.name : `🔒 ${skin.name} (F${skin.unlockedAtStage})`;
     el.selectCraft.appendChild(opt);
   });
-  const savedSkin = store.preferences.craftSkinId || 'classic';
-  const activeSkinId = unlockedCrafts.some((u) => u.id === savedSkin) ? savedSkin : 'classic';
+  const activeSkinId = custom.selectedCraft.id;
   el.selectCraft.value = activeSkinId;
 
   const activePilotId = getActivePilotId();
@@ -520,7 +539,7 @@ function renderStagePrep() {
     });
   }
 
-  // Seletor rápido de nave direto no mapa quando há > 1 nave desbloqueada!
+  // Seletor rápido de nave direto no mapa quando há > 1 nave desbloqueada (qualquer fase disponível)
   if (unlockedCrafts.length > 1) {
     el.quickCraftBar.hidden = false;
     el.quickCraftChips.innerHTML = '';
@@ -529,9 +548,15 @@ function renderStagePrep() {
       btn.type = 'button';
       btn.className = 'craft-chip';
       btn.setAttribute('aria-pressed', String(skin.id === activeSkinId));
-      btn.innerHTML = `<span class="craft-dot" style="background:${skin.trim}"></span><span>${skin.name}</span>`;
+      const dot = document.createElement('span');
+      dot.className = 'craft-dot';
+      dot.style.background = skin.trim;
+      const lbl = document.createElement('span');
+      lbl.textContent = skin.name;
+      btn.appendChild(dot);
+      btn.appendChild(lbl);
       btn.addEventListener('click', () => {
-        store.preferences.craftSkinId = skin.id;
+        setCustomCraft(store, skin.id, unlockedCrafts);
         el.selectCraft.value = skin.id;
         saveStore();
         audio.playZoneHit();
@@ -541,6 +566,37 @@ function renderStagePrep() {
     });
   } else {
     el.quickCraftBar.hidden = true;
+  }
+
+  // Seletor rápido de bioma desbloqueado antes de qualquer fase disponível
+  if (el.quickBiomeBar && el.quickBiomeChips) {
+    if (unlockedBiomes.length > 1) {
+      el.quickBiomeBar.hidden = false;
+      el.quickBiomeChips.innerHTML = '';
+      BIOMES.filter((b) => unlockedBiomes.includes(b.id)).forEach((b) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'craft-chip';
+        btn.setAttribute('aria-pressed', String(b.id === custom.selectedBiome));
+        btn.textContent = b.id === custom.originalBiome ? `${b.name} ★` : b.name;
+        btn.addEventListener('click', () => {
+          if (b.id === custom.originalBiome) {
+            restoreOriginalBiome(store);
+          } else {
+            setCustomBiome(store, b.id, unlockedBiomes, BIOME_ID_TO_INDEX);
+          }
+          saveStore();
+          audio.playZoneHit();
+          renderStagePrep();
+        });
+        el.quickBiomeChips.appendChild(btn);
+      });
+      if (el.btnRestoreOriginalBiome) {
+        el.btnRestoreOriginalBiome.hidden = !custom.isUsingCustomBiome;
+      }
+    } else {
+      el.quickBiomeBar.hidden = true;
+    }
   }
 }
 
@@ -663,8 +719,16 @@ el.btnOpenSettings.addEventListener('click', () => {
 el.btnCloseSettings.addEventListener('click', () => {
   store.preferences.lowStim = el.chkLowStim.checked;
   store.preferences.tiltEnabled = el.chkTilt.checked;
-  store.preferences.biomeIndex = Number(el.selectBiome.value) || 0;
-  store.preferences.craftSkinId = el.selectCraft.value || 'classic';
+  const stageCfg = getStageConfig(selectedStage);
+  const unlockedBiomes = getUnlockedBiomeIds(store.currentStage);
+  const chosenBiomeId = el.selectBiome.value;
+  if (!chosenBiomeId || chosenBiomeId === stageCfg.originalBiome) {
+    restoreOriginalBiome(store);
+  } else {
+    setCustomBiome(store, chosenBiomeId, unlockedBiomes, BIOME_ID_TO_INDEX);
+  }
+  const unlockedCrafts = getUnlockedCraftSkins(store.currentStage);
+  setCustomCraft(store, el.selectCraft.value || 'classic', unlockedCrafts);
   if (el.selectPilot && el.selectPilot.value) {
     applyPilotSelection(el.selectPilot.value);
   }
@@ -673,6 +737,24 @@ el.btnCloseSettings.addEventListener('click', () => {
   renderStagePrep();
   el.modalSettings.hidden = true;
 });
+
+if (el.btnRestoreOriginalBiome) {
+  el.btnRestoreOriginalBiome.addEventListener('click', () => {
+    restoreOriginalBiome(store);
+    saveStore();
+    audio.playZoneHit();
+    renderStagePrep();
+  });
+}
+
+if (el.btnSettingsRestoreBiome) {
+  el.btnSettingsRestoreBiome.addEventListener('click', () => {
+    restoreOriginalBiome(store);
+    saveStore();
+    audio.playZoneHit();
+    renderStagePrep();
+  });
+}
 
 el.modalSettings.addEventListener('click', (e) => {
   if (e.target === el.modalSettings) {
@@ -770,14 +852,20 @@ function startMission() {
 
   store.preferences.lowStim = el.chkLowStim.checked;
   store.preferences.tiltEnabled = el.chkTilt.checked;
-  store.preferences.biomeIndex = Number(el.selectBiome.value) || 0;
-  store.preferences.craftSkinId = el.selectCraft.value || 'classic';
   store.preferences.durationSec = Number(el.selectDuration.value) || 180;
+
+  const custom = resolveMissionCustomization({
+    stage: selectedStage,
+    currentStage: store.currentStage,
+    selectedBiomeId: store.preferences.selectedBiomeId || null,
+    selectedCraftId: store.preferences.craftSkinId || 'classic',
+  });
+  store.preferences.biomeIndex = custom.selectedBiomeIndex;
+  store.preferences.craftSkinId = custom.selectedCraft.id;
   saveStore(store);
 
-  const stageConfig = getStageConfig(selectedStage);
-  const craftSkin =
-    CRAFT_SKINS.find((s) => s.id === store.preferences.craftSkinId) || CRAFT_SKINS[0];
+  const stageConfig = custom.stageConfig;
+  const craftSkin = custom.selectedCraft;
 
   audio.setMuted(store.preferences.muted);
   el.btnLowStimToggle.setAttribute('aria-pressed', String(store.preferences.lowStim));
@@ -794,7 +882,8 @@ function startMission() {
     pilotId: getActivePilotId(),
     avatar: activeCrew?.avatar,
     worldNumber: getWorldNumberForStage(selectedStage),
-    biomeIndex: store.preferences.biomeIndex,
+    selectedBiomeId: custom.selectedBiome,
+    biomeIndex: custom.selectedBiomeIndex,
     durationSec: store.preferences.durationSec,
     lowStim: store.preferences.lowStim,
     tiltEnabled: store.preferences.tiltEnabled,

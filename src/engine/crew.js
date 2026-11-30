@@ -30,6 +30,7 @@ export function createCrewMemberData(ageId = 'kids', pilotId = 'raposa') {
       muted: false,
       tiltEnabled: false,
       biomeIndex: 0,
+      selectedBiomeId: null,
       craftSkinId: 'classic',
       pilotId,
       durationSec: profile.defaultDurationSec,

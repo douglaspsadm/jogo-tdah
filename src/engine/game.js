@@ -110,8 +110,12 @@ export class FocusGameEngine {
     this.ctx = canvas.getContext('2d');
     this.profile = options.profile;
     this.stageConfig = options.stageConfig || { stage: 1, ruleSwitches: 0, speedScale: 1.0 };
-    this.craftSkin = options.craftSkin || { hull: '#E2E8F0', trim: '#38BDF8', trail: '#7DD3FC' };
-    this.biome = BIOMES[options.biomeIndex % BIOMES.length];
+    this.craftSkin = options.craftSkin || { id: 'classic', hull: '#E2E8F0', trim: '#38BDF8', trail: '#7DD3FC' };
+    const resolvedBiome =
+      (options.selectedBiomeId && BIOMES.find((b) => b.id === options.selectedBiomeId)) ||
+      BIOMES[(Number(options.biomeIndex) || 0) % BIOMES.length] ||
+      BIOMES[0];
+    this.biome = resolvedBiome;
     this.durationSec = options.durationSec || this.profile.defaultDurationSec;
     this.lowStim = Boolean(options.lowStim);
     this.tiltEnabled = Boolean(options.tiltEnabled);
@@ -139,7 +143,12 @@ export class FocusGameEngine {
             pilotId: options.pilotId,
             ageId: this.profile?.id,
           });
+    // Guardião associado ao mundo da fase (preservado mesmo quando o jogador troca o cenário)
     this.bossConfig = getBossSpriteConfig(this.worldNumber);
+    this.originalBiome = this.stageConfig.originalBiome || this.biome.id;
+    this.selectedBiome = this.biome.id;
+    this.selectedCraft = this.craftSkin.id || 'classic';
+    this.worldGuardian = this.bossConfig.key;
     this.reducedMotion = Boolean(
       this.lowStim ||
         (typeof window !== 'undefined' &&

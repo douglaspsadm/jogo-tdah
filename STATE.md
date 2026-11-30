@@ -4,16 +4,16 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `main` protegida).
-- **Marco atual:** **Etapas 0 a 7 concluídas e validadas.** Pronto para iniciar a **Etapa 8** (Sistema de Personalização Desacoplado).
+- **Marco atual:** **Etapas 0 a 8 concluídas e validadas.** Pronto para iniciar a **Etapa 9** (Validação Final e Documentação Completa).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v14` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js`, os 10 PNGs de sprites, os 4 retratos dedicados dos Guardiões e os 4 fundos de bioma WebP).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v15` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js`, os 10 PNGs de sprites, os 4 retratos dedicados dos Guardiões e os 4 fundos de bioma WebP).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **50/50 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`).
+- `npm test`: **54/54 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`, `tests/stage8_customization.test.mjs`).
 
-## Etapas Concluídas (0 a 7)
+## Etapas Concluídas (0 a 8)
 - [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
 - [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
   - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
@@ -44,22 +44,15 @@
   - 4 Guardiões distintos para os 4 Mundos: `boss-vagalume` (Vale dos Vagalumes), `boss-manta` (Ilhas das Nuvens), `boss-forest` (novo sprite 512×512 RGBA para Bosque dos Ventos) e `boss-prisma` (Nebulosa Calma), preservando nomes legados e chave `bossCaptures`.
   - 4 retratos dedicados 512×512 RGBA (`src/assets/guardians/guardian-{vagalume,manta,forest,prism}-portrait.png`) integrados em `sprites.js`, `celebration.js` e precache `sw.js` (`v14`).
   - Linguagem de encontro/conexão/sintonia e efeitos suaves em `triggerBossCaptureFx()`, `renderBoss()` e feixe harmônico em `game.js` (zero partículas/flash em `lowStim`/`reducedMotion`), validados em `tests/stage7_guardians.test.mjs`.
+- [x] **Etapa 8 — Sistema de Personalização Desacoplado:**
+  - `resolveMissionCustomization()` (`src/engine/campaign.js`) e `FocusGameEngine` (`src/engine/game.js`) desacoplam explicitamente `originalBiome`, `selectedBiome`, `selectedCraft` e `worldGuardian` (preservando o Guardião do mundo mesmo ao trocar o cenário).
+  - Seletor rápido de bioma (`#quick-biome-bar`) e nave antes de qualquer fase disponível, botão **"Restaurar bioma original do mundo"** (`#btn-restore-original-biome` e `#btn-settings-restore-biome`), persistência local sem alterar progresso (`setCustomBiome`, `restoreOriginalBiome`, `setCustomCraft` em `storage.js`) e `tests/stage8_customization.test.mjs`.
 
 ---
 
-## Checklist Obrigatório das Etapas Subsequentes (8 a 9)
+## Checklist Obrigatório da Etapa Final (9)
 
 > **Regra para qualquer agente:** execute **uma etapa por vez**, nesta ordem exata. Antes de marcar uma etapa como concluída: (1) rode `npm test`, (2) atualize `sw.js` sempre que adicionar arquivos/assets novos, (3) atualize `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`, e (4) crie commits pequenos e descritivos apenas em `feat/desenvolvimento`. **Nunca** inicie a etapa seguinte se houver falha na anterior.
-
-### [ ] Etapa 8 — Sistema de Personalização Desacoplado (`campaign.js`, `storage.js`, `main.js`, `game.js`, `index.html`)
-- [ ] Desacoplar explicitamente as 4 variáveis:
-  1. `originalBiome` (bioma original da campanha/mundo)
-  2. `selectedBiome` (bioma escolhido pelo jogador entre os desbloqueados)
-  3. `selectedCraft` (nave escolhida pelo jogador entre as desbloqueadas)
-  4. `worldGuardian` (Guardião associado ao mundo, preservado mesmo ao trocar o cenário)
-- [ ] Permitir escolher qualquer bioma ou nave já desbloqueado antes de **qualquer fase disponível** (não apenas replays) e adicionar botão **"Restaurar bioma original do mundo"**.
-- [ ] Garantir persistência local sem alterar o progresso da campanha ao trocar bioma/nave.
-- [ ] Criar testes em `tests/stage8_customization.test.mjs`.
 
 ### [ ] Etapa 9 — Validação Final e Documentação Completa (`docs/`, `sw.js`, `STATE.md`, testes)
 - [ ] Criar `docs/plano-de-validacao.md` (distinguindo testes de usabilidade de estudos científicos de eficácia).
