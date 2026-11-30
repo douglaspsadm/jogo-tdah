@@ -1,13 +1,95 @@
-# Jogo TDAH
+# Trilha do Foco — Jogo Neuroafirmativo para TDAH
 
-Jogo digital **neuroafirmativo, offline-first e baseado em evidências científicas** (em português brasileiro) para apoiar atenção sustentada/seletiva, funções executivas e regulação emocional em pessoas com TDAH (crianças, adolescentes e adultos).
+**Trilha do Foco** é um jogo web **PWA, offline-first, gratuito, sem cadastro e baseado em evidências científicas** (em português brasileiro) criado para apoiar atenção sustentada/seletiva, controle de impulso, flexibilidade cognitiva, memória de trabalho e regulação emocional em pessoas com TDAH — de crianças a adultos.
 
-> **Aviso de Escopo:** Este projeto é uma ferramenta estritamente **educacional, lúdica e de bem-estar**. Não realiza diagnóstico clínico, não constitui dispositivo médico (ANVISA RDC nº 657/2022) e não substitui acompanhamento médico, psicoterapêutico ou educacional.
+> **Aviso de Escopo Regulatório (Brasil):** Este projeto é uma ferramenta estritamente **educacional, lúdica e de bem-estar**. Não realiza diagnóstico clínico, não constitui dispositivo médico (**ANVISA RDC nº 657/2022**) e não substitui acompanhamento médico, psicoterapêutico ou educacional (**CFP Res. 31/2022**, **Lei nº 14.254/2021**). Funciona 100% localmente no dispositivo, sem nuvem, sem anúncios e sem coleta de dados pessoais (**LGPD** e **ECA Digital — Lei nº 15.211/2025**).
+
+---
+
+## O que o jogo oferece hoje
+
+### 1. Motor Adaptativo *Closed-Loop* (Dupla Tarefa)
+- **Navegação contínua + Go/No-Go:** o jogador pilota a nave por zonas de fluxo enquanto identifica símbolos-alvo e inibe distratores com dupla codificação (**forma + cor + detalhe interno**, acessível a daltonismo).
+- **Calibração psicofísica 75%–85%:** a escada adaptativa controla o ritmo e o intervalo de estímulos em tempo real com base no desempenho Go/No-Go, sem *Game Over* punitivo.
+- **Encontro com Guardiões:** na segunda metade de cada missão, o Guardião do mundo aparece no horizonte com aproximação progressiva, histerese suave (`0.72` / `0.62`) e feixe de sintonia sem saltos bruscos de estímulo.
+- **Trocas anunciadas de foco:** fases intermediárias e avançadas introduzem pausas anunciadas para trocar o símbolo-alvo (flexibilidade cognitiva).
+
+### 2. Campanha em 4 Mundos + Constelações Infinitas
+- **4 Mundos × 5 Fases base (Fases 1 a 20)** + **Constelações Infinitas (Fase 21+)**:
+  1. **Vale dos Vagalumes** (`river`) — Guardião Vagalume
+  2. **Ilhas das Nuvens** (`clouds`) — Guardião Manta
+  3. **Bosque dos Ventos** (`forest`) — Guardião do Bosque
+  4. **Nebulosa Calma** (`nebula`) — Guardião Prisma
+- **Personalização desacoplada:** escolha livre entre biomas, naves e pilotos desbloqueados (incluindo modo **Nave Limpa**) preservando o Guardião canônico do mundo e o progresso da campanha, com botão para restaurar o bioma original.
+- **Celebrações e encerramentos diferenciados:** fluxos dedicados para conclusão de missão, conclusão de mundo, encerramento voluntário (sem punição) e modo minimalista adulto.
+
+### 3. Quatro Faixas Etárias e Tripulação Local
+- **4 perfis etários:** `kids` (7–10 anos), `teens` (11–14 anos), `teens_plus` (15–17 anos) e `adults` (18+ **Foco & Clareza**, com tema minimalista e reflexão opcional pós-sessão estritamente local).
+- **Até 6 tripulantes independentes no mesmo aparelho:** cada perfil guarda seu próprio avanço, preferências, tempo diário e histórico, com confirmação em 2 passos para criação e **exclusão completa de dados locais** (LGPD).
+
+### 4. Mini-Modo Memória de Trabalho & Curiosidades com TTS
+- **Memória de Trabalho Visual:** sequências curtas (2 a 4 símbolos, padrão W3C COGA) com reforço gentil e cancelamento seguro ao sair.
+- **Curiosidades personalizadas:** temas escolhidos pelo usuário com leitura em voz alta local em PT-BR (`Web Speech API`).
+
+### 5. Painel de Evolução Local, Backup e Dosagem Saudável
+- **Separação clara:** **A. Progresso da Expedição** (mundos, fases, Guardiões alcançados, desbloqueios e próximo destino) vs. **B. Registro de Sessões** (contagens `n/N`, tempo de reação ± variabilidade, `d'` educacional e gráfico SVG acessível com 3 séries).
+- **Backup 100% local:** exportação e importação JSON sanitizada preservando todo o progresso do perfil, além de versão pronta para impressão/PDF.
+- **Dosagem saudável configurável:** micro-missões de 1 a 5 minutos, check-in de energia que respeita o modo de baixo estímulo salvo, aviso de higiene do sono noturno e teto diário configurável (`10` a `30 min/dia`).
+
+### 6. Acessibilidade Cognitiva (W3C COGA / WCAG) e PWA Offline
+- **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* punitivos, sem perda de vidas, sem cronômetro punitivo em leitura/reflexão e sem anúncios.
+- **Controles híbridos inclusivos:** toque/arrastar, botões na tela (com suporte a `click` para leitores de tela e *switch access*), teclado (`←`/`→`/`A`/`D`, `Espaço`/`Enter`/`↑`, `P`/`Esc`) e inclinação opcional (com `DeviceOrientationEvent.requestPermission()` no iOS).
+- **Conforto sensorial em 1 toque:** alternância imediata de áudio e **Modo Baixo Estímulo**, **Pausa Segura** com respiração guiada (e auto-pausa ao trocar de aba/app), zoom liberado (WCAG 1.4.4), banners com quebra de linha e `aria-live`, e filtros offscreen sem dependência de `ctx.filter` (compatível com Safari 18+/iOS).
+- **PWA instalável e 100% offline:** `manifest.webmanifest` com ícones PNG/SVG, `apple-touch-icon` e Service Worker (`sw.js v16`) com precache completo e estratégia *network-first* para código/HTML + *stale-while-revalidate* para imagens.
+
+---
+
+## Como Rodar, Validar e Testar Localmente
+
+Requisitos: **Node.js 22+** (zero dependências externas de produção).
+
+```bash
+# Abrir o jogo localmente em http://127.0.0.1:4173
+npm run dev
+
+# Executar a suíte completa de testes automatizados (65 testes)
+npm test
+
+# Rodar checagem estática ESLint (no-undef em src/, sw.js e scripts/)
+npm run lint
+```
+
+---
+
+## Estrutura Principal do Projeto
+
+```text
+├── index.html                  # Casca semântica acessível e modais/telas
+├── manifest.webmanifest        # Manifesto PWA com ícones instaláveis
+├── sw.js                       # Service Worker offline-first (v16)
+├── eslint.config.mjs           # Configuração flat ESLint (no-undef)
+├── scripts/serve.mjs           # Servidor estático local seguro (HTML/JS/WebP/SVG/PNG)
+├── src/
+│   ├── main.js                 # Orquestração de telas, HUD, modais e backup local
+│   ├── styles.css              # Design system claro calmo + tema adulto + mobile landscape
+│   ├── config/profiles.js      # 4 faixas etárias, biomas, estados de energia e símbolos
+│   ├── data/curiosities.js     # Curiosidades por interesse e faixa etária
+│   ├── ui/progress-panel.js    # Renderização modular do Painel de Evolução
+│   ├── assets/                 # Sprites 2D, 4 biomas WebP, 4 retratos de Guardiões e ícones PWA
+│   └── engine/                 # Motor adaptativo, gameplay Canvas, campanha, celebração, memória, áudio, TTS e storage
+├── tests/                      # 16 arquivos de testes automatizados (Node test runner)
+└── docs/                       # GDD, decisões de design, guia de assets, plano de validação e 5 pesquisas base
+```
+
+---
 
 ## Documentação e Base Científica
 
-- **[Game Design Document Completo (GDD — Trilha do Foco)](docs/GDD-trilha-do-foco.md)**
-- [Análise Integrada das Pesquisas + Gravação de Tela + Blueprint](docs/analise-pesquisas-e-jogo.md)
+- **[Game Design Document (GDD — Trilha do Foco)](docs/GDD-trilha-do-foco.md)**
+- **[Decisões de Design e Auditoria Padrão Ouro](docs/decisoes-de-design.md)**
+- **[Guia de Assets Visuais](docs/guia-de-assets-visuais.md)**
+- **[Plano de Validação](docs/plano-de-validacao.md)**
+- **[Análise Integrada das Pesquisas + Blueprint](docs/analise-pesquisas-e-jogo.md)**
 - Pesquisas originais de referência:
   - [01 — EndeavorRx e EndeavorOTC](docs/pesquisas/01-endeavorrx-e-endeavorotc.md)
   - [02 — Ensino e Plataformas para TDAH](docs/pesquisas/02-ensino-e-plataformas-tdah.md)
@@ -17,21 +99,7 @@ Jogo digital **neuroafirmativo, offline-first e baseado em evidências científi
 - [Estado Atual e Próximos Passos](STATE.md)
 - [Regras de Produto e Engenharia para Agentes](AGENTS.md)
 
-## Princípios de Design
-
-- **Dupla tarefa adaptativa (*closed-loop*):** navegação contínua + discriminação seletiva (*Go/No-Go*), com dificuldade calibrada em tempo real e sem *Game Over* punitivo.
-- **Acessibilidade nativa (W3C COGA):** controles híbridos (toque/arrastar, botões, teclado e inclinação opcional), dupla codificação (Forma + Cor + Ícone para daltonismo), modo de baixo estímulo em 1 toque e Pausa Segura integrada.
-- **Gamificação ética (ECA Digital / Lei 15.211/2025):** zero *dark patterns* (sem *loot boxes*, *streaks* punitivos, perda de vidas, anúncios ou trackers) e funcionamento 100% offline sem cadastro obrigatório.
-
-## Como Rodar e Testar Localmente
-
-```bash
-# Rodar testes automatizados (motor adaptativo, perfis e estrutura)
-npm test
-
-# Abrir o jogo localmente em http://127.0.0.1:4173
-npm run dev
-```
+---
 
 ## Licença
 
