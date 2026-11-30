@@ -46,12 +46,16 @@ Antes de implementar qualquer nova mecânica, sistema de progressão, personaliz
    - `feat/nome`, `fix/nome`, `docs/nome`, `refactor/nome`: branches auxiliares quando necessário.
    - Não criar uma branch `develop` obrigatória neste momento.
 4. **Commits em branches de desenvolvimento:**
+   - **Identidade Git obrigatória (NUNCA usar o padrão do ambiente/agente):** antes de qualquer `git commit` ou `git push`, garantir no repositório local:
+     - `git config user.name "Douglas Pereira da Silva"`
+     - `git config user.email "40028713+douglaspsadm@users.noreply.github.com"`
+     (nunca commitar ou publicar como `Antigravity <noreply@github.com>`).
    - Os agentes estão **autorizados** a criar commits locais nas branches de desenvolvimento sem solicitar autorização individual (pontos de recuperação).
    - Verificar a branch atual antes de qualquer commit; se estiver na `main`, não realizar alterações de código nem criar commits — informar a situação e solicitar orientação.
    - Criar commits pequenos, coerentes e descritivos após etapas funcionais concluídas ou correções importantes.
    - Não incluir alterações do usuário que não pertençam à tarefa e não usar `git add .` indiscriminadamente quando houver alterações alheias.
 5. **Push, publicação e integração:**
-   - Na branch `feat/desenvolvimento`, o `git push origin feat/desenvolvimento` é **permitido** após concluir e validar as etapas.
+   - Na branch `feat/desenvolvimento`, o `git push origin feat/desenvolvimento` é **permitido** após concluir e validar as etapas (sempre com os commits assinados pelo usuário original configurado acima).
    - `git push` para a `main`, `git push --all`, `git push --tags` e `merge` na `main` exigem **autorização explícita** do usuário.
 6. **Segurança do histórico:**
    - Não executar sem autorização explícita: `git reset --hard`, `git push --force`, `git push --force-with-lease`, rebase que reescreva histórico compartilhado, exclusão de branches remotas, exclusão de commits ou operações que descartem alterações locais.
