@@ -29,8 +29,36 @@ Antes de implementar qualquer nova mecânica, sistema de progressão, personaliz
 5. **Graphify:** mantenha `graphify-out/graph.json` atualizado (`graphify extract .`) e consulte o grafo antes de buscas amplas.
 6. **Context Mode & Headroom:** leia apenas trechos direcionados (`StartLine`/`EndLine`) e filtre logs extensos.
 
-## 3. Fluxo de Validação e Entrega
-Antes de concluir qualquer alteração:
-1. Execute `npm test`.
-2. Atualize `STATE.md` com o que foi feito e os próximos passos.
-3. Faça `git add`, `git commit` e `git push origin main` — nunca deixe trabalho sem commit na VM.
+## 3. Governança Git e Fluxo de Validação e Entrega
+
+**Princípio:** os agentes podem desenvolver e registrar localmente o próprio trabalho em branches de desenvolvimento. O usuário mantém o controle sobre publicação (`push`), integração (`merge`) e estabilidade da branch principal (`main`).
+
+1. **Branch principal (`main`):**
+   - Não desenvolver funcionalidades diretamente na `main`.
+   - Não criar commits na `main` automaticamente.
+   - Não integrar branches à `main` nem alterar o histórico da `main` sem autorização explícita.
+2. **Preservação antes de começar:**
+   - Verificar a branch atual, `git status`, alterações pendentes e commits locais ainda não publicados.
+   - Preservar arquivos modificados pelo usuário; nunca sobrescrever ou descartar alterações preexistentes sem autorização.
+3. **Convenções de branches:**
+   - `main`: versão principal.
+   - `feat/nome`: funcionalidades.
+   - `fix/nome`: correções.
+   - `docs/nome`: documentação.
+   - `refactor/nome`: refatorações.
+   - Não criar uma branch `develop` obrigatória neste momento.
+4. **Commits em branches de desenvolvimento:**
+   - Os agentes estão **autorizados** a criar commits locais nas branches de desenvolvimento sem solicitar autorização individual (pontos de recuperação).
+   - Verificar a branch atual antes de qualquer commit; se estiver na `main`, não realizar alterações de código nem criar commits — informar a situação e solicitar orientação.
+   - Criar commits pequenos, coerentes e descritivos após etapas funcionais concluídas ou correções importantes.
+   - Não incluir alterações do usuário que não pertençam à tarefa e não usar `git add .` indiscriminadamente quando houver alterações alheias.
+5. **Push, publicação e integração:**
+   - `git push`, `git push --all`, `git push --tags`, publicação de branches no GitHub e `merge` na `main` exigem **autorização explícita** do usuário.
+   - Commits locais não representam autorização para publicação.
+6. **Segurança do histórico:**
+   - Não executar sem autorização explícita: `git reset --hard`, `git push --force`, `git push --force-with-lease`, rebase que reescreva histórico compartilhado, exclusão de branches remotas, exclusão de commits ou operações que descartem alterações locais.
+   - Não apagar branches de desenvolvimento automaticamente após a conclusão.
+7. **Validação e finalização das tarefas:**
+   - Antes de concluir: execute `npm test` e atualize `STATE.md` com o que foi feito e os próximos passos.
+   - Ao concluir, informe: (1) o que foi implementado, (2) arquivos alterados, (3) testes executados, (4) branch atual, (5) commits locais criados, (6) se existem alterações pendentes, (7) se existem commits ainda não publicados e (8) problemas e pendências.
+   - Não realizar `push` ou `merge` automaticamente.
