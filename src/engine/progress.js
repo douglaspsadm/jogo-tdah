@@ -1,7 +1,55 @@
+import { getStageConfig, getUnlockedBiomeIds, getUnlockedCraftSkins } from './campaign.js';
+import { getWorldNumberForStage } from './worldmap.js';
+
 /**
- * Agregação local de progresso, pontos para gráfico SVG e validação de backup JSON.
+ * Agregação local de progresso, separação Expedição vs. Registro de Sessões,
+ * gráfico SVG acessível com 3 séries e validação de backup JSON.
  * 100% offline, sem nuvem (LGPD / ECA Digital).
  */
+
+/**
+ * Restrição obrigatória do Guardião Padrão Ouro:
+ * Reflexão aberta pós-sessão é permitida APENAS para adultos (18+), voluntária e local.
+ */
+export function canUsePostSessionReflection(ageId) {
+  return ageId === 'adults';
+}
+
+/**
+ * A. Progresso da Expedição (separado do Registro de Sessões).
+ */
+export function buildExpeditionProgress(storeData = {}) {
+  const currentStage = Math.max(1, Number(storeData.currentStage) || 1);
+  const completedStages = Math.max(0, currentStage - 1);
+  const worldsExplored = getWorldNumberForStage(currentStage);
+  const worldsCompleted = Math.floor(completedStages / 5);
+  const nextCfg = getStageConfig(currentStage);
+  const sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
+
+  let guardiansReached = 0;
+  for (const s of sessions) {
+    guardiansReached += Number(s?.summary?.bossCaptures) || 0;
+  }
+
+  const unlockedBiomesCount = getUnlockedBiomeIds(currentStage).length;
+  const unlockedCraftsCount = getUnlockedCraftSkins(currentStage).length;
+
+  return {
+    currentStage,
+    completedStages,
+    worldsExplored,
+    worldsCompleted,
+    guardiansReached,
+    unlockedBiomesCount,
+    unlockedCraftsCount,
+    nextDestination: {
+      stage: currentStage,
+      stageTitle: nextCfg.title,
+      worldNumber: nextCfg.worldNumber,
+      worldName: nextCfg.worldName,
+    },
+  };
+}
 
 export function aggregateProgress(sessions = []) {
   if (!Array.isArray(sessions) || sessions.length === 0) {
@@ -71,6 +119,10 @@ export function aggregateProgress(sessions = []) {
         typeof sm.impulseControl === 'number'
           ? Math.max(0, Math.min(100, sm.impulseControl))
           : null,
+      navigation:
+        typeof sm.navigationAccuracy === 'number'
+          ? Math.max(0, Math.min(100, sm.navigationAccuracy))
+          : null,
       dPrime: typeof sm.dPrime === 'number' ? sm.dPrime : null,
     };
   });
@@ -88,17 +140,92 @@ export function aggregateProgress(sessions = []) {
   };
 }
 
+function formatRatioMetric(pct, num, den) {
+  if (typeof pct !== 'number' || !Number.isFinite(pct)) {
+    return 'Dados insuficientes';
+  }
+  if (typeof num === 'number' && typeof den === 'number' && den > 0) {
+    return `${pct}% (${num}/${den})`;
+  }
+  return `${pct}%`;
+}
+
+function formatDurationLabel(durationSec) {
+  const sec = Math.max(0, Math.round(Number(durationSec) || 0));
+  if (sec < 60) return `${sec}s`;
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem >= 15 ? `${mins} min ${rem}s` : `${mins} min`;
+}
+
 /**
- * Gera string SVG leve de evolução (Atenção Seletiva em ciano + Controle do Impulso em verde).
+ * B. Registro de Sessões — formatação pura com contagens n/N, duração, fase,
+ * bioma, tempo de reação + variabilidade e d' com contexto educacional.
  */
-export function buildProgressSvg(trendPoints) {
+export function formatSessionHistoryItem(session, options = {}) {
+  const sm = session?.summary || {};
+  const includeReflection = Boolean(options.includeReflection);
+
+  const selectiveText = formatRatioMetric(sm.selectiveAttention, sm.hits, sm.targetsShown);
+  const impulseText = formatRatioMetric(
+    sm.impulseControl,
+    sm.correctRejections,
+    sm.distractorsShown
+  );
+  const navigationText = formatRatioMetric(sm.navigationAccuracy, sm.zonesHit, sm.zonesTotal);
+
+  let rtText = null;
+  if (typeof sm.avgReactionMs === 'number' && Number.isFinite(sm.avgReactionMs)) {
+    const varPart =
+      typeof sm.rtVariabilityMs === 'number' && Number.isFinite(sm.rtVariabilityMs)
+        ? ` (±${sm.rtVariabilityMs} ms)`
+        : '';
+    rtText = `${sm.avgReactionMs} ms${varPart}`;
+  }
+
+  let dPrimeText = null;
+  if (typeof sm.dPrime === 'number' && Number.isFinite(sm.dPrime)) {
+    dPrimeText = `d' ${sm.dPrime.toFixed(2)} (separação alvo/distrator · uso educacional)`;
+  }
+
+  const reflection =
+    includeReflection && typeof session?.reflection === 'string' && session.reflection.trim()
+      ? session.reflection.trim()
+      : null;
+
+  return {
+    id: session?.id || '',
+    date: session?.date || 'Hoje',
+    biome: session?.biome || 'Trilha',
+    stageLabel: session?.stage ? `Fase ${session.stage}` : 'Treino livre',
+    durationLabel: formatDurationLabel(session?.durationSec),
+    completedFully: session?.completedFully !== false,
+    selectiveText,
+    impulseText,
+    navigationText,
+    rtText,
+    dPrimeText,
+    peakText:
+      typeof sm.peakSpeedRatio === 'number' && Number.isFinite(sm.peakSpeedRatio)
+        ? `${sm.peakSpeedRatio.toFixed(1)}x`
+        : null,
+    reflection,
+  };
+}
+
+/**
+ * Gera string SVG leve e acessível de evolução com até 3 séries:
+ * Atenção Seletiva (azul), Rejeição de Distratores (verde tracejada) e Navegação (violeta pontilhada).
+ */
+export function buildProgressSvg(trendPoints, options = {}) {
   if (!trendPoints || trendPoints.length < 2) {
     return '<p class="chart-empty">Complete pelo menos 2 missões para ver sua curva de evolução aqui.</p>';
   }
 
+  const showNavigation = options.showNavigation !== false;
   const w = 520;
-  const h = 150;
-  const padX = 28;
+  const h = 160;
+  const padX = 32;
   const padY = 18;
   const usableW = w - padX * 2;
   const usableH = h - padY * 2;
@@ -134,27 +261,53 @@ export function buildProgressSvg(trendPoints) {
 
   const selectiveSegments = buildPolylineSegments('selective');
   const impulseSegments = buildPolylineSegments('impulse');
+  const navigationSegments = showNavigation ? buildPolylineSegments('navigation') : [];
 
-  if (selectiveSegments.length === 0 && impulseSegments.length === 0) {
+  if (
+    selectiveSegments.length === 0 &&
+    impulseSegments.length === 0 &&
+    navigationSegments.length === 0
+  ) {
     return '<p class="chart-empty">Dados insuficientes nas sessões registradas para desenhar o gráfico.</p>';
   }
 
-  // Faixa ótima 75%–85% (referência de calibração do motor adaptativo — Mishra & Gazzaley)
+  // Faixa de calibração adaptativa 75%–85% (referência do motor de dificuldade, não meta normativa universal)
   const bandTop = (padY + usableH * (1 - 0.85)).toFixed(1);
   const bandH = (usableH * 0.1).toFixed(1);
 
+  const last = trendPoints[trendPoints.length - 1] || {};
+  const lastSummary = [
+    typeof last.selective === 'number' ? `Atenção seletiva ${last.selective}%` : null,
+    typeof last.impulse === 'number' ? `Rejeição de distratores ${last.impulse}%` : null,
+    showNavigation && typeof last.navigation === 'number' ? `Navegação ${last.navigation}%` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const navLegend =
+    showNavigation && navigationSegments.length > 0
+      ? '<span><i class="dot dot--purple"></i> Navegação (%)</span>'
+      : '';
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="progress-svg" role="img" aria-label="Gráfico de evolução de atenção seletiva e controle de impulso">
+    <svg viewBox="0 0 ${w} ${h}" class="progress-svg" role="img" aria-label="Gráfico histórico de atenção seletiva, rejeição de distratores e navegação. Última sessão: ${lastSummary || 'sem valores numéricos'}.">
+      <title>Evolução das últimas sessões (${lastSummary || 'sem valores numéricos'})</title>
       <rect x="${padX}" y="${bandTop}" width="${usableW}" height="${bandH}" fill="rgba(52, 211, 153, 0.12)" />
+      <text x="4" y="${(Number(bandTop) + 8).toFixed(1)}" fill="#64748B" font-size="9">85%</text>
       <line x1="${padX}" y1="${padY + usableH}" x2="${padX + usableW}" y2="${padY + usableH}" stroke="#334155" stroke-width="1" />
       ${renderSeries(selectiveSegments, '#38BDF8')}
       ${renderSeries(impulseSegments, '#34D399', ' stroke-dasharray="6 4"')}
+      ${renderSeries(navigationSegments, '#A78BFA', ' stroke-dasharray="2 4"')}
     </svg>
     <div class="chart-legend">
       <span><i class="dot dot--blue"></i> Atenção Seletiva (%)</span>
-      <span><i class="dot dot--green"></i> Controle do Impulso (%)</span>
-      <span><i class="dot dot--band"></i> Faixa alvo 75–85%</span>
+      <span><i class="dot dot--green"></i> Rejeição de Distratores (%)</span>
+      ${navLegend}
+      <span><i class="dot dot--band"></i> Faixa de calibração adaptativa (75–85%)</span>
     </div>
+    <p class="chart-note">
+      A faixa 75–85% indica apenas a zona em que o motor ajusta automaticamente o ritmo do jogo — não é uma meta normativa universal para todas as métricas.
+    </p>
   `;
 }
 
@@ -166,6 +319,10 @@ function sanitizeNullableNumber(val, min = -Infinity, max = Infinity) {
 function sanitizeSessionRecord(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const sm = raw.summary && typeof raw.summary === 'object' ? raw.summary : {};
+  const reflection =
+    typeof raw.reflection === 'string' && raw.reflection.trim()
+      ? raw.reflection.trim().slice(0, 280)
+      : undefined;
   return {
     id: typeof raw.id === 'string' ? raw.id.slice(0, 64) : undefined,
     date: typeof raw.date === 'string' ? raw.date.slice(0, 32) : '',
@@ -176,6 +333,7 @@ function sanitizeSessionRecord(raw) {
         ? Math.max(0, Math.round(raw.durationSec))
         : 0,
     completedFully: typeof raw.completedFully === 'boolean' ? raw.completedFully : true,
+    ...(reflection ? { reflection } : {}),
     summary: {
       navigationAccuracy: sanitizeNullableNumber(sm.navigationAccuracy, 0, 100),
       selectiveAttention: sanitizeNullableNumber(sm.selectiveAttention, 0, 100),

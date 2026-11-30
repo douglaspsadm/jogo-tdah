@@ -134,3 +134,27 @@ export function recordCompletedSession(storeData, sessionData, date = new Date()
   }
   return storeData;
 }
+
+/**
+ * Grava reflexão voluntária pós-sessão exclusivamente para perfis adultos (18+).
+ * 100% local e privada (nunca habilitada para crianças ou adolescentes).
+ */
+export function saveSessionReflection(storeData, sessionId, text, ageId) {
+  if (ageId !== 'adults') {
+    return { ok: false, reason: 'adult_only' };
+  }
+  if (!storeData || !Array.isArray(storeData.sessions)) {
+    return { ok: false, reason: 'no_sessions' };
+  }
+  const target = storeData.sessions.find((s) => s.id === sessionId);
+  if (!target) {
+    return { ok: false, reason: 'session_not_found' };
+  }
+  const clean = String(text || '').trim().slice(0, 280);
+  if (clean) {
+    target.reflection = clean;
+  } else {
+    delete target.reflection;
+  }
+  return { ok: true, reflection: target.reflection || '' };
+}

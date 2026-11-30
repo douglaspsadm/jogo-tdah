@@ -16,7 +16,7 @@ import {
 import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
 import { buildCelebrationViewModel } from './engine/celebration.js';
 import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './engine/memory.js';
-import { aggregateProgress, buildProgressSvg, parseBackupJson } from './engine/progress.js';
+import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.js';
 import {
   addPlayedSeconds,
   getActiveData,
@@ -24,6 +24,7 @@ import {
   loadRegistry,
   recordCompletedSession,
   saveRegistry,
+  saveSessionReflection,
 } from './engine/storage.js';
 import {
   PILOT_OPTIONS,
@@ -38,6 +39,7 @@ import {
   getWorldNodes,
   getWorldNumberForStage,
 } from './engine/worldmap.js';
+import { buildMetricCardNode, renderProgressPanelView } from './ui/progress-panel.js';
 
 preloadSprites();
 
@@ -168,6 +170,10 @@ const el = {
   btnSpeakSummaryCuriosity: document.getElementById('btn-speak-summary-curiosity'),
   summaryMetrics: document.getElementById('summary-metrics'),
   summaryTip: document.getElementById('summary-tip'),
+  summaryReflectionBox: document.getElementById('summary-reflection-box'),
+  inputAdultReflection: document.getElementById('input-adult-reflection'),
+  reflectionStatus: document.getElementById('reflection-status'),
+  btnSaveReflection: document.getElementById('btn-save-reflection'),
   summaryDosage: document.getElementById('summary-dosage'),
   btnPlayAgain: document.getElementById('btn-play-again'),
   btnSummaryProgress: document.getElementById('btn-summary-progress'),
@@ -181,6 +187,8 @@ const el = {
 
   // Painel de Evolução & Impressão PDF
   btnProgressBack: document.getElementById('btn-progress-back'),
+  progressExpedition: document.getElementById('progress-expedition'),
+  progressNextDestination: document.getElementById('progress-next-destination'),
   progressKpis: document.getElementById('progress-kpis'),
   progressChart: document.getElementById('progress-chart'),
   progressHistory: document.getElementById('progress-history'),
@@ -852,6 +860,7 @@ function startMission() {
         }
       }
       recordCompletedSession(store, result);
+      lastRecordedSessionId = store.sessions[0]?.id || null;
       saveStore(store);
       renderCelebration(result, stageConfig.title, unlockedItem);
       showScreen('celebration');
@@ -863,6 +872,7 @@ function startMission() {
 }
 
 let pendingSummaryState = null;
+let lastRecordedSessionId = null;
 
 function renderCelebration(result, stageTitle = '', unlockedItem = null) {
   pendingSummaryState = { result, unlockedItem };
@@ -917,29 +927,6 @@ el.btnCelebrationMap?.addEventListener('click', () => {
   renderPrepScreen();
   showScreen('prep');
 });
-
-function buildMetricCardNode({ val, label, sub = '' }) {
-  const card = document.createElement('div');
-  card.className = 'metric-card';
-
-  const valEl = document.createElement('div');
-  valEl.className = 'metric-card__val';
-  valEl.textContent = val;
-
-  const labelEl = document.createElement('div');
-  labelEl.className = 'metric-card__label';
-  labelEl.textContent = label;
-
-  card.append(valEl, labelEl);
-
-  if (sub) {
-    const subEl = document.createElement('div');
-    subEl.className = 'metric-card__sub';
-    subEl.textContent = sub;
-    card.appendChild(subEl);
-  }
-  return card;
-}
 
 function renderSummary(result, unlockedItem = null) {
   const s = result.summary;
@@ -1015,8 +1002,39 @@ function renderSummary(result, unlockedItem = null) {
   el.summaryMetrics.innerHTML = '';
   cards.forEach((c) => el.summaryMetrics.appendChild(buildMetricCardNode(c)));
 
+  if (el.summaryReflectionBox) {
+    const allowReflection = canUsePostSessionReflection(currentProfile.id);
+    el.summaryReflectionBox.hidden = !allowReflection;
+    if (allowReflection && el.inputAdultReflection) {
+      el.inputAdultReflection.value = '';
+      if (el.reflectionStatus) {
+        el.reflectionStatus.textContent = 'Voluntário · 100% local e privado (18+)';
+      }
+    }
+  }
+
   updateDosageBanner(el.summaryDosage);
 }
+
+el.btnSaveReflection?.addEventListener('click', () => {
+  if (!currentProfile || !canUsePostSessionReflection(currentProfile.id) || !lastRecordedSessionId) {
+    return;
+  }
+  const res = saveSessionReflection(
+    store,
+    lastRecordedSessionId,
+    el.inputAdultReflection ? el.inputAdultReflection.value : '',
+    currentProfile.id
+  );
+  if (res.ok) {
+    saveStore(store);
+    if (el.reflectionStatus) {
+      el.reflectionStatus.textContent = res.reflection
+        ? 'Nota salva localmente neste aparelho.'
+        : 'Nota removida.';
+    }
+  }
+});
 
 function openSafePause() {
   if (!engine) return;
@@ -1250,99 +1268,23 @@ el.btnOpenMemory.addEventListener('click', openMemoryMode);
 el.btnMemoryBack.addEventListener('click', () => showScreen('prep'));
 el.btnMemoryPlay.addEventListener('click', playMemorySequence);
 
-// === FASE 2: PAINEL LOCAL DE EVOLUÇÃO + CARTÃO IMPRIMÍVEL (PDF) ===
-const PRINT_PROMPTS = {
-  kids: [
-    'O que deixou seu cérebro mais calmo durante a trilha de hoje?',
-    'Quando a nave ficou mais rápida, o que te ajudou a não clicar antes da hora?',
-    'Combinado fora da tela: escolha UMA tarefa curta para fazer antes da próxima pausa.',
-  ],
-  teens: [
-    'Em qual momento você sentiu mais facilidade para manter o ritmo sem se distrair?',
-    'Como você lidou com a troca de símbolo-alvo na metade da missão?',
-    'Ponte prática: qual tarefa escolar ou pessoal pode ser dividida em 1 passo de 5 minutos hoje?',
-  ],
-  teens_plus: [
-    'Em quais trechos você manteve maior estabilidade entre atenção seletiva e controle de impulso?',
-    'O que ajudou a retomar o ritmo após uma troca anunciada de foco?',
-    'Ponte prática: defina 1 bloco curto de 10 minutos para iniciar uma tarefa prioritária hoje.',
-  ],
-  adults: [
-    'Qual padrão você percebeu entre sua energia inicial e sua consistência (d\' / controle do impulso)?',
-    'O Modo Foco (redução visual) ou a Pausa Segura ajudaram a recuperar o ritmo?',
-    'Foco único pós-sessão: defina 1 entrega prioritária pelos próximos 15 minutos com notificações silenciadas.',
-  ],
-};
-
+// === ETAPA 5: PAINEL LOCAL DE EVOLUÇÃO MODULARIZADO (src/ui/progress-panel.js) ===
 function renderProgressPanel() {
-  const agg = aggregateProgress(store.sessions);
   const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
-  const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
-
-  const kpis = [
-    { val: String(agg.totalSessions), label: 'Missões' },
-    { val: agg.avgSelective !== null ? `${agg.avgSelective}%` : '—', label: 'Atenção Média' },
-    { val: agg.avgImpulse !== null ? `${agg.avgImpulse}%` : '—', label: 'Controle Impulso' },
-    { val: agg.bestPeakRatio !== null ? `${agg.bestPeakRatio}x` : '—', label: 'Melhor Ritmo' },
-    { val: String(agg.totalBossCaptures), label: 'Guardiões' },
-  ];
-  if (agg.avgDPrime !== null) {
-    kpis.push({ val: agg.avgDPrime.toFixed(2), label: "d' Médio" });
-  }
-
-  el.progressKpis.innerHTML = '';
-  kpis.forEach((k) => el.progressKpis.appendChild(buildMetricCardNode(k)));
-
-  el.progressChart.innerHTML = buildProgressSvg(agg.trendPoints);
-
-  el.progressHistory.innerHTML = '';
-  if (store.sessions.length === 0) {
-    const emptyP = document.createElement('p');
-    emptyP.className = 'chart-empty';
-    emptyP.textContent =
-      'Nenhuma missão registrada ainda. Complete sua primeira missão para começar o histórico local.';
-    el.progressHistory.appendChild(emptyP);
-  } else {
-    store.sessions.slice(0, 12).forEach((s) => {
-      const sm = s.summary || {};
-      const selText =
-        typeof sm.selectiveAttention === 'number'
-          ? `${sm.selectiveAttention}%`
-          : 'Dados insuficientes';
-      const impText =
-        typeof sm.impulseControl === 'number'
-          ? `${sm.impulseControl}%`
-          : 'Dados insuficientes';
-      const peak = sm.peakSpeedRatio ? ` · ${sm.peakSpeedRatio.toFixed(1)}x` : '';
-
-      const item = document.createElement('div');
-      item.className = 'history-item';
-
-      const left = document.createElement('div');
-      const strong = document.createElement('strong');
-      strong.textContent = s.biome || 'Trilha';
-      const meta = document.createElement('span');
-      meta.className = 'history-item__meta';
-      meta.textContent = ` (${s.date || 'Hoje'})`;
-      left.append(strong, meta);
-
-      const right = document.createElement('div');
-      right.textContent = `Atenção ${selText} · Impulso ${impText}${peak}`;
-
-      item.append(left, right);
-      el.progressHistory.appendChild(item);
-    });
-  }
-
-  // Prepara folha imprimível A4 (Cartão de Apoio & Rotina Primeiro -> Depois)
-  el.printMeta.textContent = `Perfil: ${profile.label} (${profile.badge}) · Gerado em ${new Date().toLocaleDateString('pt-BR')}`;
-  el.printStats.innerHTML = kpis
-    .slice(0, 4)
-    .map((k) => `<div class="print-stat-box"><strong>${k.val}</strong><br/>${k.label}</div>`)
-    .join('');
-  el.printPrompts.innerHTML = (PRINT_PROMPTS[profile.id] || PRINT_PROMPTS.kids)
-    .map((txt) => `<li>${txt}</li>`)
-    .join('');
+  renderProgressPanelView({
+    store,
+    profileId,
+    nodes: {
+      progressExpedition: el.progressExpedition,
+      progressNextDestination: el.progressNextDestination,
+      progressKpis: el.progressKpis,
+      progressChart: el.progressChart,
+      progressHistory: el.progressHistory,
+      printMeta: el.printMeta,
+      printStats: el.printStats,
+      printPrompts: el.printPrompts,
+    },
+  });
 }
 
 function openProgressPanel() {

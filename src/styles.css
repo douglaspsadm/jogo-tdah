@@ -1490,3 +1490,117 @@ body[data-age-profile='teens_plus'] {
   }
 }
 
+/* Etapa 5: Novo Painel de Evolução (Expedição vs. Sessões) + Reflexão Adulta */
+.progress-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.heading-xs {
+  margin: 0 0 10px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.expedition-next {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dot--purple {
+  background: #A78BFA;
+}
+
+.chart-note {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.history-item--detailed {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.history-item__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-item__metrics {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.history-item__extra {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.history-item__reflection {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--primary);
+  background: var(--surface-alt);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.reflection-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.reflection-box__label {
+  display: block;
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.reflection-box__input {
+  width: 100%;
+  resize: vertical;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.reflection-box__footer {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reflection-box__hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+

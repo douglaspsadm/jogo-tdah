@@ -279,6 +279,23 @@
           <p id="summary-tip"></p>
         </div>
 
+        <div id="summary-reflection-box" class="reflection-box" hidden>
+          <label for="input-adult-reflection" class="reflection-box__label">
+            O que você percebeu durante esta sessão?
+          </label>
+          <textarea
+            id="input-adult-reflection"
+            class="reflection-box__input"
+            rows="2"
+            maxlength="280"
+            placeholder="Opcional · anotação pessoal salva apenas neste aparelho (até 280 caracteres)."
+          ></textarea>
+          <div class="reflection-box__footer">
+            <span id="reflection-status" class="reflection-box__hint">Voluntário · 100% local e privado (18+)</span>
+            <button id="btn-save-reflection" class="btn btn--ghost btn--sm" type="button">Salvar nota</button>
+          </div>
+        </div>
+
         <div id="summary-dosage" class="dosage-banner"></div>
 
         <div class="summary-actions">
@@ -323,19 +340,28 @@
 
         <h2 id="progress-title" class="heading-lg">Painel de Evolução</h2>
         <p class="lead">
-          Acompanhamento transparente salvo apenas neste aparelho.
+          Acompanhamento educacional salvo apenas neste aparelho — nunca substitui avaliação clínica.
         </p>
 
-        <div id="progress-kpis" class="metrics-grid"></div>
-
-        <div class="chart-box">
-          <h3 class="heading-sm">Evolução recente (últimas 10 missões)</h3>
-          <div id="progress-chart"></div>
+        <div class="progress-section" aria-labelledby="heading-expedition">
+          <h3 id="heading-expedition" class="heading-sm">A. Progresso da Expedição</h3>
+          <div id="progress-expedition" class="metrics-grid"></div>
+          <p id="progress-next-destination" class="expedition-next"></p>
         </div>
 
-        <div class="history-box">
-          <h3 class="heading-sm">Histórico de sessões</h3>
-          <div id="progress-history" class="history-list"></div>
+        <div class="progress-section" aria-labelledby="heading-sessions">
+          <h3 id="heading-sessions" class="heading-sm">B. Registro de Sessões</h3>
+          <div id="progress-kpis" class="metrics-grid"></div>
+
+          <div class="chart-box">
+            <h4 class="heading-xs">Evolução recente (últimas 10 sessões)</h4>
+            <div id="progress-chart"></div>
+          </div>
+
+          <div class="history-box">
+            <h4 class="heading-xs">Histórico detalhado</h4>
+            <div id="progress-history" class="history-list"></div>
+          </div>
         </div>
 
         <div class="progress-actions">

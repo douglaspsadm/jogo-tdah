@@ -121,4 +121,9 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 - **Identidade Adolescente (15–17) e Adulta (18+ "Foco & Clareza") (Etapa 4):**
   - Quatro faixas em `src/config/profiles.js` (`kids` 7–10, `teens` 11–14, `teens_plus` 15–17, `adults` 18+) compartilhando o mesmo motor adaptativo (sem aumentar velocidade automaticamente para adultos).
   - Tema CSS minimalista `[data-age-profile="adults"]`, Nave Limpa padrão para 15–17 e 18+, e confirmação voluntária não destrutiva para perfis `adults` legados (`confirmLegacyAgeProfile()` em `src/engine/crew.js` + banner `#legacy-age-banner`).
+- **Novo Painel de Evolução Modularizado & Ergonomia Mobile (Etapa 5):**
+  - Separação explícita no Painel (`src/ui/progress-panel.js` + `src/engine/progress.js`) entre **A. Progresso da Expedição** (mundos explorados, fases concluídas, Guardiões alcançados, naves/biomas desbloqueados e próximo destino) e **B. Registro de Sessões** (contagens `n/N`, duração, fase, bioma, TR±variabilidade e $d'$ educacional).
+  - Gráfico histórico SVG acessível com 3 séries (atenção seletiva, rejeição de distratores e navegação) esclarecendo que a faixa 75%–85% é referência de calibração do motor adaptativo, não meta normativa universal.
+  - Reflexão pós-sessão voluntária e 100% local (`saveSessionReflection()`), estritamente restrita a adultos (`18+`).
+  - Ergonomia mobile: `safe-area-inset-*`, layout compacto em modo paisagem, `touch-action: none`, Auto-Pausa Segura em `visibilitychange`/`blur`, compensação de `spawnedAt` na pausa e atualização imediata de `reducedMotion` em `setLowStim()`.
 

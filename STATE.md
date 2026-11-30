@@ -4,16 +4,16 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `git push origin feat/desenvolvimento` permitido; `main` protegida).
-- **Marco atual:** **Etapas 0 a 4 concluídas e validadas.** Pronto para iniciar a **Etapa 5** (Novo Painel de Evolução e Métricas).
+- **Marco atual:** **Etapas 0 a 5 concluídas e validadas** (+ ergonomia mobile portrait/landscape, auto-pausa segura e modularização de `src/ui/progress-panel.js`). Pronto para iniciar a **Etapa 6** (Evolução Visual dos Quatro Biomas).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v11` (incluindo `./src/engine/celebration.js` e todos os 9 PNGs atuais).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v12` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js` e todos os 9 PNGs atuais).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **35/35 testes passando** (`tests/adaptive.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`).
+- `npm test`: **43/43 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`).
 
-## Etapas Concluídas (0 a 4)
+## Etapas Concluídas (0 a 5)
 - [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
 - [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
   - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
@@ -31,19 +31,17 @@
   - 4 faixas etárias em `src/config/profiles.js` (`kids` 7–10, `teens` 11–14, `teens_plus` 15–17, `adults` 18+ **Foco & Clareza**) mantendo o mesmo núcleo adaptativo sem aumentar velocidade para adultos.
   - Confirmação voluntária e não destrutiva para perfis `adults` legados (`confirmLegacyAgeProfile()` em `src/engine/crew.js`, `ageConfirmed` em `src/engine/storage.js`, banner `#legacy-age-banner`).
   - Tema CSS minimalista `[data-age-profile="adults"]`, Nave Limpa padrão para 15–17 e 18+, suporte em `curiosities.js`/`celebration.js` e `tests/stage4_profiles_migration.test.mjs`.
+- [x] **Etapa 5 — Novo Painel de Evolução e Métricas + Modularização & Ergonomia Mobile:**
+  - Separação explícita **A. Progresso da Expedição** vs. **B. Registro de Sessões** (`src/engine/progress.js`, `src/ui/progress-panel.js`, `index.html`, `src/styles.css`).
+  - Registro com contagens `n/N`, duração, fase, bioma, TR±variabilidade e `d'` educacional; gráfico acessível com 3 séries (atenção seletiva, rejeição de distratores e navegação) explicando 75%–85% como calibração adaptativa.
+  - Reflexão opcional pós-sessão (`saveSessionReflection()` em `src/engine/storage.js`) estritamente restrita a adultos (`18+`), voluntária e 100% local (`tests/stage5_progress_panel.test.mjs`).
+  - Ergonomia mobile: `safe-area-inset-*`, layout landscape, `touch-action: none`, Auto-Pausa Segura em `visibilitychange`/`blur`, compensação de `spawnedAt` na pausa e `setLowStim()` atualizando `reducedMotion` em tempo real (`tests/ergonomics.test.mjs`).
 
 ---
 
-## Checklist Obrigatório das Etapas Subsequentes (5 a 9)
+## Checklist Obrigatório das Etapas Subsequentes (6 a 9)
 
 > **Regra para qualquer agente:** execute **uma etapa por vez**, nesta ordem exata. Antes de marcar uma etapa como concluída: (1) rode `npm test`, (2) atualize `sw.js` sempre que adicionar arquivos/assets novos, (3) atualize `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`, e (4) crie commits pequenos e descritivos apenas em `feat/desenvolvimento`. **Nunca** inicie a etapa seguinte se houver falha na anterior.
-
-### [ ] Etapa 5 — Novo Painel de Evolução e Métricas (`progress.js`, `adaptive.js`, `storage.js`, `main.js`, `index.html`, `styles.css`)
-- [ ] Separar explicitamente **A. Progresso da Expedição** (mundos explorados, fases concluídas, Guardiões alcançados, naves/biomas desbloqueados, próximo destino) de **B. Registro de Sessões**.
-- [ ] No Registro de Sessões, exibir contagens `n/N` junto dos percentuais, duração, fase, bioma, tempo de reação médio + variabilidade e `d'` com contexto educacional (nunca clínico).
-- [ ] Criar **gráfico histórico adulto** distinguindo atenção seletiva, rejeição de distratores e navegação, com legenda/valores acessíveis e sem tratar `75%–85%` como meta normativa universal de todas as métricas (explicar que é referência de calibração adaptativa).
-- [ ] Implementar **reflexão opcional pós-sessão** (*"O que você percebeu durante esta sessão?"*): **restrita a adultos (18+)**, voluntária, 100% local e privada (nunca habilitar diário aberto para crianças/adolescentes).
-- [ ] Criar testes em `tests/stage5_progress_panel.test.mjs` cobrindo separação Expedição vs. Sessões, métricas `null`, gráfico com 3 séries e restrição etária da reflexão.
 
 ### [ ] Etapa 6 — Evolução Visual dos Quatro Biomas (`src/assets/biomes/`, `sprites.js`, `game.js`, `sw.js`, `docs/guia-de-assets-visuais.md`)
 - [ ] Produzir 4 cenários 16:9 em WebP otimizado (1920×1080 ou otimizado leve para Android de entrada), com **região central limpa**, detalhes nas margens, sem pista, nave, Guardião, estímulos, UI ou texto:

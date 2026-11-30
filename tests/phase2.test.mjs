@@ -70,7 +70,8 @@ test('painel de evolução agrega sessões, calcula médias e gera SVG com faixa
 
   const svg = buildProgressSvg(agg.trendPoints);
   assert.ok(svg.includes('<svg'));
-  assert.ok(svg.includes('Faixa alvo 75–85%'));
+  assert.ok(svg.includes('75–85%'));
+  assert.ok(svg.includes('calibração adaptativa'));
 });
 
 test('parseBackupJson valida e sanitiza backup local exportado', () => {

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'trilha-do-foco-v11';
+const CACHE_NAME = 'trilha-do-foco-v12';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './src/styles.css',
   './src/main.js',
+  './src/ui/progress-panel.js',
   './src/config/profiles.js',
   './src/data/curiosities.js',
   './src/engine/adaptive.js',
