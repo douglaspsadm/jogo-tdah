@@ -36,7 +36,10 @@
       <div class="card card--prep">
         <div class="top-row">
           <button id="btn-change-age" class="btn btn--ghost" type="button">← Trocar idade</button>
-          <span id="prep-age-badge" class="pill pill--accent"></span>
+          <div class="top-row__right">
+            <button id="btn-open-progress" class="btn btn--ghost btn--sm" type="button">📊 Evolução</button>
+            <span id="prep-age-badge" class="pill pill--accent"></span>
+          </div>
         </div>
 
         <h2 id="title-prep" class="heading-lg">Como está sua energia agora?</h2>
@@ -78,9 +81,14 @@
           Dica de protocolo: sente-se confortável, silencie notificações e use fones se puder.
         </p>
 
-        <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
-          Iniciar missão →
-        </button>
+        <div class="prep-cta-group">
+          <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
+            Iniciar missão →
+          </button>
+          <button id="btn-open-memory" class="btn btn--ghost" type="button">
+            🧩 Treino rápido: Memória de Trabalho (2–4 símbolos)
+          </button>
+        </div>
       </div>
     </section>
 
@@ -183,11 +191,113 @@
 
         <div class="summary-actions">
           <button id="btn-play-again" class="btn btn--primary" type="button">Nova missão</button>
+          <button id="btn-summary-progress" class="btn btn--ghost" type="button">📊 Ver Evolução e Cartão PDF</button>
           <button id="btn-back-home" class="btn btn--ghost" type="button">Tela inicial</button>
         </div>
       </div>
     </section>
+
+    <!-- 5. MINI-MODO: MEMÓRIA DE TRABALHO (SEQUÊNCIA CURTA SEM CRONÔMETRO) -->
+    <section id="screen-memory" class="screen" aria-labelledby="memory-title">
+      <div class="card card--memory">
+        <div class="top-row">
+          <button id="btn-memory-back" class="btn btn--ghost btn--sm" type="button">← Voltar</button>
+          <span id="memory-status-pill" class="pill pill--accent">Sequência de 2</span>
+        </div>
+
+        <h2 id="memory-title" class="heading-lg">Memória de Trabalho</h2>
+        <p id="memory-instruction" class="lead">
+          Observe a ordem em que os símbolos acendem. Sem cronômetro e sem pressa.
+        </p>
+
+        <div id="memory-stage" class="memory-stage" aria-live="polite">
+          <!-- Cartões dos 3 símbolos desenhados em Canvas -->
+        </div>
+
+        <div id="memory-feedback" class="dosage-banner" aria-live="polite">
+          Toque em "Ver sequência" para começar.
+        </div>
+
+        <div class="summary-actions">
+          <button id="btn-memory-play" class="btn btn--primary" type="button">Ver sequência</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PAINEL LOCAL DE EVOLUÇÃO + CARTÃO IMPRIMÍVEL (PDF) -->
+    <section id="screen-progress" class="screen" aria-labelledby="progress-title">
+      <div class="card card--progress">
+        <div class="top-row">
+          <button id="btn-progress-back" class="btn btn--ghost btn--sm" type="button">← Voltar</button>
+          <span class="pill">100% Local · Privado</span>
+        </div>
+
+        <h2 id="progress-title" class="heading-lg">Painel de Evolução</h2>
+        <p class="lead">
+          Acompanhamento transparente salvo apenas neste aparelho (sem nuvem e sem conta).
+        </p>
+
+        <div id="progress-kpis" class="metrics-grid"></div>
+
+        <div class="chart-box">
+          <h3 class="heading-sm">Evolução recente (últimas 10 missões)</h3>
+          <div id="progress-chart"></div>
+        </div>
+
+        <div class="history-box">
+          <h3 class="heading-sm">Histórico de sessões</h3>
+          <div id="progress-history" class="history-list"></div>
+        </div>
+
+        <div class="progress-actions">
+          <button id="btn-print-card" class="btn btn--primary" type="button">🖨️ Imprimir Cartão / Salvar PDF</button>
+          <button id="btn-export-json" class="btn btn--ghost" type="button">⬇️ Exportar Backup (.json)</button>
+          <label class="btn btn--ghost file-btn">
+            ⬆️ Importar Backup
+            <input id="input-import-json" type="file" accept="application/json" hidden />
+          </label>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- FOLHA IMPRIMÍVEL A4 (VISÍVEL APENAS NA IMPRESSÃO / SALVAR COMO PDF) -->
+  <section id="print-sheet" class="print-sheet" aria-hidden="true">
+    <header class="print-header">
+      <h1>Trilha do Foco — Cartão de Apoio & Rotina</h1>
+      <p id="print-meta"></p>
+      <p class="print-disclaimer">
+        Documento educativo e de bem-estar gerado localmente. Não constitui avaliação clínica ou diagnóstico (ANVISA RDC 657/2022 / CFP Res. 31/2022).
+      </p>
+    </header>
+
+    <div class="print-section">
+      <h2>1. Resumo Recente de Prática</h2>
+      <div id="print-stats" class="print-stats"></div>
+    </div>
+
+    <div class="print-section">
+      <h2>2. Quadro "Primeiro → Depois" (Para Colar na Parede ou Caderno)</h2>
+      <div class="first-then-grid">
+        <div class="first-then-box">
+          <strong>PRIMEIRO (1 passo pequeno de 5–10 min):</strong>
+          <div class="write-lines"></div>
+          <div class="write-lines"></div>
+        </div>
+        <div class="first-then-arrow">→</div>
+        <div class="first-then-box">
+          <strong>DEPOIS (pausa escolhida ou atividade legal):</strong>
+          <div class="write-lines"></div>
+          <div class="write-lines"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="print-section">
+      <h2>3. Ponte de Conversa & Co-Regulação Fora da Tela</h2>
+      <ul id="print-prompts" class="print-list"></ul>
+    </div>
+  </section>
 
   <script type="module" src="./src/main.js"></script>
 </body>

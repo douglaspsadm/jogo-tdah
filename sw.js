@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v2';
+const CACHE_NAME = 'trilha-do-foco-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const ASSETS = [
   './src/engine/adaptive.js',
   './src/engine/audio.js',
   './src/engine/game.js',
+  './src/engine/memory.js',
+  './src/engine/progress.js',
   './src/engine/storage.js',
 ];
 

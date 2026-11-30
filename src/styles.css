@@ -656,3 +656,243 @@ i {
     animation: none;
   }
 }
+
+/* Fase 2: Preparação, Memória de Trabalho & Painel de Evolução */
+.top-row__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.top-row__right .pill {
+  margin-bottom: 0;
+}
+
+.btn--sm {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+.prep-cta-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.heading-sm {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+/* Mini-modo Memória de Trabalho */
+.memory-stage {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.memory-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 10px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.memory-tile:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.memory-tile--lit {
+  border-color: #34D399;
+  background: rgba(52, 211, 153, 0.22);
+  transform: scale(1.05);
+  box-shadow: 0 0 22px rgba(52, 211, 153, 0.45);
+}
+
+/* Painel de Evolução & Gráfico SVG */
+.chart-box,
+.history-box {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.progress-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-empty {
+  margin: 6px 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  margin-right: 4px;
+}
+
+.dot--blue { background: #38BDF8; }
+.dot--green { background: #34D399; }
+.dot--band { background: rgba(52, 211, 153, 0.35); border: 1px solid #34D399; }
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  font-size: 0.88rem;
+}
+
+.history-item__meta {
+  color: var(--text-muted);
+}
+
+.progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.progress-actions .btn {
+  flex: 1 1 180px;
+}
+
+.file-btn {
+  cursor: pointer;
+}
+
+/* Folha Imprimível A4 (escondida na tela, visível apenas em @media print) */
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  .app-shell {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block !important;
+    padding: 18px 24px;
+    font-family: system-ui, -apple-system, Arial, sans-serif;
+    color: #0F172A;
+  }
+
+  .print-header {
+    border-bottom: 2px solid #0F172A;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+
+  .print-header h1 {
+    margin: 0 0 4px;
+    font-size: 1.45rem;
+  }
+
+  .print-disclaimer {
+    font-size: 0.78rem;
+    color: #475569;
+    margin: 6px 0 0;
+  }
+
+  .print-section {
+    margin-bottom: 18px;
+  }
+
+  .print-section h2 {
+    font-size: 1.05rem;
+    margin: 0 0 8px;
+  }
+
+  .print-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .print-stat-box {
+    border: 1px solid #94A3B8;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+
+  .first-then-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .first-then-box {
+    border: 2px dashed #334155;
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 110px;
+  }
+
+  .first-then-arrow {
+    font-size: 1.8rem;
+    font-weight: 800;
+  }
+
+  .write-lines {
+    border-bottom: 1px solid #94A3B8;
+    height: 28px;
+  }
+
+  .print-list {
+    margin: 0;
+    padding-left: 20px;
+    line-height: 1.65;
+  }
+}

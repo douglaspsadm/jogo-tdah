@@ -1,6 +1,8 @@
 import { AGE_PROFILES, BIOMES, ENERGY_STATES, SPECIMENS } from './config/profiles.js';
 import { audio } from './engine/audio.js';
 import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
+import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './engine/memory.js';
+import { aggregateProgress, buildProgressSvg, parseBackupJson } from './engine/progress.js';
 import {
   addPlayedSeconds,
   getTodayMinutes,
@@ -21,6 +23,8 @@ const screens = {
   prep: document.getElementById('screen-prep'),
   game: document.getElementById('screen-game'),
   summary: document.getElementById('screen-summary'),
+  memory: document.getElementById('screen-memory'),
+  progress: document.getElementById('screen-progress'),
 };
 
 const el = {
@@ -34,7 +38,9 @@ const el = {
   sleepHygieneBanner: document.getElementById('sleep-hygiene-banner'),
   dailyDosageBanner: document.getElementById('daily-dosage-banner'),
   btnChangeAge: document.getElementById('btn-change-age'),
+  btnOpenProgress: document.getElementById('btn-open-progress'),
   btnStartMission: document.getElementById('btn-start-mission'),
+  btnOpenMemory: document.getElementById('btn-open-memory'),
 
   canvas: document.getElementById('game-canvas'),
   btnPause: document.getElementById('btn-pause'),
@@ -67,7 +73,28 @@ const el = {
   summaryTip: document.getElementById('summary-tip'),
   summaryDosage: document.getElementById('summary-dosage'),
   btnPlayAgain: document.getElementById('btn-play-again'),
+  btnSummaryProgress: document.getElementById('btn-summary-progress'),
   btnBackHome: document.getElementById('btn-back-home'),
+
+  // Memória de Trabalho
+  btnMemoryBack: document.getElementById('btn-memory-back'),
+  memoryStatusPill: document.getElementById('memory-status-pill'),
+  memoryStage: document.getElementById('memory-stage'),
+  memoryFeedback: document.getElementById('memory-feedback'),
+  btnMemoryPlay: document.getElementById('btn-memory-play'),
+
+  // Painel de Evolução & Impressão PDF
+  btnProgressBack: document.getElementById('btn-progress-back'),
+  progressKpis: document.getElementById('progress-kpis'),
+  progressChart: document.getElementById('progress-chart'),
+  progressHistory: document.getElementById('progress-history'),
+  btnPrintCard: document.getElementById('btn-print-card'),
+  btnExportJson: document.getElementById('btn-export-json'),
+  inputImportJson: document.getElementById('input-import-json'),
+
+  printMeta: document.getElementById('print-meta'),
+  printStats: document.getElementById('print-stats'),
+  printPrompts: document.getElementById('print-prompts'),
 };
 
 function showScreen(name) {
@@ -402,6 +429,228 @@ el.btnBackHome.addEventListener('click', () => {
     engine = null;
   }
   showScreen('age');
+});
+
+// === FASE 2: MINI-MODO MEMÓRIA DE TRABALHO ===
+let memoryState = null;
+let memoryLocked = true;
+const memoryTiles = new Map();
+
+function openMemoryMode() {
+  memoryState = createMemoryState(currentProfile ? currentProfile.id : 'kids');
+  memoryLocked = true;
+  el.memoryStatusPill.textContent = `Sequência de ${memoryState.sequenceLength}`;
+  el.memoryFeedback.textContent = 'Toque em "Ver sequência" para começar.';
+  el.btnMemoryPlay.disabled = false;
+  el.btnMemoryPlay.textContent = 'Ver sequência';
+
+  el.memoryStage.innerHTML = '';
+  memoryTiles.clear();
+  SPECIMENS.forEach((spec) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'memory-tile';
+    btn.disabled = true;
+
+    const cvs = document.createElement('canvas');
+    cvs.width = 76;
+    cvs.height = 76;
+    drawSpecimenShape(cvs.getContext('2d'), spec, 38, 38, 22, false);
+
+    const lbl = document.createElement('span');
+    lbl.textContent = spec.name;
+
+    btn.appendChild(cvs);
+    btn.appendChild(lbl);
+    btn.addEventListener('click', () => handleMemoryTileTap(spec.id));
+    el.memoryStage.appendChild(btn);
+    memoryTiles.set(spec.id, btn);
+  });
+
+  showScreen('memory');
+}
+
+function setMemoryTilesEnabled(enabled) {
+  memoryLocked = !enabled;
+  memoryTiles.forEach((btn) => {
+    btn.disabled = !enabled;
+  });
+}
+
+async function playMemorySequence() {
+  if (!memoryState) return;
+  setMemoryTilesEnabled(false);
+  el.btnMemoryPlay.disabled = true;
+
+  const seq = generateMemoryRound(memoryState);
+  el.memoryStatusPill.textContent = `Sequência de ${seq.length}`;
+  el.memoryFeedback.textContent = 'Observe com calma...';
+
+  for (let i = 0; i < seq.length; i += 1) {
+    const spec = seq[i];
+    const tile = memoryTiles.get(spec.id);
+    await new Promise((r) => setTimeout(r, 320));
+    if (tile) tile.classList.add('memory-tile--lit');
+    audio.playZoneHit();
+    await new Promise((r) => setTimeout(r, 620));
+    if (tile) tile.classList.remove('memory-tile--lit');
+  }
+
+  el.memoryFeedback.textContent = `Sua vez! Toque nos ${seq.length} símbolos na mesma ordem.`;
+  setMemoryTilesEnabled(true);
+}
+
+function handleMemoryTileTap(specimenId) {
+  if (memoryLocked || !memoryState) return;
+  const tile = memoryTiles.get(specimenId);
+  if (tile) {
+    tile.classList.add('memory-tile--lit');
+    setTimeout(() => tile.classList.remove('memory-tile--lit'), 220);
+  }
+
+  const res = submitMemoryChoice(memoryState, specimenId);
+  if (res.status === 'in_progress') {
+    audio.playZoneHit();
+    el.memoryFeedback.textContent = `Muito bem! (${memoryState.userInput.length}/${memoryState.sequence.length})`;
+  } else if (res.status === 'round_correct') {
+    setMemoryTilesEnabled(false);
+    audio.playTargetHit();
+    el.memoryStatusPill.textContent = `Próxima: ${memoryState.sequenceLength} símbolos`;
+    el.memoryFeedback.textContent = `Sequência completa! (${memoryState.roundsCorrect} acertos). Quer tentar a próxima?`;
+    el.btnMemoryPlay.disabled = false;
+    el.btnMemoryPlay.textContent = 'Próxima sequência →';
+  } else if (res.status === 'round_retry') {
+    setMemoryTilesEnabled(false);
+    audio.playGentleNudge();
+    el.memoryStatusPill.textContent = `Sequência de ${memoryState.sequenceLength}`;
+    el.memoryFeedback.textContent = 'Quase lá! Sem pressa — vamos ver uma nova sequência curta.';
+    el.btnMemoryPlay.disabled = false;
+    el.btnMemoryPlay.textContent = 'Tentar nova sequência';
+  }
+}
+
+el.btnOpenMemory.addEventListener('click', openMemoryMode);
+el.btnMemoryBack.addEventListener('click', () => showScreen('prep'));
+el.btnMemoryPlay.addEventListener('click', playMemorySequence);
+
+// === FASE 2: PAINEL LOCAL DE EVOLUÇÃO + CARTÃO IMPRIMÍVEL (PDF) ===
+const PRINT_PROMPTS = {
+  kids: [
+    'O que deixou seu cérebro mais calmo durante a trilha de hoje?',
+    'Quando a nave ficou mais rápida, o que te ajudou a não clicar antes da hora?',
+    'Combinado fora da tela: escolha UMA tarefa curta para fazer antes da próxima pausa.',
+  ],
+  teens: [
+    'Em qual momento você sentiu mais facilidade para manter o ritmo sem se distrair?',
+    'Como você lidou com a troca de símbolo-alvo na metade da missão?',
+    'Ponte prática: qual tarefa escolar ou pessoal pode ser dividida em 1 passo de 5 minutos hoje?',
+  ],
+  adults: [
+    'Qual padrão você percebeu entre sua energia inicial e sua consistência (d\' / controle do impulso)?',
+    'O Modo Foco (redução visual) ou a Pausa Segura ajudaram a recuperar o ritmo?',
+    'Foco único pós-sessão: defina 1 entrega prioritária pelos próximos 15 minutos com notificações silenciadas.',
+  ],
+};
+
+function renderProgressPanel() {
+  const agg = aggregateProgress(store.sessions);
+  const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
+  const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
+
+  const kpis = [
+    { val: String(agg.totalSessions), label: 'Missões' },
+    { val: agg.avgSelective !== null ? `${agg.avgSelective}%` : '—', label: 'Atenção Média' },
+    { val: agg.avgImpulse !== null ? `${agg.avgImpulse}%` : '—', label: 'Controle Impulso' },
+    { val: agg.bestPeakRatio !== null ? `${agg.bestPeakRatio}x` : '—', label: 'Melhor Ritmo' },
+    { val: String(agg.totalBossCaptures), label: 'Guardiões' },
+  ];
+  if (agg.avgDPrime !== null) {
+    kpis.push({ val: agg.avgDPrime.toFixed(2), label: "d' Médio" });
+  }
+
+  el.progressKpis.innerHTML = kpis
+    .map(
+      (k) => `
+      <div class="metric-card">
+        <div class="metric-card__val">${k.val}</div>
+        <div class="metric-card__label">${k.label}</div>
+      </div>`
+    )
+    .join('');
+
+  el.progressChart.innerHTML = buildProgressSvg(agg.trendPoints);
+
+  if (store.sessions.length === 0) {
+    el.progressHistory.innerHTML =
+      '<p class="chart-empty">Nenhuma missão registrada ainda. Complete sua primeira missão para começar o histórico local.</p>';
+  } else {
+    el.progressHistory.innerHTML = store.sessions
+      .slice(0, 12)
+      .map((s) => {
+        const sm = s.summary || {};
+        const peak = sm.peakSpeedRatio ? ` · ${sm.peakSpeedRatio.toFixed(1)}x` : '';
+        return `
+          <div class="history-item">
+            <div>
+              <strong>${s.biome || 'Trilha'}</strong>
+              <span class="history-item__meta"> (${s.date || 'Hoje'})</span>
+            </div>
+            <div>Atenção ${sm.selectiveAttention ?? 0}% · Impulso ${sm.impulseControl ?? 0}%${peak}</div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  // Prepara folha imprimível A4 (Cartão de Apoio & Rotina Primeiro -> Depois)
+  el.printMeta.textContent = `Perfil: ${profile.label} (${profile.badge}) · Gerado em ${new Date().toLocaleDateString('pt-BR')}`;
+  el.printStats.innerHTML = kpis
+    .slice(0, 4)
+    .map((k) => `<div class="print-stat-box"><strong>${k.val}</strong><br/>${k.label}</div>`)
+    .join('');
+  el.printPrompts.innerHTML = (PRINT_PROMPTS[profile.id] || PRINT_PROMPTS.kids)
+    .map((txt) => `<li>${txt}</li>`)
+    .join('');
+}
+
+function openProgressPanel() {
+  renderProgressPanel();
+  showScreen('progress');
+}
+
+el.btnOpenProgress.addEventListener('click', openProgressPanel);
+el.btnSummaryProgress.addEventListener('click', openProgressPanel);
+el.btnProgressBack.addEventListener('click', () => showScreen(currentProfile ? 'prep' : 'age'));
+el.btnPrintCard.addEventListener('click', () => {
+  renderProgressPanel();
+  window.print();
+});
+
+el.btnExportJson.addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trilha-do-foco-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+el.inputImportJson.addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const imported = parseBackupJson(text);
+    store.selectedAge = imported.selectedAge || store.selectedAge;
+    store.preferences = { ...store.preferences, ...imported.preferences };
+    store.dailySeconds = { ...store.dailySeconds, ...imported.dailySeconds };
+    store.sessions = imported.sessions;
+    saveStore(store);
+    renderProgressPanel();
+  } catch {
+    alert('Não foi possível ler este arquivo de backup. Verifique se é um JSON exportado pelo Trilha do Foco.');
+  }
+  e.target.value = '';
 });
 
 // Inicialização: sempre mostra a tela inicial com o seletor de idade
