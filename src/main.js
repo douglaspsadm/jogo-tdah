@@ -7,15 +7,21 @@ import {
   getUnlockedBiomeIds,
   getUnlockedCraftSkins,
 } from './engine/campaign.js';
+import {
+  addCrewMember,
+  getActiveCrewMember,
+  switchCrewMember,
+} from './engine/crew.js';
 import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
 import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './engine/memory.js';
 import { aggregateProgress, buildProgressSvg, parseBackupJson } from './engine/progress.js';
 import {
   addPlayedSeconds,
+  getActiveData,
   getTodayMinutes,
-  loadStore,
+  loadRegistry,
   recordCompletedSession,
-  saveStore,
+  saveRegistry,
 } from './engine/storage.js';
 import { isTtsSupported, speakPtBr, stopSpeaking } from './engine/tts.js';
 import {
@@ -25,8 +31,10 @@ import {
   getWorldNumberForStage,
 } from './engine/worldmap.js';
 
-const store = loadStore();
-let currentProfile = store.selectedAge ? AGE_PROFILES[store.selectedAge] : null;
+let registry = loadRegistry();
+let store = getActiveData(registry);
+let activeCrew = getActiveCrewMember(registry);
+let currentProfile = activeCrew ? AGE_PROFILES[activeCrew.data.ageId] : null;
 let selectedEnergy = 'calm';
 let selectedStage = store.currentStage;
 let viewedWorld = getWorldNumberForStage(store.currentStage);
@@ -34,6 +42,10 @@ let lastMapCuriosityText = '';
 let lastSummaryCuriosityText = '';
 let engine = null;
 let breathTimer = null;
+
+function saveStore() {
+  saveRegistry(registry);
+}
 
 // Referências DOM
 const screens = {
@@ -48,6 +60,9 @@ const screens = {
 
 const el = {
   topbar: document.getElementById('topbar'),
+  crewExistingWrap: document.getElementById('crew-existing-wrap'),
+  crewListHome: document.getElementById('crew-list-home'),
+  inputCrewAlias: document.getElementById('input-crew-alias'),
   ageGrid: document.getElementById('age-grid'),
   prepAgeBadge: document.getElementById('prep-age-badge'),
   worldTitle: document.getElementById('world-title'),
@@ -60,6 +75,8 @@ const el = {
   stageTitle: document.getElementById('stage-title'),
   stageUnlockPreview: document.getElementById('stage-unlock-preview'),
   stageDesc: document.getElementById('stage-desc'),
+  quickCraftBar: document.getElementById('quick-craft-bar'),
+  quickCraftChips: document.getElementById('quick-craft-chips'),
   interestsGrid: document.getElementById('interests-grid'),
   btnPeekCuriosity: document.getElementById('btn-peek-curiosity'),
   mapCuriosityBox: document.getElementById('map-curiosity-box'),
@@ -79,6 +96,10 @@ const el = {
   btnOpenSettings: document.getElementById('btn-open-settings'),
   btnCloseSettings: document.getElementById('btn-close-settings'),
   modalSettings: document.getElementById('modal-settings'),
+  modalCrew: document.getElementById('modal-crew'),
+  crewListModal: document.getElementById('crew-list-modal'),
+  btnCloseCrew: document.getElementById('btn-close-crew'),
+  btnNewCrewFromModal: document.getElementById('btn-new-crew-from-modal'),
   btnStartMission: document.getElementById('btn-start-mission'),
   btnOpenMemory: document.getElementById('btn-open-memory'),
 
@@ -150,7 +171,39 @@ function showScreen(name) {
   el.topbar.hidden = !showTopbar;
 }
 
+function renderCrewLists() {
+  const list = registry.list || [];
+  el.crewExistingWrap.hidden = list.length === 0;
+  [el.crewListHome, el.crewListModal].forEach((container) => {
+    if (!container) return;
+    container.innerHTML = '';
+    list.forEach((member) => {
+      const prof = AGE_PROFILES[member.data.ageId] || AGE_PROFILES.kids;
+      const isCurrent = activeCrew && activeCrew.id === member.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `crew-card${isCurrent ? ' crew-card--active' : ''}`;
+      btn.innerHTML = `
+        <div class="crew-card__left">
+          <span class="crew-card__avatar">${member.avatar}</span>
+          <div>
+            <strong>${member.alias}</strong>
+            <div class="crew-card__meta">${prof.label} · Fase ${member.data.currentStage || 1}</div>
+          </div>
+        </div>
+        <span>${isCurrent ? 'Ativo' : 'Entrar →'}</span>
+      `;
+      btn.addEventListener('click', () => {
+        activateCrewById(member.id);
+        el.modalCrew.hidden = true;
+      });
+      container.appendChild(btn);
+    });
+  });
+}
+
 function renderAgeSelector() {
+  renderCrewLists();
   el.ageGrid.innerHTML = '';
   Object.values(AGE_PROFILES).forEach((profile) => {
     const btn = document.createElement('button');
@@ -163,7 +216,7 @@ function renderAgeSelector() {
       <span class="age-card__desc">${profile.subtitle}</span>
     `;
     btn.addEventListener('click', () => {
-      selectAgeProfile(profile.id);
+      createAndEnterCrew(profile.id);
     });
     el.ageGrid.appendChild(btn);
   });
@@ -348,23 +401,50 @@ function renderStagePrep() {
     el.selectCraft.appendChild(opt);
   });
   const savedSkin = store.preferences.craftSkinId || 'classic';
-  el.selectCraft.value = unlockedCrafts.some((u) => u.id === savedSkin) ? savedSkin : 'classic';
+  const activeSkinId = unlockedCrafts.some((u) => u.id === savedSkin) ? savedSkin : 'classic';
+  el.selectCraft.value = activeSkinId;
+
+  // Seletor rápido de nave direto no mapa quando há > 1 nave desbloqueada!
+  if (unlockedCrafts.length > 1) {
+    el.quickCraftBar.hidden = false;
+    el.quickCraftChips.innerHTML = '';
+    unlockedCrafts.forEach((skin) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'craft-chip';
+      btn.setAttribute('aria-pressed', String(skin.id === activeSkinId));
+      btn.innerHTML = `<span class="craft-dot" style="background:${skin.trim}"></span><span>${skin.name}</span>`;
+      btn.addEventListener('click', () => {
+        store.preferences.craftSkinId = skin.id;
+        el.selectCraft.value = skin.id;
+        saveStore();
+        audio.playZoneHit();
+        renderStagePrep();
+      });
+      el.quickCraftChips.appendChild(btn);
+    });
+  } else {
+    el.quickCraftBar.hidden = true;
+  }
 }
 
-function selectAgeProfile(ageId) {
-  currentProfile = AGE_PROFILES[ageId] || AGE_PROFILES.kids;
-  store.selectedAge = currentProfile.id;
-  store.preferences.durationSec = currentProfile.defaultDurationSec;
-  saveStore(store);
+function syncActiveCrewToUI() {
+  activeCrew = getActiveCrewMember(registry);
+  store = getActiveData(registry);
+  currentProfile = activeCrew
+    ? AGE_PROFILES[activeCrew.data.ageId] || AGE_PROFILES.kids
+    : AGE_PROFILES.kids;
 
   selectedStage = store.currentStage;
   viewedWorld = getWorldNumberForStage(store.currentStage);
 
-  el.prepAgeBadge.textContent = `${currentProfile.badge} (${currentProfile.label})`;
+  el.prepAgeBadge.textContent = activeCrew
+    ? `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`
+    : `${currentProfile.badge}`;
   el.selectDuration.value = String(
-    [60, 180, 300].includes(currentProfile.defaultDurationSec)
-      ? currentProfile.defaultDurationSec
-      : 180
+    [60, 180, 300].includes(store.preferences.durationSec)
+      ? store.preferences.durationSec
+      : currentProfile.defaultDurationSec
   );
   el.chkLowStim.checked = Boolean(store.preferences.lowStim);
   el.chkTilt.checked = Boolean(store.preferences.tiltEnabled);
@@ -372,9 +452,30 @@ function selectAgeProfile(ageId) {
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
 
-  // Passo 2 limpo: pergunta inicial dedicada de energia antes de abrir o Mapa
+  renderCrewLists();
   renderEnergyChoices();
   showScreen('energy');
+}
+
+function createAndEnterCrew(ageId) {
+  const alias = el.inputCrewAlias ? el.inputCrewAlias.value : '';
+  const res = addCrewMember(registry, { alias, ageId });
+  if (!res.ok) {
+    alert(res.reason);
+    return;
+  }
+  registry = res.registry;
+  if (el.inputCrewAlias) el.inputCrewAlias.value = '';
+  saveStore();
+  syncActiveCrewToUI();
+}
+
+function activateCrewById(crewId) {
+  const res = switchCrewMember(registry, crewId);
+  if (!res) return;
+  registry = res.registry;
+  saveStore();
+  syncActiveCrewToUI();
 }
 
 function renderEnergyChoices() {
@@ -602,6 +703,9 @@ function startMission() {
         if (unlockedItem.type === 'badge' && !store.badges.includes(unlockedItem.label)) {
           store.badges.push(unlockedItem.label);
         }
+        if (activeCrew) {
+          el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
+        }
       }
       recordCompletedSession(store, result);
       saveStore(store);
@@ -679,7 +783,21 @@ function closeSafePause() {
 }
 
 // Eventos
-el.btnChangeAge.addEventListener('click', () => showScreen('age'));
+el.btnChangeAge.addEventListener('click', () => {
+  renderCrewLists();
+  el.modalCrew.hidden = false;
+});
+el.btnCloseCrew.addEventListener('click', () => {
+  el.modalCrew.hidden = true;
+});
+el.modalCrew.addEventListener('click', (e) => {
+  if (e.target === el.modalCrew) el.modalCrew.hidden = true;
+});
+el.btnNewCrewFromModal.addEventListener('click', () => {
+  el.modalCrew.hidden = true;
+  renderCrewLists();
+  showScreen('age');
+});
 el.btnStartMission.addEventListener('click', startMission);
 el.btnRuleContinue.addEventListener('click', () => engine && engine.continueFromOverlay());
 el.btnPause.addEventListener('click', openSafePause);

@@ -1,5 +1,6 @@
 import { BIOMES, SPECIMENS } from '../config/profiles.js';
 import {
+  activateBossChase,
   createAdaptiveState,
   getEffectiveSpeed,
   getPaceInfo,
@@ -505,6 +506,19 @@ export class FocusGameEngine {
       }
 
       const pct = Math.min(100, (this.missionElapsedMs / this.missionDurationMs) * 100);
+
+      // Primeira metade (0%–48%): calibração adaptativa limpa.
+      // Nos ~50% finais (48%–100%): o Guardião entra no horizonte para a perseguição!
+      if (!this.adaptive.bossActive && this.missionElapsedMs >= this.missionDurationMs * 0.48) {
+        activateBossChase(this.adaptive);
+        audio.playRuleSwitch();
+        this.feedbackBanner = {
+          text: '⚡ Guardião no horizonte! Acelere nos acertos!',
+          color: '#FDE047',
+          timerMs: 1800,
+        };
+      }
+
       this.onProgress({
         phase: 'mission',
         pct,
@@ -777,7 +791,7 @@ export class FocusGameEngine {
     const px = this.projectTrackX(this.playerX, playerZ);
     const py = this.projectTrackY(playerZ);
 
-    if (this.phase === 'mission' || this.phase === 'rule_switch') {
+    if ((this.phase === 'mission' || this.phase === 'rule_switch') && this.adaptive.bossActive) {
       const boss = this.getBossScreenPos();
 
       // Feixe de Energia Roxo/Ciano conectando a nave ao Guardião durante Lock-On!

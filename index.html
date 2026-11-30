@@ -17,8 +17,8 @@
         <span>Trilha do Foco</span>
       </div>
       <div class="topbar-actions">
-        <button id="btn-change-age" class="btn btn--ghost btn--sm" type="button" title="Trocar faixa etária">
-          <span id="prep-age-badge">Idade</span>
+        <button id="btn-change-age" class="btn btn--ghost btn--sm" type="button" title="Trocar ou criar tripulante">
+          <span id="prep-age-badge">👥 Tripulação</span>
         </button>
         <button id="btn-open-progress" class="btn btn--ghost btn--sm" type="button">📊 Evolução</button>
         <button id="btn-open-settings" class="btn btn--ghost btn--sm" type="button">🎛️ Ajustes</button>
@@ -27,14 +27,26 @@
   </header>
 
   <main id="app" class="app-shell">
-    <!-- 1. TELA INICIAL: SELETOR DE IDADE (1 PERGUNTA, LIMPA) -->
+    <!-- 1. TELA INICIAL: TRIPULAÇÃO & SELETOR DE IDADE -->
     <section id="screen-age" class="screen screen--active" aria-labelledby="title-age">
       <div class="card card--hero">
         <span class="pill">Offline · Gratuito · Sem cadastro</span>
         <h1 id="title-age" class="heading-xl">Trilha do Foco</h1>
-        <p class="lead">
-          Escolha sua faixa etária para começar:
+
+        <div id="crew-existing-wrap" class="crew-existing-wrap" hidden>
+          <p class="option-label">Quem vai pilotar agora?</p>
+          <div id="crew-list-home" class="crew-list"></div>
+          <hr class="divider-soft" />
+          <p class="option-label">Ou criar novo tripulante:</p>
+        </div>
+
+        <p id="age-subtitle" class="lead">
+          Escolha a faixa etária para criar seu perfil local:
         </p>
+
+        <div class="crew-name-row">
+          <input id="input-crew-alias" class="text-input" type="text" maxlength="22" placeholder="Apelido curto (opcional, ex.: Lucas)" aria-label="Apelido do tripulante (opcional)" />
+        </div>
 
         <div id="age-grid" class="age-grid" role="group" aria-label="Seletor de idade">
           <!-- Renderizado dinamicamente a partir de AGE_PROFILES -->
@@ -44,7 +56,7 @@
           <summary>🔒 Privacidade, LGPD, ECA Digital e Aviso Educacional</summary>
           <p>
             Ferramenta estritamente educacional e de bem-estar. Não substitui acompanhamento médico ou psicoterapêutico
-            (ANVISA RDC 657/2022). Seus dados ficam 100% neste aparelho (LGPD / ECA Digital — Lei 15.211/2025).
+            (ANVISA RDC 657/2022). Cada tripulante fica salvo 100% neste aparelho (LGPD / ECA Digital — Lei 15.211/2025).
           </p>
         </details>
       </div>
@@ -82,13 +94,18 @@
           </div>
         </div>
 
-        <!-- CARTÃO DA FASE ATUAL + BOTÃO PRINCIPAL -->
+        <!-- CARTÃO DA FASE ATUAL + SELETOR RÁPIDO DE NAVE + BOTÃO PRINCIPAL -->
         <div id="stage-card" class="stage-card" aria-live="polite">
           <div class="stage-card__head">
             <strong id="stage-title">Fase 1 · Primeiro Voo</strong>
             <span id="stage-unlock-preview" class="stage-card__unlock">🎁 Desbloqueia: Nave Cometa</span>
           </div>
           <p id="stage-desc" class="stage-card__desc"></p>
+        </div>
+
+        <div id="quick-craft-bar" class="quick-craft-bar" hidden aria-label="Escolher nave desbloqueada">
+          <span class="quick-craft-label">🚀 Sua Nave:</span>
+          <div id="quick-craft-chips" class="quick-craft-chips"></div>
         </div>
 
         <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
@@ -335,6 +352,21 @@
       <p class="env-tip">
         Dica: sente-se confortável, silencie notificações e use fones se puder.
       </p>
+    </div>
+  </div>
+
+  <!-- MODAL: TRIPULAÇÃO (TROCAR OU CRIAR PERFIL INDEPENDENTE) -->
+  <div id="modal-crew" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="crew-modal-title">
+    <div class="modal-panel">
+      <div class="top-row">
+        <h2 id="crew-modal-title" class="heading-lg">👥 Tripulação Local</h2>
+        <button id="btn-close-crew" class="btn btn--ghost btn--sm" type="button">Fechar</button>
+      </div>
+      <p class="lead">Cada tripulante tem suas próprias fases, naves e histórico.</p>
+      <div id="crew-list-modal" class="crew-list"></div>
+      <button id="btn-new-crew-from-modal" class="btn btn--primary btn--lg" type="button" style="margin-top: 12px;">
+        + Adicionar novo tripulante
+      </button>
     </div>
   </div>
 

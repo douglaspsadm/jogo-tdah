@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AGE_PROFILES, SPECIMENS } from '../src/config/profiles.js';
 import {
+  activateBossChase,
   createAdaptiveState,
   getEffectiveSpeed,
   getPaceInfo,
@@ -100,12 +101,22 @@ test('controle de dosagem diária local acumula minutos e grava histórico', () 
   assert.equal(store.sessions[0].date, '2026-11-30');
 });
 
-test('sequência de acertos aproxima o Guardião, ativa Turbo Lock-On (>1.8x) e conclui captura', () => {
+test('primeira metade calibra sem Guardião; segunda metade aproxima gradualmente e ativa Turbo Lock-On (>1.8x)', () => {
   const state = createAdaptiveState(AGE_PROFILES.adults);
   const startEff = getEffectiveSpeed(state);
 
-  // 4 acertos combinados: já alcança o Guardião e entra em Modo Turbo Lock-On!
-  for (let i = 0; i < 4; i += 1) {
+  // Primeira metade: sem Guardião na tela
+  recordZoneEvent(state, true);
+  recordStimulusOutcome(state, 'hit', 400);
+  assert.equal(state.bossActive, false);
+  assert.equal(state.bossLockOn, false);
+
+  // Segunda metade (~50% finais): Guardião aparece no horizonte
+  activateBossChase(state);
+  assert.equal(state.bossActive, true);
+
+  // Aproximação gradual (leva ~8 acertos combinados para alcançar o Turbo Lock-On)
+  for (let i = 0; i < 8; i += 1) {
     recordZoneEvent(state, true);
     recordStimulusOutcome(state, 'hit', 380);
   }
@@ -115,8 +126,8 @@ test('sequência de acertos aproxima o Guardião, ativa Turbo Lock-On (>1.8x) e 
   assert.ok(pace.effectiveSpeed > startEff * 1.8, `Esperado > 1.8x, obteve ${pace.ratio}x`);
   assert.ok(pace.stageLabel.includes('TURBO'));
 
-  // Mais 3 acertos sustentados completam a carga do feixe e capturam o Guardião
-  for (let i = 0; i < 3; i += 1) {
+  // Acertos sustentados completam a carga do feixe e capturam o Guardião
+  for (let i = 0; i < 6; i += 1) {
     recordZoneEvent(state, true);
     recordStimulusOutcome(state, 'hit', 370);
   }

@@ -1,9 +1,17 @@
+import {
+  addCrewMember,
+  createCrewMemberData,
+  createCrewRegistry,
+  getActiveCrewMember,
+} from './crew.js';
+
 /**
  * Armazenamento 100% local (LGPD / ECA Digital: zero envio de dados pessoais à nuvem).
- * Salva preferências, histórico de sessões e tempo diário jogado (dosagem saudável).
+ * Suporta múltiplos tripulantes independentes no mesmo aparelho.
  */
 
-const STORAGE_KEY = 'trilha_do_foco_state_v1';
+const REGISTRY_KEY = 'trilha_do_foco_crew_v2';
+const LEGACY_KEY = 'trilha_do_foco_state_v1';
 
 function todayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -12,82 +20,106 @@ function todayKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-export function getDefaultStore() {
-  return {
-    selectedAge: null,
-    currentStage: 1,
-    badges: [],
-    interests: ['space', 'animals'],
-    seenCuriosities: [],
-    preferences: {
-      lowStim: false,
-      muted: false,
-      tiltEnabled: false,
-      biomeIndex: 0,
-      craftSkinId: 'classic',
-      durationSec: 180,
-    },
-    dailySeconds: {},
-    sessions: [],
-  };
+export function getDefaultStore(ageId = 'kids') {
+  return createCrewMemberData(ageId);
 }
 
-export function loadStore(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
-  if (!storage) return getDefaultStore();
+export function loadRegistry(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage) return createCrewRegistry();
   try {
-    const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return getDefaultStore();
-    const parsed = JSON.parse(raw);
-    return {
-      ...getDefaultStore(),
-      ...parsed,
-      currentStage: Math.max(1, Number(parsed.currentStage) || 1),
-      badges: Array.isArray(parsed.badges) ? parsed.badges : [],
-      interests: Array.isArray(parsed.interests) && parsed.interests.length > 0
-        ? parsed.interests
-        : ['space', 'animals'],
-      seenCuriosities: Array.isArray(parsed.seenCuriosities) ? parsed.seenCuriosities : [],
-      preferences: {
-        ...getDefaultStore().preferences,
-        ...(parsed.preferences || {}),
-      },
-      dailySeconds: parsed.dailySeconds || {},
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-    };
+    const raw = storage.getItem(REGISTRY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.list)) {
+        return {
+          activeId: parsed.activeId || (parsed.list[0] && parsed.list[0].id) || null,
+          list: parsed.list.map((m) => ({
+            ...m,
+            data: {
+              ...createCrewMemberData(m.data?.ageId || 'kids'),
+              ...(m.data || {}),
+              currentStage: Math.max(1, Number(m.data?.currentStage) || 1),
+              badges: Array.isArray(m.data?.badges) ? m.data.badges : [],
+              interests:
+                Array.isArray(m.data?.interests) && m.data.interests.length > 0
+                  ? m.data.interests
+                  : ['space', 'animals'],
+              seenCuriosities: Array.isArray(m.data?.seenCuriosities) ? m.data.seenCuriosities : [],
+              preferences: {
+                ...createCrewMemberData(m.data?.ageId || 'kids').preferences,
+                ...(m.data?.preferences || {}),
+              },
+              dailySeconds: m.data?.dailySeconds || {},
+              sessions: Array.isArray(m.data?.sessions) ? m.data.sessions : [],
+            },
+          })),
+        };
+      }
+    }
+
+    // Migração suave de v1 (usuário único) para v2 (primeiro tripulante)
+    const legacyRaw = storage.getItem(LEGACY_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      const ageId = legacy.selectedAge || 'kids';
+      const res = addCrewMember(createCrewRegistry(), {
+        alias: 'Tripulante 1',
+        avatar: '🦊',
+        ageId,
+      });
+      if (res.ok) {
+        res.entry.data = {
+          ...res.entry.data,
+          ...legacy,
+          ageId,
+          currentStage: Math.max(1, Number(legacy.currentStage) || 1),
+        };
+        saveRegistry(res.registry, storage);
+        return res.registry;
+      }
+    }
   } catch {
-    return getDefaultStore();
+    // Ignora storage corrompido e inicia limpo
   }
+  return createCrewRegistry();
 }
 
-export function saveStore(store, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function saveRegistry(registry, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage) return;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(store));
+    storage.setItem(REGISTRY_KEY, JSON.stringify(registry));
   } catch {
     // Falha silenciosa se o navegador estiver com cota cheia
   }
 }
 
-export function getTodayMinutes(store, date = new Date()) {
-  const sec = store.dailySeconds[todayKey(date)] || 0;
+export function getActiveData(registry) {
+  const member = getActiveCrewMember(registry);
+  return member ? member.data : getDefaultStore();
+}
+
+export function getTodayMinutes(storeData, date = new Date()) {
+  const sec = (storeData.dailySeconds && storeData.dailySeconds[todayKey(date)]) || 0;
   return Math.round(sec / 60);
 }
 
-export function addPlayedSeconds(store, seconds, date = new Date()) {
+export function addPlayedSeconds(storeData, seconds, date = new Date()) {
   const key = todayKey(date);
-  store.dailySeconds[key] = (store.dailySeconds[key] || 0) + Math.max(0, Math.round(seconds));
-  return getTodayMinutes(store, date);
+  storeData.dailySeconds = storeData.dailySeconds || {};
+  storeData.dailySeconds[key] =
+    (storeData.dailySeconds[key] || 0) + Math.max(0, Math.round(seconds));
+  return getTodayMinutes(storeData, date);
 }
 
-export function recordCompletedSession(store, sessionData, date = new Date()) {
-  store.sessions.unshift({
+export function recordCompletedSession(storeData, sessionData, date = new Date()) {
+  storeData.sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
+  storeData.sessions.unshift({
     id: `${Date.now()}`,
     date: todayKey(date),
     ...sessionData,
   });
-  // Mantém últimas 40 sessões localmente
-  if (store.sessions.length > 40) {
-    store.sessions.length = 40;
+  if (storeData.sessions.length > 40) {
+    storeData.sessions.length = 40;
   }
-  return store;
+  return storeData;
 }

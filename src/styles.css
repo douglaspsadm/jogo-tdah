@@ -244,6 +244,128 @@ input:focus-visible {
   color: var(--text-muted);
 }
 
+.crew-existing-wrap {
+  margin-bottom: 14px;
+}
+
+.crew-list {
+  display: grid;
+  gap: 10px;
+}
+
+.crew-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.crew-card:hover {
+  border-color: var(--primary);
+  background: #E0F2FE;
+}
+
+.crew-card--active {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.crew-card__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crew-card__avatar {
+  font-size: 1.5rem;
+}
+
+.crew-card__meta {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.divider-soft {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+.crew-name-row {
+  margin-bottom: 12px;
+}
+
+.text-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.96rem;
+}
+
+.quick-craft-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.quick-craft-bar[hidden] {
+  display: none;
+}
+
+.quick-craft-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.quick-craft-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.craft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.craft-chip[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: #E0F2FE;
+  color: var(--primary);
+}
+
+.craft-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
 .legal-details {
   border-top: 1px solid var(--border);
   padding-top: 12px;

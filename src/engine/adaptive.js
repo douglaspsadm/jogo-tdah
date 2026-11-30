@@ -95,8 +95,9 @@ export function createAdaptiveState(profile) {
     recentEvents: [],
     consecutiveImpulsive: 0,
     zoneStreak: 0,
-    // Progressão de Perseguição ao Guardião ("Boss")
-    bossProximity: 0.18, // 0 = longe no horizonte, 1 = colado na nave
+    // Progressão de Perseguição ao Guardião ("Boss") — entra nos ~50% finais da missão
+    bossActive: false,
+    bossProximity: 0.12, // 0 = longe no horizonte, 1 = colado na nave
     bossLockOn: false,   // true quando >= 0.72: ativa Turbo + Feixe + Saliência Greyscale
     bossCharge: 0,       // 0 -> 1: carrega durante lock-on; ao completar, captura o Guardião!
     bossCaptures: 0,
@@ -119,10 +120,28 @@ export function createAdaptiveState(profile) {
 }
 
 /**
+ * Ativa a aparição do Guardião na segunda metade da missão (após calibração inicial).
+ */
+export function activateBossChase(state) {
+  if (!state.bossActive) {
+    state.bossActive = true;
+    state.bossProximity = 0.14;
+    state.bossLockOn = false;
+    state.bossCharge = 0;
+  }
+}
+
+/**
  * Velocidade efetiva atual (base + bônus de Perseguição Turbo quando perto do Guardião).
  */
 export function getEffectiveSpeed(state) {
-  const chaseFactor = state.bossLockOn ? 1 : Math.max(0, (state.bossProximity - 0.45) / 0.35) * 0.45;
+  if (!state.bossActive) {
+    if (state.speed > state.metrics.peakSpeed) {
+      state.metrics.peakSpeed = +state.speed.toFixed(3);
+    }
+    return +state.speed.toFixed(3);
+  }
+  const chaseFactor = state.bossLockOn ? 1 : Math.max(0, (state.bossProximity - 0.48) / 0.32) * 0.45;
   const eff = state.speed + state.turboBonus * chaseFactor;
   if (eff > state.metrics.peakSpeed) {
     state.metrics.peakSpeed = +eff.toFixed(3);
@@ -165,37 +184,43 @@ export function updateBktMastery(state, isCorrect) {
 }
 
 function updateBossState(state) {
+  if (!state.bossActive) {
+    state.bossLockOn = false;
+    return;
+  }
   state.bossProximity = Math.max(0.12, Math.min(1, +state.bossProximity.toFixed(3)));
   state.bossLockOn = state.bossProximity >= 0.72;
 }
 
 /**
- * Registra passagem por uma Zona de Fluxo (impulsiona velocidade e aproxima o Guardião).
+ * Registra passagem por uma Zona de Fluxo (impulsiona velocidade e aproxima o Guardião na 2ª metade).
  */
 export function recordZoneEvent(state, hit) {
   state.metrics.zonesTotal += 1;
   if (hit) {
     state.metrics.zonesHit += 1;
     state.zoneStreak += 1;
-    // Acertar zonas acelera perceptivelmente e aproxima do Guardião!
-    const boost = state.zoneStreak >= 3 ? 0.055 : 0.032;
+    const boost = state.zoneStreak >= 3 ? 0.048 : 0.028;
     state.speed = Math.min(state.maxSpeed, +(state.speed + boost).toFixed(3));
-    state.bossProximity += state.zoneStreak >= 3 ? 0.09 : 0.055;
-    if (state.bossLockOn) {
-      state.bossCharge = Math.min(1, +(state.bossCharge + 0.14).toFixed(3));
+    if (state.bossActive) {
+      state.bossProximity += state.zoneStreak >= 3 ? 0.05 : 0.035;
+      if (state.bossLockOn) {
+        state.bossCharge = Math.min(1, +(state.bossCharge + 0.07).toFixed(3));
+      }
     }
   } else {
     state.zoneStreak = 0;
-    // Perder zona desacelera suavemente e afasta um pouco o Guardião
-    state.speed = Math.max(state.minSpeed, +(state.speed - 0.045).toFixed(3));
-    state.bossProximity -= 0.08;
+    state.speed = Math.max(state.minSpeed, +(state.speed - 0.04).toFixed(3));
+    if (state.bossActive) {
+      state.bossProximity -= 0.055;
+    }
   }
   updateBossState(state);
 }
 
 /**
  * Registra resposta a um estímulo Go/No-Go (amplificação vs. supressão)
- * e recalibra escada psicofísica 75%–85% + aproximação do Guardião.
+ * e recalibra escada psicofísica 75%–85% + aproximação gradual do Guardião.
  */
 export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   const isCorrect = outcome === 'hit' || outcome === 'correct_rejection';
@@ -204,9 +229,11 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
     state.metrics.targetsShown += 1;
     state.metrics.hits += 1;
     state.consecutiveImpulsive = 0;
-    state.bossProximity += 0.13;
-    if (state.bossLockOn) {
-      state.bossCharge = Math.min(1, +(state.bossCharge + 0.28).toFixed(3));
+    if (state.bossActive) {
+      state.bossProximity += 0.068;
+      if (state.bossLockOn) {
+        state.bossCharge = Math.min(1, +(state.bossCharge + 0.16).toFixed(3));
+      }
     }
     if (typeof reactionTimeMs === 'number' && reactionTimeMs > 0) {
       state.metrics.reactionTimesMs.push(reactionTimeMs);
@@ -215,19 +242,25 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
     state.metrics.targetsShown += 1;
     state.metrics.omissions += 1;
     state.consecutiveImpulsive = 0;
-    state.bossProximity -= 0.11;
+    if (state.bossActive) {
+      state.bossProximity -= 0.07;
+    }
   } else if (outcome === 'false_alarm') {
     state.metrics.distractorsShown += 1;
     state.metrics.falseAlarms += 1;
     state.consecutiveImpulsive += 1;
-    state.bossProximity -= 0.14;
+    if (state.bossActive) {
+      state.bossProximity -= 0.095;
+    }
   } else if (outcome === 'correct_rejection') {
     state.metrics.distractorsShown += 1;
     state.metrics.correctRejections += 1;
     state.consecutiveImpulsive = 0;
-    state.bossProximity += 0.05;
-    if (state.bossLockOn) {
-      state.bossCharge = Math.min(1, +(state.bossCharge + 0.12).toFixed(3));
+    if (state.bossActive) {
+      state.bossProximity += 0.025;
+      if (state.bossLockOn) {
+        state.bossCharge = Math.min(1, +(state.bossCharge + 0.06).toFixed(3));
+      }
     }
   }
 
@@ -288,8 +321,8 @@ export function tickAdaptiveTimers(state, dtMs) {
     }
   }
   // Durante lock-on sustentado, carrega suavemente o feixe de captura
-  if (state.bossLockOn && dtMs > 0) {
-    state.bossCharge = Math.min(1, +(state.bossCharge + (dtMs / 1000) * 0.045).toFixed(4));
+  if (state.bossActive && state.bossLockOn && dtMs > 0) {
+    state.bossCharge = Math.min(1, +(state.bossCharge + (dtMs / 1000) * 0.024).toFixed(4));
   }
 }
 
