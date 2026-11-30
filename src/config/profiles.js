@@ -152,6 +152,18 @@ export const BIOMES = [
     zoneColor: '#A855F7',
     zoneGlow: 'rgba(168, 85, 247, 0.45)',
   },
+  {
+    id: 'nebula',
+    name: 'Nebulosa Calma',
+    skyTop: '#1E103C',
+    skyBottom: '#4C1D95',
+    bankColor: '#2E1065',
+    bankEdge: '#F472B6',
+    waterTop: '#6D28D9',
+    waterBottom: '#1E1B4B',
+    zoneColor: '#38BDF8',
+    zoneGlow: 'rgba(56, 189, 248, 0.45)',
+  },
 ];
 
 export const ENERGY_STATES = [

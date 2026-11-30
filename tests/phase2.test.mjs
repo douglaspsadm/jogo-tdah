@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryState, generateMemoryRound, submitMemoryChoice } from '../src/engine/memory.js';
 import { aggregateProgress, buildProgressSvg, parseBackupJson } from '../src/engine/progress.js';
+import {
+  getStageConfig,
+  getUnlockedBiomeIds,
+  getUnlockedCraftSkins,
+} from '../src/engine/campaign.js';
 
 test('memória de trabalho adapta tamanho da sequência suavemente (2–4 símbolos)', () => {
   const state = createMemoryState('adults');
@@ -79,4 +84,23 @@ test('parseBackupJson valida e sanitiza backup local exportado', () => {
   assert.equal(parsed.selectedAge, 'teens');
   assert.equal(parsed.sessions.length, 1);
   assert.throws(() => parseBackupJson('invalido'));
+});
+
+test('fases infinitas mantêm Fase 1 e 2 limpas (0 trocas) e desbloqueiam mecânicas, biomas e naves progressivamente', () => {
+  const s1 = getStageConfig(1);
+  const s2 = getStageConfig(2);
+  const s3 = getStageConfig(3);
+  const s10 = getStageConfig(10);
+
+  assert.equal(s1.ruleSwitches, 0);
+  assert.equal(s2.ruleSwitches, 0);
+  assert.equal(s3.ruleSwitches, 1);
+  assert.equal(s10.ruleSwitches, 3);
+  assert.ok(s10.speedScale > s3.speedScale && s3.speedScale > s1.speedScale);
+  assert.ok(s10.unlock.label.includes('Fase 10'));
+
+  assert.deepEqual(getUnlockedBiomeIds(1), ['river']);
+  assert.ok(getUnlockedBiomeIds(6).includes('nebula'));
+  assert.equal(getUnlockedCraftSkins(1).length, 1);
+  assert.ok(getUnlockedCraftSkins(5).length >= 3);
 });

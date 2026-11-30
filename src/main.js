@@ -1,5 +1,11 @@
 import { AGE_PROFILES, BIOMES, ENERGY_STATES, SPECIMENS } from './config/profiles.js';
 import { audio } from './engine/audio.js';
+import {
+  CRAFT_SKINS,
+  getStageConfig,
+  getUnlockedBiomeIds,
+  getUnlockedCraftSkins,
+} from './engine/campaign.js';
 import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
 import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './engine/memory.js';
 import { aggregateProgress, buildProgressSvg, parseBackupJson } from './engine/progress.js';
@@ -30,8 +36,12 @@ const screens = {
 const el = {
   ageGrid: document.getElementById('age-grid'),
   prepAgeBadge: document.getElementById('prep-age-badge'),
+  stageTitle: document.getElementById('stage-title'),
+  stageUnlockPreview: document.getElementById('stage-unlock-preview'),
+  stageDesc: document.getElementById('stage-desc'),
   energyGrid: document.getElementById('energy-grid'),
   selectBiome: document.getElementById('select-biome'),
+  selectCraft: document.getElementById('select-craft'),
   selectDuration: document.getElementById('select-duration'),
   chkLowStim: document.getElementById('chk-low-stim'),
   chkTilt: document.getElementById('chk-tilt'),
@@ -69,6 +79,7 @@ const el = {
 
   summaryTitle: document.getElementById('summary-title'),
   summarySubtitle: document.getElementById('summary-subtitle'),
+  summaryUnlock: document.getElementById('summary-unlock'),
   summaryMetrics: document.getElementById('summary-metrics'),
   summaryTip: document.getElementById('summary-tip'),
   summaryDosage: document.getElementById('summary-dosage'),
@@ -122,6 +133,43 @@ function renderAgeSelector() {
   });
 }
 
+function renderStagePrep() {
+  const stageCfg = getStageConfig(store.currentStage);
+  el.stageTitle.textContent = stageCfg.title;
+  el.stageUnlockPreview.textContent = `🎁 Desbloqueia: ${stageCfg.unlock.label}`;
+  el.stageDesc.textContent = stageCfg.description;
+
+  // Biomas desbloqueados até a fase atual
+  const unlockedBiomes = getUnlockedBiomeIds(store.currentStage);
+  el.selectBiome.innerHTML = '';
+  BIOMES.forEach((b, idx) => {
+    const isUnlocked = unlockedBiomes.includes(b.id);
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.disabled = !isUnlocked;
+    opt.textContent = isUnlocked ? b.name : `🔒 ${b.name}`;
+    el.selectBiome.appendChild(opt);
+  });
+  const savedIdx = Number(store.preferences.biomeIndex) || 0;
+  const savedBiome = BIOMES[savedIdx];
+  el.selectBiome.value =
+    savedBiome && unlockedBiomes.includes(savedBiome.id) ? String(savedIdx) : '0';
+
+  // Naves desbloqueadas
+  const unlockedCrafts = getUnlockedCraftSkins(store.currentStage);
+  el.selectCraft.innerHTML = '';
+  CRAFT_SKINS.forEach((skin) => {
+    const isUnlocked = unlockedCrafts.some((u) => u.id === skin.id);
+    const opt = document.createElement('option');
+    opt.value = skin.id;
+    opt.disabled = !isUnlocked;
+    opt.textContent = isUnlocked ? skin.name : `🔒 ${skin.name} (Fase ${skin.unlockedAtStage})`;
+    el.selectCraft.appendChild(opt);
+  });
+  const savedSkin = store.preferences.craftSkinId || 'classic';
+  el.selectCraft.value = unlockedCrafts.some((u) => u.id === savedSkin) ? savedSkin : 'classic';
+}
+
 function selectAgeProfile(ageId) {
   currentProfile = AGE_PROFILES[ageId] || AGE_PROFILES.kids;
   store.selectedAge = currentProfile.id;
@@ -140,6 +188,7 @@ function selectAgeProfile(ageId) {
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
 
+  renderStagePrep();
   updateDosageBanner(el.dailyDosageBanner);
   showScreen('prep');
 }
@@ -164,16 +213,7 @@ function renderPrepControls() {
     });
     el.energyGrid.appendChild(btn);
   });
-
-  // Biomas
-  el.selectBiome.innerHTML = '';
-  BIOMES.forEach((b, idx) => {
-    const opt = document.createElement('option');
-    opt.value = String(idx);
-    opt.textContent = b.name;
-    el.selectBiome.appendChild(opt);
-  });
-  el.selectBiome.value = String(store.preferences.biomeIndex || 0);
+  renderStagePrep();
 }
 
 function updateDosageBanner(targetNode) {
@@ -247,8 +287,13 @@ function startMission() {
   store.preferences.lowStim = el.chkLowStim.checked;
   store.preferences.tiltEnabled = el.chkTilt.checked;
   store.preferences.biomeIndex = Number(el.selectBiome.value) || 0;
+  store.preferences.craftSkinId = el.selectCraft.value || 'classic';
   store.preferences.durationSec = Number(el.selectDuration.value) || 180;
   saveStore(store);
+
+  const stageConfig = getStageConfig(store.currentStage);
+  const craftSkin =
+    CRAFT_SKINS.find((s) => s.id === store.preferences.craftSkinId) || CRAFT_SKINS[0];
 
   audio.setMuted(store.preferences.muted);
   el.btnLowStimToggle.setAttribute('aria-pressed', String(store.preferences.lowStim));
@@ -260,6 +305,8 @@ function startMission() {
   if (engine) engine.destroy();
   engine = new FocusGameEngine(el.canvas, {
     profile: currentProfile,
+    stageConfig,
+    craftSkin,
     biomeIndex: store.preferences.biomeIndex,
     durationSec: store.preferences.durationSec,
     lowStim: store.preferences.lowStim,
@@ -275,8 +322,8 @@ function startMission() {
         el.tutorialBanner.hidden = true;
         renderHudTarget(payload.target);
         showRuleOverlay(
-          'Escolha em qual símbolo você quer focar:',
-          `${currentProfile.copy.step2} Toque em qualquer símbolo abaixo para escolher seu foco inicial.`,
+          `${stageConfig.title} · Escolha seu foco:`,
+          `${currentProfile.copy.step2} Toque no símbolo que você quer focar nesta fase.`,
           payload.target,
           true
         );
@@ -289,26 +336,21 @@ function startMission() {
         renderHudTarget(payload.target);
       } else if (phase === 'rule_switch') {
         renderHudTarget(payload.target);
-        const lvl = payload.level || 2;
-        const reasonText =
-          payload.reason === 'boss'
-            ? `Você alcançou o Guardião e subiu para o Nível ${lvl}! Agora seu foco muda para:`
-            : `Nível ${lvl} — Flexibilidade de foco! A partir de agora, o alvo é:`;
         showRuleOverlay(
-          `Nível ${lvl} · Novo Foco!`,
-          reasonText,
+          `Fase ${stageConfig.stage} · Troca de Foco!`,
+          'Flexibilidade mental em ação! A partir de agora, o alvo mudou para:',
           payload.target,
           false
         );
       }
     },
-    onProgress: ({ pct, pace, bossLockOn, level }) => {
+    onProgress: ({ pct, pace, bossLockOn, stage }) => {
       el.hudProgressFill.style.width = `${pct.toFixed(1)}%`;
       if (pace) {
-        const lvlTag = level ? `Nv.${level} · ` : '';
+        const stgTag = stage ? `F${stage} · ` : '';
         el.hudPacePill.textContent = bossLockOn
-          ? `⚡ TURBO ${lvlTag}${pace.ratio.toFixed(1)}x`
-          : `${lvlTag}${pace.ratio.toFixed(1)}x`;
+          ? `⚡ TURBO ${stgTag}${pace.ratio.toFixed(1)}x`
+          : `${stgTag}${pace.ratio.toFixed(1)}x`;
         el.hudPacePill.classList.toggle('pace-pill--turbo', Boolean(bossLockOn));
       }
     },
@@ -317,9 +359,17 @@ function startMission() {
       saveStore(store);
     },
     onComplete: (result) => {
+      let unlockedItem = null;
+      if (result.completedFully) {
+        unlockedItem = stageConfig.unlock;
+        store.currentStage = stageConfig.stage + 1;
+        if (unlockedItem.type === 'badge' && !store.badges.includes(unlockedItem.label)) {
+          store.badges.push(unlockedItem.label);
+        }
+      }
       recordCompletedSession(store, result);
       saveStore(store);
-      renderSummary(result);
+      renderSummary(result, unlockedItem);
       showScreen('summary');
     },
   });
@@ -327,11 +377,18 @@ function startMission() {
   engine.start();
 }
 
-function renderSummary(result) {
+function renderSummary(result, unlockedItem = null) {
   const s = result.summary;
   el.summaryTitle.textContent = currentProfile.copy.finishTitle;
   el.summarySubtitle.textContent = currentProfile.copy.finishSubtitle;
   el.summaryTip.textContent = currentProfile.copy.dailyTip;
+
+  if (unlockedItem) {
+    el.summaryUnlock.hidden = false;
+    el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${store.currentStage}.`;
+  } else {
+    el.summaryUnlock.hidden = true;
+  }
 
   const cards = [
     { val: `${s.navigationAccuracy}%`, label: 'Fluxo na Trilha' },
@@ -445,6 +502,7 @@ el.btnPlayAgain.addEventListener('click', () => {
     engine.destroy();
     engine = null;
   }
+  renderStagePrep();
   updateDosageBanner(el.dailyDosageBanner);
   showScreen('prep');
 });

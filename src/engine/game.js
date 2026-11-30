@@ -101,6 +101,8 @@ export class FocusGameEngine {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.profile = options.profile;
+    this.stageConfig = options.stageConfig || { stage: 1, ruleSwitches: 0, speedScale: 1.0 };
+    this.craftSkin = options.craftSkin || { hull: '#E2E8F0', trim: '#38BDF8', trail: '#7DD3FC' };
     this.biome = BIOMES[options.biomeIndex % BIOMES.length];
     this.durationSec = options.durationSec || this.profile.defaultDurationSec;
     this.lowStim = Boolean(options.lowStim);
@@ -111,10 +113,21 @@ export class FocusGameEngine {
     this.onComplete = options.onComplete || (() => {});
     this.onAutosave = options.onAutosave || (() => {});
 
-    this.adaptive = createAdaptiveState(this.profile);
+    const scaledProfile = {
+      ...this.profile,
+      initialSpeed: +(this.profile.initialSpeed * this.stageConfig.speedScale).toFixed(3),
+      maxSpeed: +(this.profile.maxSpeed * this.stageConfig.speedScale).toFixed(3),
+    };
+    this.adaptive = createAdaptiveState(scaledProfile);
     this.targetIndex = 0;
-    this.level = 1;
-    this.nextSwitchAtPct = this.profile.enableRuleSwitch ? 0.42 : 0.72;
+    this.stage = this.stageConfig.stage;
+    this.switchesRemaining = this.stageConfig.ruleSwitches || 0;
+    this.switchesDone = 0;
+    // Distribui marcos de troca igualmente ao longo da fase (somente se ruleSwitches > 0)
+    this.switchMilestones = [];
+    for (let i = 1; i <= this.switchesRemaining; i += 1) {
+      this.switchMilestones.push(i / (this.switchesRemaining + 1));
+    }
 
     this.phase = 'tutorial1';
     this.paused = false;
@@ -175,7 +188,9 @@ export class FocusGameEngine {
   }
 
   advanceLevelAndSwitchTarget(reason = 'progress') {
-    this.level += 1;
+    if (this.switchesRemaining <= 0) return;
+    this.switchesRemaining -= 1;
+    this.switchesDone += 1;
     this.targetIndex = (this.targetIndex + 1 + Math.floor(Math.random() * (SPECIMENS.length - 1))) % SPECIMENS.length;
     this.activeSpecimen = null;
     this.phase = 'rule_switch';
@@ -183,7 +198,8 @@ export class FocusGameEngine {
     audio.playRuleSwitch();
     this.onPhaseChange('rule_switch', {
       target: this.getCurrentTarget(),
-      level: this.level,
+      stage: this.stage,
+      switchNumber: this.switchesDone,
       reason,
     });
   }
@@ -246,7 +262,7 @@ export class FocusGameEngine {
   }
 
   finishEarly() {
-    this.completeMission();
+    this.completeMission(false);
   }
 
   handleResize() {
@@ -493,15 +509,19 @@ export class FocusGameEngine {
         phase: 'mission',
         pct,
         pace,
-        level: this.level,
+        stage: this.stage,
         bossProximity: this.adaptive.bossProximity,
         bossLockOn: this.adaptive.bossLockOn,
         bossCharge: this.adaptive.bossCharge,
       });
 
-      // Flexibilidade cognitiva progressiva em níveis mais altos ao longo da fase
-      if (this.missionElapsedMs >= this.missionDurationMs * this.nextSwitchAtPct) {
-        this.nextSwitchAtPct = this.nextSwitchAtPct < 0.7 ? 0.76 : 1.5;
+      // Troca de foco progressiva somente nas fases que desbloquearam essa mecânica (Fase 3+)
+      if (
+        this.switchMilestones.length > 0 &&
+        this.switchesRemaining > 0 &&
+        this.missionElapsedMs >= this.missionDurationMs * this.switchMilestones[0]
+      ) {
+        this.switchMilestones.shift();
         this.advanceLevelAndSwitchTarget('progress');
         return;
       }
@@ -611,7 +631,7 @@ export class FocusGameEngine {
     }
   }
 
-  completeMission() {
+  completeMission(completedFully = true) {
     this.phase = 'complete';
     this.paused = true;
     if (this.autosaveAccMs > 0) {
@@ -622,6 +642,8 @@ export class FocusGameEngine {
     const summary = summarizeSession(this.adaptive);
     this.onComplete({
       profileId: this.profile.id,
+      stage: this.stage,
+      completedFully,
       biome: this.biome.name,
       durationSec: Math.round(this.missionElapsedMs / 1000),
       summary,
@@ -895,7 +917,7 @@ export class FocusGameEngine {
     const trailLen = Math.max(14, (effSpeed - 0.25) * 65);
     ctx.strokeStyle = this.adaptive.bossLockOn
       ? 'rgba(253, 224, 71, 0.85)'
-      : 'rgba(125, 211, 252, 0.72)';
+      : this.craftSkin.trail;
     ctx.lineWidth = this.adaptive.bossLockOn ? 4 : 2.5;
     ctx.beginPath();
     ctx.moveTo(-22, 10);
@@ -913,9 +935,9 @@ export class FocusGameEngine {
       ctx.stroke();
     }
 
-    // Base do hovercraft
-    ctx.fillStyle = '#E2E8F0';
-    ctx.strokeStyle = this.adaptive.bossLockOn ? '#FDE047' : '#38BDF8';
+    // Base do hovercraft (usa a skin desbloqueada selecionada!)
+    ctx.fillStyle = this.craftSkin.hull;
+    ctx.strokeStyle = this.adaptive.bossLockOn ? '#FDE047' : this.craftSkin.trim;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, 6, 30, 13, 0, 0, Math.PI * 2);
@@ -923,13 +945,13 @@ export class FocusGameEngine {
     ctx.stroke();
 
     // Cabine
-    ctx.fillStyle = '#38BDF8';
+    ctx.fillStyle = this.craftSkin.trim;
     ctx.beginPath();
     ctx.arc(0, -6, 12, 0, Math.PI * 2);
     ctx.fill();
 
     // Propulsor central
-    ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : '#7DD3FC';
+    ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : this.craftSkin.trail;
     ctx.beginPath();
     ctx.ellipse(0, 17, 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();

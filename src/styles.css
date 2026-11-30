@@ -216,11 +216,54 @@ i {
   font-size: 1.45rem;
 }
 
+.stage-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(192, 132, 252, 0.12);
+  border: 1px solid rgba(192, 132, 252, 0.4);
+  margin-bottom: 18px;
+}
+
+.stage-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stage-card__unlock {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #FDE047;
+}
+
+.stage-card__desc {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.unlock-banner {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #FEF08A;
+  font-weight: 700;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
 .prep-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.prep-options--three {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .option-label {

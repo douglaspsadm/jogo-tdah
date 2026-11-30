@@ -42,20 +42,32 @@
           </div>
         </div>
 
+        <div id="stage-card" class="stage-card" aria-live="polite">
+          <div class="stage-card__head">
+            <strong id="stage-title">Fase 1 · Primeiro Voo</strong>
+            <span id="stage-unlock-preview" class="stage-card__unlock">🎁 Desbloqueia: Nave Cometa</span>
+          </div>
+          <p id="stage-desc" class="stage-card__desc"></p>
+        </div>
+
         <h2 id="title-prep" class="heading-lg">Como está sua energia agora?</h2>
         <div id="energy-grid" class="choice-row" role="group" aria-label="Check-in de energia"></div>
 
-        <div class="prep-options">
+        <div class="prep-options prep-options--three">
           <div class="option-block">
-            <label for="select-biome" class="option-label">Cenário calmo</label>
+            <label for="select-biome" class="option-label">Cenário desbloqueado</label>
             <select id="select-biome" class="select-input"></select>
           </div>
           <div class="option-block">
-            <label for="select-duration" class="option-label">Duração da missão</label>
+            <label for="select-craft" class="option-label">Nave desbloqueada</label>
+            <select id="select-craft" class="select-input"></select>
+          </div>
+          <div class="option-block">
+            <label for="select-duration" class="option-label">Duração</label>
             <select id="select-duration" class="select-input">
-              <option value="60">1 minuto (teste rápido)</option>
-              <option value="180">3 minutos (micro-missão)</option>
-              <option value="300">5 minutos (completa)</option>
+              <option value="60">1 min (rápida)</option>
+              <option value="180">3 min (padrão)</option>
+              <option value="300">5 min (completa)</option>
             </select>
           </div>
         </div>
@@ -179,6 +191,8 @@
         <span class="pill pill--success">Missão concluída</span>
         <h2 id="summary-title" class="heading-lg"></h2>
         <p id="summary-subtitle" class="lead"></p>
+
+        <div id="summary-unlock" class="unlock-banner" hidden aria-live="polite"></div>
 
         <div id="summary-metrics" class="metrics-grid"></div>
 

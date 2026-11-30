@@ -15,11 +15,14 @@ function todayKey(date = new Date()) {
 export function getDefaultStore() {
   return {
     selectedAge: null,
+    currentStage: 1,
+    badges: [],
     preferences: {
       lowStim: false,
       muted: false,
       tiltEnabled: false,
       biomeIndex: 0,
+      craftSkinId: 'classic',
       durationSec: 180,
     },
     dailySeconds: {},
@@ -36,6 +39,8 @@ export function loadStore(storage = typeof localStorage !== 'undefined' ? localS
     return {
       ...getDefaultStore(),
       ...parsed,
+      currentStage: Math.max(1, Number(parsed.currentStage) || 1),
+      badges: Array.isArray(parsed.badges) ? parsed.badges : [],
       preferences: {
         ...getDefaultStore().preferences,
         ...(parsed.preferences || {}),
