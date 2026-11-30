@@ -4,7 +4,7 @@
 
 ## Estado Atual
 - **Fase:** Upgrade Visual 2D Animado (Nave em 3 camadas + Pilotos + Guardiões por Mundo + Paralaxe COGA) mantendo 100% de conformidade com `AGENTS.md` e `guardiao-padrao-ouro`.
-- **Repositório:** `douglaspsadm/jogo-tdah` (privado).
+- **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Arquivos criados/atualizados:**
   - `index.html`, `manifest.webmanifest`, `sw.js` (`v9`, cacheando os 9 PNGs e `sprites.js`), `src/styles.css` (paleta clara calma `#FAF8F4` / `#FFFFFF` / `#1E293B`), `src/main.js`
   - `src/assets/`: 9 PNGs transparentes padronizados (`nave-casco.png`, `nave-cupula.png`, `nave-fogo.png`, `piloto-raposa.png`, `piloto-golfinho.png`, `piloto-coruja.png`, `boss-vagalume.png`, `boss-manta.png`, `boss-prisma.png`)

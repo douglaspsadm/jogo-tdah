@@ -32,3 +32,8 @@ npm test
 # Abrir o jogo localmente em http://127.0.0.1:4173
 npm run dev
 ```
+
+## Licença
+
+**Todos os direitos reservados** — Copyright © 2026 Douglas Pereira da Silva.  
+Este repositório é público apenas para visualização. É proibido copiar, modificar, redistribuir ou utilizar qualquer parte do código, documentação ou ativos visuais sem autorização prévia por escrito. Consulte o arquivo [LICENSE](LICENSE).
