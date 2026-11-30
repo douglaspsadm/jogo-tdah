@@ -3,27 +3,28 @@
 Última atualização: 2026-11-30
 
 ## Estado Atual
-- **Fase:** Fase 0 concluída (Pesquisa, Análise Técnica do Vídeo de Referência, Blueprint e Bootstrap do Repositório Privado).
+- **Fase:** Fase 1 concluída (MVP Jogável PWA *offline-first* com seletor de idade na tela inicial).
 - **Repositório:** `douglaspsadm/jogo-tdah` (privado).
 - **Arquivos criados:**
-  - `docs/pesquisas/01-endeavorrx-e-endeavorotc.md`
-  - `docs/pesquisas/02-ensino-e-plataformas-tdah.md`
-  - `docs/pesquisas/03-jogos-terapeuticos-e-aprendizagem-tdah.md`
-  - `docs/analise-pesquisas-e-jogo.md` (análise completa das 3 pesquisas + dissecação frame a frame da gravação de 5m06s + blueprint v0.1)
-  - `README.md`, `AGENTS.md`, `.gitignore`, `package.json`, `tests/smoke.test.mjs`
-  - `scripts/setup-perf-tools.sh`, `.agents/skills/perf-stack/SKILL.md`
+  - `index.html`, `manifest.webmanifest`, `sw.js`, `src/styles.css`, `src/main.js`
+  - `src/config/profiles.js` (perfis `7–10`, `11–14` e `15+ / Adultos`, 3 biomas calmos e símbolos com dupla codificação Forma+Cor+Padrão)
+  - `src/engine/adaptive.js` (motor *closed-loop* + BKT com deslize impulsivo $P(S)$, esquecimento $P(F)$ e *Focus Shift* automático)
+  - `src/engine/game.js` (engine 2.5D Canvas 60fps com controles híbridos: arrastar, botões, teclado e inclinação opcional; tutorial escalonado; troca de regra anunciada)
+  - `src/engine/audio.js` (Web Audio procedural suave com mudo em 1 toque)
+  - `src/engine/storage.js` (persistência local LGPD/ECA Digital + dosagem diária saudável)
+  - `scripts/serve.mjs`, `tests/adaptive.test.mjs`, `tests/smoke.test.mjs`
+  - `docs/analise-pesquisas-e-jogo.md` e `docs/pesquisas/01..03`
 
 ## Decisões Arquiteturais Definidas
-1. **Stack do MVP:** PWA offline-first leve (HTML5 Canvas 2D + Vanilla ES Modules / Vite + IndexedDB), otimizado para rodar a 60fps em celulares Android de entrada, tablets e desktops.
-2. **Controles Híbridos:** Toque/Arrastar e Botões/Teclado como padrão acessível + Inclinação (acelerômetro) opcional.
-3. **Acessibilidade Obrigatória:** Dupla codificação Forma + Cor + Ícone (daltonismo), Modo Foco / dessaturação de fundo (inspirado no *greyscale shift* observado no vídeo), controle sensorial em 1 toque e Botão de Pausa Segura (respiração guiada).
+1. **Tela Inicial com Seletor de Idade:** `7 a 10 anos` (Explorador), `11 a 14 anos` (Navegador) e `15+ anos / Adultos` (Foco & Clareza), ajustando tom, velocidade inicial, troca de regra, métricas exibidas e teto diário saudável.
+2. **Controles Híbridos:** Toque/Arrastar, Botões na tela e Teclado como padrão acessível + Inclinação (acelerômetro) opcional.
+3. **Acessibilidade Obrigatória:** Dupla codificação Forma + Cor + Padrão (daltonismo), Modo Foco / dessaturação de fundo (inspirado no *greyscale shift* observado no vídeo), controle sensorial em 1 toque e Botão de Pausa Segura (respiração guiada).
 4. **Conformidade Legal (Brasil):** Posicionamento educacional/bem-estar (ANVISA RDC 657/2022), privacidade local sem cadastro (LGPD + ECA Digital Lei 15.211/2025), zero *dark patterns* e zero *chatbot* aberto de IA para menores.
 
 ## Validações Executadas
-- `npm test` (smoke test de estrutura e documentação).
+- `npm test` (7 testes unitários e de estrutura: perfis etários, dupla codificação, motor adaptativo *closed-loop*, *focus shift*, resumo e dosagem diária).
 
-## Próximos Passos (Fase 1 — MVP Jogável)
-1. Definir com o usuário o público prioritário da Fase 1 (Infantojuvenil, Adultos ou ambos com seletor) e o estilo visual/tema inicial.
-2. Implementar o motor adaptativo *closed-loop* (`src/engine/adaptive.js`) com testes unitários (`node --test`).
-3. Implementar o protótipo jogável em Canvas 2D com tutorial escalonado (Navegação → Dupla Tarefa *Go/No-Go*), Pausa Segura, Modo Baixo Estímulo e encerramento gentil.
-4. Validar visualmente em Mobile (landscape/portrait) e Desktop via Playwright.
+## Próximos Passos (Fase 2 — Expansão & Polimento)
+1. Adicionar painel local de histórico e progresso (para adultos e responsáveis) com exportação de cartão de conversa / relatório imprimível (PDF).
+2. Expandir funções executivas com mini-desafio opcional de memória de trabalho (sequência visual curta entre trechos).
+3. Realizar validação visual E2E (Mobile portrait/landscape + Desktop) e testes com usuários neurodivergentes.

@@ -1,0 +1,10 @@
+{
+  "name": "Trilha do Foco — Jogo Neuroafirmativo para TDAH",
+  "short_name": "Trilha do Foco",
+  "description": "Jogo digital offline-first, gratuito e baseado em evidências para atenção, controle de impulso e pausa calma no TDAH.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0B1120",
+  "theme_color": "#0F172A",
+  "lang": "pt-BR"
+}

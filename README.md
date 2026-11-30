@@ -20,8 +20,12 @@ Jogo digital **neuroafirmativo, offline-first e baseado em evidências científi
 - **Acessibilidade nativa (W3C COGA):** controles híbridos (toque/arrastar, botões, teclado e inclinação opcional), dupla codificação (Forma + Cor + Ícone para daltonismo), modo de baixo estímulo em 1 toque e Pausa Segura integrada.
 - **Gamificação ética (ECA Digital / Lei 15.211/2025):** zero *dark patterns* (sem *loot boxes*, *streaks* punitivos, perda de vidas, anúncios ou trackers) e funcionamento 100% offline sem cadastro obrigatório.
 
-## Como Testar Localmente
+## Como Rodar e Testar Localmente
 
 ```bash
+# Rodar testes automatizados (motor adaptativo, perfis e estrutura)
 npm test
+
+# Abrir o jogo localmente em http://127.0.0.1:4173
+npm run dev
 ```

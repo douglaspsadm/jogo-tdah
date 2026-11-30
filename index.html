@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>Trilha do Foco — Jogo Neuroafirmativo para TDAH</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <main id="app" class="app-shell">
+    <!-- 1. TELA INICIAL: SELETOR DE IDADE -->
+    <section id="screen-age" class="screen screen--active" aria-labelledby="title-age">
+      <div class="card card--hero">
+        <span class="pill">Offline · Gratuito · Sem cadastro</span>
+        <h1 id="title-age" class="heading-xl">Trilha do Foco</h1>
+        <p class="lead">
+          Treino lúdico de atenção, controle de impulso e pausa calma.
+          Escolha sua faixa etária para adaptar o ritmo e o visual:
+        </p>
+
+        <div id="age-grid" class="age-grid" role="group" aria-label="Seletor de idade">
+          <!-- Renderizado dinamicamente a partir de AGE_PROFILES -->
+        </div>
+
+        <footer class="legal-note" role="note">
+          Ferramenta educacional e de bem-estar. Não substitui acompanhamento médico ou psicoterapêutico
+          (ANVISA RDC 657/2022). Seus dados ficam apenas neste aparelho (LGPD / ECA Digital).
+        </footer>
+      </div>
+    </section>
+
+    <!-- 2. TELA DE PREPARAÇÃO: CHECK-IN DE ENERGIA E OPÇÕES -->
+    <section id="screen-prep" class="screen" aria-labelledby="title-prep">
+      <div class="card card--prep">
+        <div class="top-row">
+          <button id="btn-change-age" class="btn btn--ghost" type="button">← Trocar idade</button>
+          <span id="prep-age-badge" class="pill pill--accent"></span>
+        </div>
+
+        <h2 id="title-prep" class="heading-lg">Como está sua energia agora?</h2>
+        <div id="energy-grid" class="choice-row" role="group" aria-label="Check-in de energia"></div>
+
+        <div class="prep-options">
+          <div class="option-block">
+            <label for="select-biome" class="option-label">Cenário calmo</label>
+            <select id="select-biome" class="select-input"></select>
+          </div>
+          <div class="option-block">
+            <label for="select-duration" class="option-label">Duração da missão</label>
+            <select id="select-duration" class="select-input">
+              <option value="60">1 minuto (teste rápido)</option>
+              <option value="180">3 minutos (micro-missão)</option>
+              <option value="300">5 minutos (completa)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <label class="toggle-chip">
+            <input id="chk-low-stim" type="checkbox" />
+            <span>Modo baixo estímulo</span>
+          </label>
+          <label class="toggle-chip">
+            <input id="chk-tilt" type="checkbox" />
+            <span>Inclinar aparelho (opcional)</span>
+          </label>
+        </div>
+
+        <div id="daily-dosage-banner" class="dosage-banner" aria-live="polite"></div>
+
+        <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
+          Iniciar missão →
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. TELA DE GAMEPLAY (CANVAS + HUD ULTRALIMPO) -->
+    <section id="screen-game" class="screen screen--game" aria-label="Área do jogo">
+      <canvas id="game-canvas" class="game-canvas"></canvas>
+
+      <!-- HUD Superior Minimalista -->
+      <header class="hud-top">
+        <button id="btn-pause" class="hud-btn" type="button" aria-label="Pausa Segura">
+          ❚❚ Pausa
+        </button>
+
+        <div class="hud-center">
+          <div id="hud-target-pill" class="target-reminder" hidden>
+            <span>Alvo:</span>
+            <canvas id="hud-target-icon" width="32" height="32" aria-hidden="true"></canvas>
+            <span id="hud-target-name"></span>
+          </div>
+          <div class="progress-track" aria-label="Progresso da missão">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-low-stim-toggle" class="hud-btn" type="button" aria-pressed="false" title="Alternar modo baixo estímulo">
+            ◐ Foco
+          </button>
+          <button id="btn-mute-toggle" class="hud-btn" type="button" aria-pressed="false" title="Alternar som">
+            🔊
+          </button>
+        </div>
+      </header>
+
+      <!-- Instrução curta do Passo 1 -->
+      <div id="tutorial-banner" class="tutorial-banner" hidden></div>
+
+      <!-- Controles Híbridos Acessíveis (Esquerda/Direita + Botão ALVO) -->
+      <div class="hud-controls">
+        <div class="steer-group" aria-label="Controles de direção">
+          <button id="btn-left" class="control-pad" type="button" aria-label="Mover para esquerda">◀</button>
+          <button id="btn-right" class="control-pad" type="button" aria-label="Mover para direita">▶</button>
+        </div>
+
+        <button id="btn-target" class="target-btn" type="button" hidden aria-label="Marcar Alvo">
+          <span class="target-btn__crosshair" aria-hidden="true">◎</span>
+          <span>ALVO</span>
+        </button>
+      </div>
+
+      <!-- OVERLAY: INTRODUÇÃO DA REGRA / TROCA DE REGRA -->
+      <div id="overlay-rule" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="rule-title">
+        <div class="overlay-card">
+          <h3 id="rule-title" class="heading-md">Toque em ALVO apenas neste símbolo:</h3>
+          <p id="rule-subtitle" class="overlay-text"></p>
+          <div id="rule-specimens" class="specimen-row"></div>
+          <button id="btn-rule-continue" class="btn btn--primary" type="button">
+            Entendi, continuar →
+          </button>
+        </div>
+      </div>
+
+      <!-- OVERLAY: PAUSA SEGURA (REGULAÇÃO EMOCIONAL) -->
+      <div id="overlay-pause" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="overlay-card overlay-card--calm">
+          <h3 id="pause-title" class="heading-md">Pausa Segura</h3>
+          <p class="overlay-text">
+            Nenhuma pressa. Acompanhe o círculo respirando devagar ou alongue os ombros e as mãos.
+          </p>
+          <div class="breath-widget" aria-live="polite">
+            <div class="breath-circle"></div>
+            <span id="breath-label" class="breath-label">Inspire devagar...</span>
+          </div>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn btn--primary" type="button">Voltar para a trilha</button>
+            <button id="btn-finish-early" class="btn btn--ghost" type="button">Encerrar missão agora</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. TELA DE ENCERRAMENTO GENTIL + RESUMO -->
+    <section id="screen-summary" class="screen" aria-labelledby="summary-title">
+      <div class="card card--summary">
+        <span class="pill pill--success">Missão concluída</span>
+        <h2 id="summary-title" class="heading-lg"></h2>
+        <p id="summary-subtitle" class="lead"></p>
+
+        <div id="summary-metrics" class="metrics-grid"></div>
+
+        <div class="bridge-box">
+          <strong>Ponte para o cotidiano</strong>
+          <p id="summary-tip"></p>
+        </div>
+
+        <div id="summary-dosage" class="dosage-banner"></div>
+
+        <div class="summary-actions">
+          <button id="btn-play-again" class="btn btn--primary" type="button">Nova missão</button>
+          <button id="btn-back-home" class="btn btn--ghost" type="button">Tela inicial</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
