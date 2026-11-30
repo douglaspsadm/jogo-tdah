@@ -20,8 +20,11 @@ export function aggregateProgress(sessions = []) {
 
   let totalSec = 0;
   let sumSelective = 0;
+  let selectiveCount = 0;
   let sumImpulse = 0;
+  let impulseCount = 0;
   let sumNav = 0;
+  let navCount = 0;
   let sumDPrime = 0;
   let dPrimeCount = 0;
   let bestPeak = 1.0;
@@ -30,9 +33,18 @@ export function aggregateProgress(sessions = []) {
   for (const s of sessions) {
     totalSec += Number(s.durationSec) || 0;
     const sm = s.summary || {};
-    sumSelective += Number(sm.selectiveAttention) || 0;
-    sumImpulse += Number(sm.impulseControl) || 0;
-    sumNav += Number(sm.navigationAccuracy) || 0;
+    if (typeof sm.selectiveAttention === 'number') {
+      sumSelective += sm.selectiveAttention;
+      selectiveCount += 1;
+    }
+    if (typeof sm.impulseControl === 'number') {
+      sumImpulse += sm.impulseControl;
+      impulseCount += 1;
+    }
+    if (typeof sm.navigationAccuracy === 'number') {
+      sumNav += sm.navigationAccuracy;
+      navCount += 1;
+    }
     if (typeof sm.dPrime === 'number') {
       sumDPrime += sm.dPrime;
       dPrimeCount += 1;
@@ -51,8 +63,14 @@ export function aggregateProgress(sessions = []) {
     return {
       index: idx + 1,
       date: s.date || '',
-      selective: Math.max(0, Math.min(100, Number(sm.selectiveAttention) || 0)),
-      impulse: Math.max(0, Math.min(100, Number(sm.impulseControl) || 0)),
+      selective:
+        typeof sm.selectiveAttention === 'number'
+          ? Math.max(0, Math.min(100, sm.selectiveAttention))
+          : null,
+      impulse:
+        typeof sm.impulseControl === 'number'
+          ? Math.max(0, Math.min(100, sm.impulseControl))
+          : null,
       dPrime: typeof sm.dPrime === 'number' ? sm.dPrime : null,
     };
   });
@@ -60,9 +78,9 @@ export function aggregateProgress(sessions = []) {
   return {
     totalSessions: n,
     totalMinutes: Math.max(1, Math.round(totalSec / 60)),
-    avgSelective: Math.round(sumSelective / n),
-    avgImpulse: Math.round(sumImpulse / n),
-    avgNavigation: Math.round(sumNav / n),
+    avgSelective: selectiveCount > 0 ? Math.round(sumSelective / selectiveCount) : null,
+    avgImpulse: impulseCount > 0 ? Math.round(sumImpulse / impulseCount) : null,
+    avgNavigation: navCount > 0 ? Math.round(sumNav / navCount) : null,
     avgDPrime: dPrimeCount > 0 ? +(sumDPrime / dPrimeCount).toFixed(2) : null,
     bestPeakRatio: +bestPeak.toFixed(1),
     totalBossCaptures: totalBoss,

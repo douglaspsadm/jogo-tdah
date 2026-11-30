@@ -328,12 +328,12 @@ export function tickAdaptiveTimers(state, dtMs) {
 
 export function summarizeSession(state) {
   const m = state.metrics;
-  const navPct = m.zonesTotal > 0 ? Math.round((m.zonesHit / m.zonesTotal) * 100) : 100;
-  const targetPct = m.targetsShown > 0 ? Math.round((m.hits / m.targetsShown) * 100) : 100;
+  const navPct = m.zonesTotal > 0 ? Math.round((m.zonesHit / m.zonesTotal) * 100) : null;
+  const targetPct = m.targetsShown > 0 ? Math.round((m.hits / m.targetsShown) * 100) : null;
   const impulsePct =
     m.distractorsShown > 0
       ? Math.round((m.correctRejections / m.distractorsShown) * 100)
-      : 100;
+      : null;
 
   const rts = m.reactionTimesMs;
   const avgRtMs =
@@ -362,6 +362,8 @@ export function summarizeSession(state) {
     zonesTotal: m.zonesTotal,
     hits: m.hits,
     targetsShown: m.targetsShown,
+    correctRejections: m.correctRejections,
+    distractorsShown: m.distractorsShown,
     falseAlarms: m.falseAlarms,
   };
 }

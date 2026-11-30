@@ -249,7 +249,16 @@ export class FocusGameEngine {
 
   destroy() {
     this.running = false;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.pendingTimers) {
+      for (const timerId of this.pendingTimers) {
+        clearTimeout(timerId);
+      }
+      this.pendingTimers.clear();
+    }
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
@@ -425,12 +434,19 @@ export class FocusGameEngine {
   }
 
   loop(now) {
-    if (!this.running) return;
+    if (!this.running || this.completed) {
+      this.rafId = null;
+      return;
+    }
     const dtMs = Math.min(50, Math.max(0, now - this.lastTime));
     this.lastTime = now;
 
     if (!this.paused) {
       this.update(dtMs);
+    }
+    if (!this.running || this.completed) {
+      this.rafId = null;
+      return;
     }
     this.render();
     this.rafId = requestAnimationFrame(this.loop);
@@ -447,11 +463,14 @@ export class FocusGameEngine {
       this.adaptive.bossProximity = 0.25;
       this.adaptive.bossLockOn = false;
       this.triggerBossCaptureFx();
-      setTimeout(() => {
-        if (this.running && this.phase === 'mission') {
+      if (!this.pendingTimers) this.pendingTimers = new Set();
+      const timerId = setTimeout(() => {
+        this.pendingTimers?.delete(timerId);
+        if (this.running && !this.completed && this.phase === 'mission') {
           this.advanceLevelAndSwitchTarget('boss');
         }
       }, 850);
+      this.pendingTimers.add(timerId);
     }
 
     const effSpeed = getEffectiveSpeed(this.adaptive);
@@ -681,13 +700,18 @@ export class FocusGameEngine {
   }
 
   completeMission(completedFully = true) {
+    if (this.completed || !this.running) return;
+    this.completed = true;
     this.phase = 'complete';
     this.paused = true;
+    this.destroy();
     if (this.autosaveAccMs > 0) {
       this.onAutosave(Math.round(this.autosaveAccMs / 1000));
       this.autosaveAccMs = 0;
     }
-    audio.playComplete();
+    if (completedFully) {
+      audio.playComplete();
+    }
     const summary = summarizeSession(this.adaptive);
     this.onComplete({
       profileId: this.profile.id,

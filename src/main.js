@@ -196,16 +196,28 @@ function renderCrewLists() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `crew-card${isCurrent ? ' crew-card--active' : ''}`;
-      btn.innerHTML = `
-        <div class="crew-card__left">
-          <span class="crew-card__avatar">${member.avatar}</span>
-          <div>
-            <strong>${member.alias}</strong>
-            <div class="crew-card__meta">${prof.label} · Fase ${member.data.currentStage || 1}</div>
-          </div>
-        </div>
-        <span>${isCurrent ? 'Ativo' : 'Entrar →'}</span>
-      `;
+
+      const left = document.createElement('div');
+      left.className = 'crew-card__left';
+
+      const avatarEl = document.createElement('span');
+      avatarEl.className = 'crew-card__avatar';
+      avatarEl.textContent = member.avatar;
+
+      const info = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = member.alias;
+      const meta = document.createElement('div');
+      meta.className = 'crew-card__meta';
+      meta.textContent = `${prof.label} · Fase ${member.data.currentStage || 1}`;
+      info.append(strong, meta);
+
+      left.append(avatarEl, info);
+
+      const status = document.createElement('span');
+      status.textContent = isCurrent ? 'Ativo' : 'Entrar →';
+
+      btn.append(left, status);
       btn.addEventListener('click', () => {
         activateCrewById(member.id);
         el.modalCrew.hidden = true;
@@ -1112,25 +1124,43 @@ function renderProgressPanel() {
 
   el.progressChart.innerHTML = buildProgressSvg(agg.trendPoints);
 
+  el.progressHistory.innerHTML = '';
   if (store.sessions.length === 0) {
-    el.progressHistory.innerHTML =
-      '<p class="chart-empty">Nenhuma missão registrada ainda. Complete sua primeira missão para começar o histórico local.</p>';
+    const emptyP = document.createElement('p');
+    emptyP.className = 'chart-empty';
+    emptyP.textContent =
+      'Nenhuma missão registrada ainda. Complete sua primeira missão para começar o histórico local.';
+    el.progressHistory.appendChild(emptyP);
   } else {
-    el.progressHistory.innerHTML = store.sessions
-      .slice(0, 12)
-      .map((s) => {
-        const sm = s.summary || {};
-        const peak = sm.peakSpeedRatio ? ` · ${sm.peakSpeedRatio.toFixed(1)}x` : '';
-        return `
-          <div class="history-item">
-            <div>
-              <strong>${s.biome || 'Trilha'}</strong>
-              <span class="history-item__meta"> (${s.date || 'Hoje'})</span>
-            </div>
-            <div>Atenção ${sm.selectiveAttention ?? 0}% · Impulso ${sm.impulseControl ?? 0}%${peak}</div>
-          </div>`;
-      })
-      .join('');
+    store.sessions.slice(0, 12).forEach((s) => {
+      const sm = s.summary || {};
+      const selText =
+        typeof sm.selectiveAttention === 'number'
+          ? `${sm.selectiveAttention}%`
+          : 'Dados insuficientes';
+      const impText =
+        typeof sm.impulseControl === 'number'
+          ? `${sm.impulseControl}%`
+          : 'Dados insuficientes';
+      const peak = sm.peakSpeedRatio ? ` · ${sm.peakSpeedRatio.toFixed(1)}x` : '';
+
+      const item = document.createElement('div');
+      item.className = 'history-item';
+
+      const left = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = s.biome || 'Trilha';
+      const meta = document.createElement('span');
+      meta.className = 'history-item__meta';
+      meta.textContent = ` (${s.date || 'Hoje'})`;
+      left.append(strong, meta);
+
+      const right = document.createElement('div');
+      right.textContent = `Atenção ${selText} · Impulso ${impText}${peak}`;
+
+      item.append(left, right);
+      el.progressHistory.appendChild(item);
+    });
   }
 
   // Prepara folha imprimível A4 (Cartão de Apoio & Rotina Primeiro -> Depois)
