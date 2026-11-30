@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#FAF8F4" />
   <title>Trilha do Foco — Jogo Neuroafirmativo para TDAH</title>
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -52,6 +52,10 @@
         <div id="age-grid" class="age-grid" role="group" aria-label="Seletor de idade">
           <!-- Renderizado dinamicamente a partir de AGE_PROFILES -->
         </div>
+
+        <button id="btn-create-crew" class="btn btn--primary btn--lg" type="button" disabled>
+          Criar tripulante e começar →
+        </button>
 
         <details class="legal-details">
           <summary>🔒 Privacidade, LGPD, ECA Digital e Aviso Educacional</summary>
@@ -194,6 +198,7 @@
       </header>
 
       <div id="tutorial-banner" class="tutorial-banner" hidden></div>
+      <div id="hud-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
       <div class="hud-controls">
         <div class="steer-group" aria-label="Controles de direção">
@@ -415,6 +420,16 @@
             <option value="180">3 min (padrão)</option>
             <option value="240">4 min (recomendada)</option>
             <option value="300">5 min (completa)</option>
+          </select>
+        </div>
+        <div class="option-block">
+          <label for="select-daily-limit" class="option-label">Teto diário saudável</label>
+          <select id="select-daily-limit" class="select-input">
+            <option value="10">10 min/dia</option>
+            <option value="15">15 min/dia (crianças)</option>
+            <option value="20">20 min/dia (pré-adolescentes)</option>
+            <option value="25">25 min/dia (adolescentes/adultos)</option>
+            <option value="30">30 min/dia</option>
           </select>
         </div>
       </div>

@@ -13,6 +13,7 @@ import {
   addCrewMember,
   confirmLegacyAgeProfile,
   getActiveCrewMember,
+  removeCrewMember,
   switchCrewMember,
 } from './engine/crew.js';
 import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
@@ -57,13 +58,22 @@ let selectedStage = store.currentStage;
 let viewedWorld = getWorldNumberForStage(store.currentStage);
 let selectedHomePilotId = 'raposa';
 let homePilotTouched = false;
+let pendingAgeId = null;
+let quotaWarned = false;
+let lastFocusedBeforeModal = null;
 let lastMapCuriosityText = '';
 let lastSummaryCuriosityText = '';
 let engine = null;
 let breathTimer = null;
 
 function saveStore() {
-  saveRegistry(registry);
+  const res = saveRegistry(registry);
+  if (res && !res.ok && !quotaWarned) {
+    quotaWarned = true;
+    alert(
+      'Aviso: o armazenamento local deste navegador está cheio. Exporte um backup em Evolução ou remova um tripulante antigo para não perder seu progresso.'
+    );
+  }
 }
 
 // Referências DOM
@@ -128,6 +138,8 @@ const el = {
   selectCraft: document.getElementById('select-craft'),
   selectPilot: document.getElementById('select-pilot'),
   selectDuration: document.getElementById('select-duration'),
+  selectDailyLimit: document.getElementById('select-daily-limit'),
+  btnCreateCrew: document.getElementById('btn-create-crew'),
   chkLowStim: document.getElementById('chk-low-stim'),
   chkTilt: document.getElementById('chk-tilt'),
   sleepHygieneBanner: document.getElementById('sleep-hygiene-banner'),
@@ -154,6 +166,7 @@ const el = {
   hudTargetName: document.getElementById('hud-target-name'),
   hudPacePill: document.getElementById('hud-pace-pill'),
   tutorialBanner: document.getElementById('tutorial-banner'),
+  hudLiveRegion: document.getElementById('hud-live-region'),
   btnLeft: document.getElementById('btn-left'),
   btnRight: document.getElementById('btn-right'),
   btnTarget: document.getElementById('btn-target'),
@@ -219,6 +232,36 @@ function showScreen(name) {
   el.topbar.hidden = !showTopbar;
 }
 
+function openModal(modalNode, focusTarget = null) {
+  if (!modalNode) return;
+  lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  modalNode.hidden = false;
+  const target =
+    focusTarget ||
+    modalNode.querySelector('button:not([disabled]), select:not([disabled]), input:not([disabled])');
+  if (target && typeof target.focus === 'function') {
+    target.focus();
+  }
+}
+
+function closeModal(modalNode) {
+  if (!modalNode) return;
+  modalNode.hidden = true;
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+  }
+  lastFocusedBeforeModal = null;
+}
+
+function isAnyModalOpen() {
+  return (
+    (el.modalSettings && !el.modalSettings.hidden) ||
+    (el.modalCrew && !el.modalCrew.hidden) ||
+    (el.overlayPause && !el.overlayPause.hidden) ||
+    (el.overlayRule && !el.overlayRule.hidden)
+  );
+}
+
 function renderCrewLists() {
   const list = registry.list || [];
   el.crewExistingWrap.hidden = list.length === 0;
@@ -228,6 +271,10 @@ function renderCrewLists() {
     list.forEach((member) => {
       const prof = AGE_PROFILES[member.data.ageId] || AGE_PROFILES.kids;
       const isCurrent = activeCrew && activeCrew.id === member.id;
+
+      const row = document.createElement('div');
+      row.className = 'crew-card-row';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `crew-card${isCurrent ? ' crew-card--active' : ''}`;
@@ -255,9 +302,39 @@ function renderCrewLists() {
       btn.append(left, status);
       btn.addEventListener('click', () => {
         activateCrewById(member.id);
-        el.modalCrew.hidden = true;
+        closeModal(el.modalCrew);
       });
-      container.appendChild(btn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-crew-delete';
+      delBtn.textContent = '🗑️';
+      delBtn.title = `Excluir dados locais de ${member.alias}`;
+      delBtn.setAttribute('aria-label', `Excluir tripulante ${member.alias} e seus dados locais`);
+      delBtn.addEventListener('click', () => {
+        const confirmed = window.confirm(
+          `Excluir o tripulante "${member.alias}" e apagar todos os seus dados salvos neste aparelho?`
+        );
+        if (!confirmed) return;
+        const removed = removeCrewMember(registry, member.id);
+        if (!removed.ok) return;
+        registry = removed.registry;
+        activeCrew = getActiveCrewMember(registry);
+        store = getActiveData(registry);
+        currentProfile = activeCrew ? AGE_PROFILES[activeCrew.data.ageId] || AGE_PROFILES.kids : null;
+        saveStore();
+        renderCrewLists();
+        if (!activeCrew) {
+          closeModal(el.modalCrew);
+          showScreen('age');
+        } else if (isCurrent) {
+          closeModal(el.modalCrew);
+          syncActiveCrewToUI();
+        }
+      });
+
+      row.append(btn, delBtn);
+      container.appendChild(row);
     });
   });
 }
@@ -289,15 +366,34 @@ function renderAgeSelector() {
     btn.type = 'button';
     btn.className = 'age-card';
     btn.dataset.ageId = profile.id;
+    btn.setAttribute('aria-pressed', String(pendingAgeId === profile.id));
     btn.innerHTML = `
       <span class="age-card__badge">${profile.badge}</span>
       <span class="age-card__label">${profile.label}</span>
       <span class="age-card__desc">${profile.subtitle}</span>
     `;
     btn.addEventListener('click', () => {
-      createAndEnterCrew(profile.id);
+      pendingAgeId = profile.id;
+      el.ageGrid.querySelectorAll('.age-card').forEach((card) => {
+        card.setAttribute('aria-pressed', String(card.dataset.ageId === pendingAgeId));
+      });
+      if (el.btnCreateCrew) {
+        el.btnCreateCrew.disabled = false;
+      }
     });
     el.ageGrid.appendChild(btn);
+  });
+  if (el.btnCreateCrew) {
+    el.btnCreateCrew.disabled = !pendingAgeId;
+  }
+}
+
+if (el.btnCreateCrew) {
+  el.btnCreateCrew.addEventListener('click', () => {
+    if (!pendingAgeId) return;
+    const chosen = pendingAgeId;
+    pendingAgeId = null;
+    createAndEnterCrew(chosen);
   });
 }
 
@@ -641,6 +737,13 @@ function syncActiveCrewToUI() {
       ? store.preferences.durationSec
       : currentProfile.defaultDurationSec
   );
+  if (el.selectDailyLimit) {
+    const validLimits = [10, 15, 20, 25, 30];
+    const savedLimit = store.preferences.dailyLimitMin;
+    el.selectDailyLimit.value = String(
+      validLimits.includes(savedLimit) ? savedLimit : currentProfile.dailyLimitMin
+    );
+  }
   el.chkLowStim.checked = Boolean(store.preferences.lowStim);
   el.chkTilt.checked = Boolean(store.preferences.tiltEnabled);
 
@@ -711,8 +814,27 @@ function renderPrepControls() {
 }
 
 el.btnOpenSettings.addEventListener('click', () => {
-  el.modalSettings.hidden = false;
+  openModal(el.modalSettings, el.btnCloseSettings);
 });
+
+if (el.chkTilt) {
+  el.chkTilt.addEventListener('change', async () => {
+    if (!el.chkTilt.checked) return;
+    if (
+      typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function'
+    ) {
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm !== 'granted') {
+          el.chkTilt.checked = false;
+        }
+      } catch {
+        el.chkTilt.checked = false;
+      }
+    }
+  });
+}
 
 el.btnCloseSettings.addEventListener('click', () => {
   store.preferences.lowStim = el.chkLowStim.checked;
@@ -732,9 +854,15 @@ el.btnCloseSettings.addEventListener('click', () => {
   }
   store.preferences.durationSec =
     Number(el.selectDuration.value) || currentProfile.defaultDurationSec;
+  if (el.selectDailyLimit) {
+    const parsedLimit = Number(el.selectDailyLimit.value);
+    if (Number.isFinite(parsedLimit) && parsedLimit >= 5 && parsedLimit <= 60) {
+      store.preferences.dailyLimitMin = parsedLimit;
+    }
+  }
   saveStore(store);
   renderStagePrep();
-  el.modalSettings.hidden = true;
+  closeModal(el.modalSettings);
 });
 
 if (el.btnRestoreOriginalBiome) {
@@ -784,7 +912,7 @@ el.btnPeekCuriosity.addEventListener('click', () => {
 function updateDosageBanner(targetNode) {
   if (!currentProfile) return;
   const minsToday = getTodayMinutes(store);
-  const limit = currentProfile.dailyLimitMin;
+  const limit = Number(store.preferences?.dailyLimitMin) || currentProfile.dailyLimitMin;
   if (minsToday >= limit) {
     targetNode.className = 'dosage-banner dosage-banner--limit';
     targetNode.textContent = `Você já treinou ${minsToday} min hoje (meta saudável: ${limit} min/dia). Que tal descansar os olhos e voltar amanhã?`;
@@ -801,6 +929,29 @@ function renderHudTarget(specimen) {
   el.hudTargetName.textContent = specimen.name;
 }
 
+function updateRuleSpecimenSelection(targetId) {
+  const nodes = el.ruleSpecimens.querySelectorAll('[data-specimen-id]');
+  nodes.forEach((item, idx) => {
+    const spec = SPECIMENS[idx];
+    if (!spec) return;
+    const isTarget = spec.id === targetId;
+    if (item.tagName === 'BUTTON') {
+      item.setAttribute('aria-pressed', String(isTarget));
+    }
+    item.classList.toggle('specimen-item--target', isTarget);
+    const cvs = item.querySelector('canvas');
+    if (cvs) {
+      const ctx = cvs.getContext('2d');
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      drawSpecimenShape(ctx, spec, 46, 46, 26, isTarget);
+    }
+    const lbl = item.querySelector('span');
+    if (lbl) {
+      lbl.textContent = isTarget ? `${spec.name} (ALVO)` : spec.name;
+    }
+  });
+}
+
 function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
   el.ruleTitle.textContent = title;
   el.ruleSubtitle.textContent = subtitle;
@@ -809,6 +960,7 @@ function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
   SPECIMENS.forEach((spec, idx) => {
     const isTarget = spec.id === targetSpecimen.id;
     const item = document.createElement(selectable ? 'button' : 'div');
+    item.dataset.specimenId = spec.id;
     if (selectable) {
       item.type = 'button';
       item.setAttribute('aria-pressed', String(isTarget));
@@ -835,7 +987,7 @@ function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
           engine.setTargetIndex(idx);
           audio.playZoneHit();
           renderHudTarget(spec);
-          showRuleOverlay(title, subtitle, spec, true);
+          updateRuleSpecimenSelection(spec.id);
         }
       });
     }
@@ -843,7 +995,7 @@ function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
     el.ruleSpecimens.appendChild(item);
   });
 
-  el.overlayRule.hidden = false;
+  openModal(el.overlayRule, el.btnRuleContinue);
 }
 
 function startMission() {
@@ -1128,7 +1280,7 @@ el.btnSaveReflection?.addEventListener('click', () => {
 function openSafePause() {
   if (!engine) return;
   engine.setPaused(true);
-  el.overlayPause.hidden = false;
+  openModal(el.overlayPause, el.btnResume);
   let inhale = true;
   el.breathLabel.textContent = 'Inspire devagar...';
   clearInterval(breathTimer);
@@ -1140,33 +1292,36 @@ function openSafePause() {
 
 function closeSafePause() {
   clearInterval(breathTimer);
-  el.overlayPause.hidden = true;
+  closeModal(el.overlayPause);
   if (engine) engine.setPaused(false);
 }
 
 // Eventos
 el.btnChangeAge.addEventListener('click', () => {
   renderCrewLists();
-  el.modalCrew.hidden = false;
+  openModal(el.modalCrew, el.btnCloseCrew);
 });
 el.btnCloseCrew.addEventListener('click', () => {
-  el.modalCrew.hidden = true;
+  closeModal(el.modalCrew);
 });
 el.modalCrew.addEventListener('click', (e) => {
-  if (e.target === el.modalCrew) el.modalCrew.hidden = true;
+  if (e.target === el.modalCrew) closeModal(el.modalCrew);
 });
 el.btnNewCrewFromModal.addEventListener('click', () => {
-  el.modalCrew.hidden = true;
+  closeModal(el.modalCrew);
   renderCrewLists();
   showScreen('age');
 });
 el.btnStartMission.addEventListener('click', startMission);
-el.btnRuleContinue.addEventListener('click', () => engine && engine.continueFromOverlay());
+el.btnRuleContinue.addEventListener('click', () => {
+  closeModal(el.overlayRule);
+  if (engine) engine.continueFromOverlay();
+});
 el.btnPause.addEventListener('click', openSafePause);
 el.btnResume.addEventListener('click', closeSafePause);
 el.btnFinishEarly.addEventListener('click', () => {
   clearInterval(breathTimer);
-  el.overlayPause.hidden = true;
+  closeModal(el.overlayPause);
   if (engine) engine.finishEarly();
 });
 
@@ -1185,10 +1340,14 @@ el.btnMuteToggle.addEventListener('click', () => {
   el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
 });
 
-// Controles táteis / mouse nos botões direcionais
+// Controles táteis / mouse / leitor de tela / switch nos botões direcionais
 function bindHoldButton(btn, dir) {
+  let lastPointerDownAt = 0;
+  let pulseTimer = null;
   const start = (e) => {
     e.preventDefault();
+    lastPointerDownAt = performance.now();
+    if (pulseTimer) clearTimeout(pulseTimer);
     if (engine) engine.setButtonDirection(dir);
   };
   const stop = () => {
@@ -1198,17 +1357,49 @@ function bindHoldButton(btn, dir) {
   btn.addEventListener('pointerup', stop);
   btn.addEventListener('pointerleave', stop);
   btn.addEventListener('pointercancel', stop);
+  // Suporte a leitores de tela e dispositivos switch (que ativam via click sem pointerdown)
+  btn.addEventListener('click', () => {
+    if (performance.now() - lastPointerDownAt < 350) return;
+    if (!engine) return;
+    engine.setButtonDirection(dir);
+    if (pulseTimer) clearTimeout(pulseTimer);
+    pulseTimer = setTimeout(() => {
+      if (engine) engine.setButtonDirection(0);
+    }, 180);
+  });
 }
 bindHoldButton(el.btnLeft, -1);
 bindHoldButton(el.btnRight, 1);
 
+let lastTargetPointerDownAt = 0;
 el.btnTarget.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  lastTargetPointerDownAt = performance.now();
+  if (engine) engine.triggerTargetAction();
+});
+el.btnTarget.addEventListener('click', () => {
+  if (performance.now() - lastTargetPointerDownAt < 350) return;
   if (engine) engine.triggerTargetAction();
 });
 
 window.addEventListener('keydown', (e) => {
-  if (screens.prep.classList.contains('screen--active')) {
+  if (e.key === 'Escape') {
+    if (el.modalSettings && !el.modalSettings.hidden) {
+      e.preventDefault();
+      el.btnCloseSettings.click();
+      return;
+    }
+    if (el.modalCrew && !el.modalCrew.hidden) {
+      e.preventDefault();
+      closeModal(el.modalCrew);
+      return;
+    }
+  }
+
+  const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+  const isFormControl = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+
+  if (screens.prep.classList.contains('screen--active') && !isAnyModalOpen() && !isFormControl) {
     if (e.key === 'ArrowRight' && canSelectStage(selectedStage + 1, store.currentStage)) {
       selectedStage += 1;
       viewedWorld = getWorldNumberForStage(selectedStage);
@@ -1466,10 +1657,14 @@ el.inputImportJson.addEventListener('change', async (e) => {
   e.target.value = '';
 });
 
-// Inicialização: sempre mostra a tela inicial com o seletor de idade
+// Inicialização: se já existe tripulante ativo salvo localmente, retoma direto no último perfil
 renderAgeSelector();
-renderPrepControls();
-showScreen('age');
+if (activeCrew) {
+  syncActiveCrewToUI();
+} else {
+  renderPrepControls();
+  showScreen('age');
+}
 
 // Registro do Service Worker para funcionamento 100% offline
 if ('serviceWorker' in navigator) {

@@ -122,3 +122,22 @@ export function getActiveCrewMember(registry) {
   if (list.length === 0) return null;
   return list.find((m) => m.id === registry.activeId) || list[0];
 }
+
+/**
+ * Remove um tripulante local e todos os seus dados do aparelho (LGPD — eliminação de dados).
+ */
+export function removeCrewMember(registry, targetId) {
+  const list = Array.isArray(registry?.list) ? registry.list : [];
+  const nextList = list.filter((m) => m.id !== targetId);
+  if (nextList.length === list.length) {
+    return { ok: false, reason: 'not_found', registry };
+  }
+  const nextActiveId =
+    registry.activeId === targetId
+      ? (nextList[0] && nextList[0].id) || null
+      : registry.activeId;
+  return {
+    ok: true,
+    registry: { activeId: nextActiveId, list: nextList },
+  };
+}
