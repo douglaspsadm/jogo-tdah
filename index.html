@@ -3,46 +3,72 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0F172A" />
+  <meta name="theme-color" content="#FAF8F4" />
   <title>Trilha do Foco — Jogo Neuroafirmativo para TDAH</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body>
+  <!-- TOPBAR LIMPA (PADRÃO LUME / W3C COGA) -->
+  <header id="topbar" class="topbar" hidden>
+    <div class="topbar-inner">
+      <div class="brand">
+        <span aria-hidden="true">🛸</span>
+        <span>Trilha do Foco</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-change-age" class="btn btn--ghost btn--sm" type="button" title="Trocar faixa etária">
+          <span id="prep-age-badge">Idade</span>
+        </button>
+        <button id="btn-open-progress" class="btn btn--ghost btn--sm" type="button">📊 Evolução</button>
+        <button id="btn-open-settings" class="btn btn--ghost btn--sm" type="button">🎛️ Ajustes</button>
+      </div>
+    </div>
+  </header>
+
   <main id="app" class="app-shell">
-    <!-- 1. TELA INICIAL: SELETOR DE IDADE -->
+    <!-- 1. TELA INICIAL: SELETOR DE IDADE (1 PERGUNTA, LIMPA) -->
     <section id="screen-age" class="screen screen--active" aria-labelledby="title-age">
       <div class="card card--hero">
         <span class="pill">Offline · Gratuito · Sem cadastro</span>
         <h1 id="title-age" class="heading-xl">Trilha do Foco</h1>
         <p class="lead">
-          Treino lúdico de atenção, controle de impulso e pausa calma.
-          Escolha sua faixa etária para adaptar o ritmo e o visual:
+          Escolha sua faixa etária para começar:
         </p>
 
         <div id="age-grid" class="age-grid" role="group" aria-label="Seletor de idade">
           <!-- Renderizado dinamicamente a partir de AGE_PROFILES -->
         </div>
 
-        <footer class="legal-note" role="note">
-          Ferramenta educacional e de bem-estar. Não substitui acompanhamento médico ou psicoterapêutico
-          (ANVISA RDC 657/2022). Seus dados ficam apenas neste aparelho (LGPD / ECA Digital).
-        </footer>
+        <details class="legal-details">
+          <summary>🔒 Privacidade, LGPD, ECA Digital e Aviso Educacional</summary>
+          <p>
+            Ferramenta estritamente educacional e de bem-estar. Não substitui acompanhamento médico ou psicoterapêutico
+            (ANVISA RDC 657/2022). Seus dados ficam 100% neste aparelho (LGPD / ECA Digital — Lei 15.211/2025).
+          </p>
+        </details>
       </div>
     </section>
 
-    <!-- 2. TELA DE PREPARAÇÃO: CHECK-IN DE ENERGIA E OPÇÕES -->
-    <section id="screen-prep" class="screen" aria-labelledby="title-prep">
-      <div class="card card--prep">
-        <div class="top-row">
-          <button id="btn-change-age" class="btn btn--ghost" type="button">← Trocar idade</button>
-          <div class="top-row__right">
-            <button id="btn-open-progress" class="btn btn--ghost btn--sm" type="button">📊 Evolução</button>
-            <span id="prep-age-badge" class="pill pill--accent"></span>
-          </div>
-        </div>
+    <!-- 2. PERGUNTA INICIAL SEPARADA: COMO ESTÁ SUA ENERGIA AGORA? -->
+    <section id="screen-energy" class="screen" aria-labelledby="title-energy">
+      <div class="card card--clean">
+        <span class="pill pill--accent">Check-in rápido</span>
+        <h2 id="title-energy" class="heading-xl">Como está sua energia agora?</h2>
+        <p class="lead">Isso ajusta o conforto da tela para você.</p>
 
-        <!-- MAPA DE TRILHA ESTILO OVERWORLD (5 FASES POR MUNDO, INFINITO) -->
+        <div id="energy-grid" class="choice-row" role="group" aria-label="Como está sua energia agora"></div>
+
+        <div id="sleep-hygiene-banner" class="dosage-banner dosage-banner--limit" hidden aria-live="polite">
+          Higiene do sono: evite telas 1 a 2 horas antes de dormir. Ativaremos o Modo Baixo Estímulo se continuar.
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TELA PRINCIPAL (MAPA OVERWORLD LIMPO — PADRÃO LUME) -->
+    <section id="screen-prep" class="screen" aria-labelledby="world-title">
+      <div class="card card--map">
+        <!-- MAPA OVERWORLD (5 FASES POR MUNDO, INFINITO) -->
         <div class="world-map-wrap">
           <div class="world-map-header">
             <button id="btn-world-prev" class="btn btn--ghost btn--sm" type="button" aria-label="Mundo anterior">◀</button>
@@ -56,6 +82,7 @@
           </div>
         </div>
 
+        <!-- CARTÃO DA FASE ATUAL + BOTÃO PRINCIPAL -->
         <div id="stage-card" class="stage-card" aria-live="polite">
           <div class="stage-card__head">
             <strong id="stage-title">Fase 1 · Primeiro Voo</strong>
@@ -64,74 +91,33 @@
           <p id="stage-desc" class="stage-card__desc"></p>
         </div>
 
-        <div class="interests-block">
-          <div class="interests-head">
-            <span class="option-label">Seus interesses (para descobertas na trilha · 1 a 3 temas)</span>
-            <button id="btn-peek-curiosity" class="btn btn--ghost btn--sm" type="button">✨ Ver curiosidade</button>
-          </div>
-          <div id="interests-grid" class="interests-grid" role="group" aria-label="Temas de interesse"></div>
-          <div id="map-curiosity-box" class="curiosity-box" hidden aria-live="polite"></div>
+        <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
+          ▶ Jogar Fase 1 →
+        </button>
+
+        <!-- ATALHOS COMPACTOS + CURIOSIDADE COM ÁUDIO -->
+        <div class="quick-links-row">
+          <button id="btn-open-memory" class="btn btn--ghost btn--sm" type="button">🧩 Memória</button>
+          <button id="btn-peek-curiosity" class="btn btn--ghost btn--sm" type="button">✨ Curiosidade</button>
+          <span id="daily-dosage-pill" class="pill pill--quiet" aria-live="polite">0 / 15 min hoje</span>
         </div>
 
-        <h2 id="title-prep" class="heading-lg">Como está sua energia agora?</h2>
-        <div id="energy-grid" class="choice-row" role="group" aria-label="Check-in de energia"></div>
-
-        <div class="prep-options prep-options--three">
-          <div class="option-block">
-            <label for="select-biome" class="option-label">Cenário desbloqueado</label>
-            <select id="select-biome" class="select-input"></select>
+        <div id="map-curiosity-box" class="curiosity-box" hidden aria-live="polite">
+          <div class="curiosity-head">
+            <strong id="map-curiosity-title"></strong>
+            <button id="btn-speak-map-curiosity" class="btn btn--ghost btn--sm" type="button" aria-label="Ouvir curiosidade">
+              🔊 Ouvir
+            </button>
           </div>
-          <div class="option-block">
-            <label for="select-craft" class="option-label">Nave desbloqueada</label>
-            <select id="select-craft" class="select-input"></select>
-          </div>
-          <div class="option-block">
-            <label for="select-duration" class="option-label">Duração</label>
-            <select id="select-duration" class="select-input">
-              <option value="60">1 min (rápida)</option>
-              <option value="180">3 min (padrão)</option>
-              <option value="300">5 min (completa)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="toggle-row">
-          <label class="toggle-chip">
-            <input id="chk-low-stim" type="checkbox" />
-            <span>Modo baixo estímulo</span>
-          </label>
-          <label class="toggle-chip">
-            <input id="chk-tilt" type="checkbox" />
-            <span>Inclinar aparelho (opcional)</span>
-          </label>
-        </div>
-
-        <div id="sleep-hygiene-banner" class="dosage-banner dosage-banner--limit" hidden aria-live="polite">
-          Higiene do sono: evite jogar 1 a 2 horas antes de dormir para proteger seu descanso. Se continuar agora, recomendamos ativar o Modo Baixo Estímulo.
-        </div>
-
-        <div id="daily-dosage-banner" class="dosage-banner" aria-live="polite"></div>
-
-        <p class="env-tip">
-          Dica de protocolo: sente-se confortável, silencie notificações e use fones se puder.
-        </p>
-
-        <div class="prep-cta-group">
-          <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
-            Iniciar missão →
-          </button>
-          <button id="btn-open-memory" class="btn btn--ghost" type="button">
-            🧩 Treino rápido: Memória de Trabalho (2–4 símbolos)
-          </button>
+          <p id="map-curiosity-text" class="curiosity-text"></p>
         </div>
       </div>
     </section>
 
-    <!-- 3. TELA DE GAMEPLAY (CANVAS + HUD ULTRALIMPO) -->
+    <!-- 4. TELA DE GAMEPLAY (CANVAS + HUD ULTRALIMPO) -->
     <section id="screen-game" class="screen screen--game" aria-label="Área do jogo">
       <canvas id="game-canvas" class="game-canvas"></canvas>
 
-      <!-- HUD Superior Minimalista -->
       <header class="hud-top">
         <button id="btn-pause" class="hud-btn" type="button" aria-label="Pausa Segura">
           ❚❚ Pausa
@@ -161,10 +147,8 @@
         </div>
       </header>
 
-      <!-- Instrução curta do Passo 1 -->
       <div id="tutorial-banner" class="tutorial-banner" hidden></div>
 
-      <!-- Controles Híbridos Acessíveis (Esquerda/Direita + Botão ALVO) -->
       <div class="hud-controls">
         <div class="steer-group" aria-label="Controles de direção">
           <button id="btn-left" class="control-pad" type="button" aria-label="Mover para esquerda">◀</button>
@@ -177,7 +161,7 @@
         </button>
       </div>
 
-      <!-- OVERLAY: INTRODUÇÃO DA REGRA / TROCA DE REGRA -->
+      <!-- OVERLAY: ESCOLHA DO FOCO / TROCA DE FOCO -->
       <div id="overlay-rule" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="rule-title">
         <div class="overlay-card">
           <h3 id="rule-title" class="heading-md">Toque em ALVO apenas neste símbolo:</h3>
@@ -189,12 +173,12 @@
         </div>
       </div>
 
-      <!-- OVERLAY: PAUSA SEGURA (REGULAÇÃO EMOCIONAL) -->
+      <!-- OVERLAY: PAUSA SEGURA -->
       <div id="overlay-pause" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <div class="overlay-card overlay-card--calm">
+        <div class="overlay-card">
           <h3 id="pause-title" class="heading-md">Pausa Segura</h3>
           <p class="overlay-text">
-            Nenhuma pressa. Acompanhe o círculo respirando devagar ou alongue os ombros e as mãos.
+            Nenhuma pressa. Acompanhe o círculo respirando devagar ou alongue os ombros.
           </p>
           <div class="breath-widget" aria-live="polite">
             <div class="breath-circle"></div>
@@ -208,7 +192,7 @@
       </div>
     </section>
 
-    <!-- 4. TELA DE ENCERRAMENTO GENTIL + RESUMO -->
+    <!-- 5. TELA DE ENCERRAMENTO GENTIL + RESUMO -->
     <section id="screen-summary" class="screen" aria-labelledby="summary-title">
       <div class="card card--summary">
         <span class="pill pill--success">Missão concluída</span>
@@ -217,7 +201,15 @@
 
         <div id="summary-unlock" class="unlock-banner" hidden aria-live="polite"></div>
 
-        <div id="summary-curiosity" class="curiosity-box" hidden aria-live="polite"></div>
+        <div id="summary-curiosity" class="curiosity-box" hidden aria-live="polite">
+          <div class="curiosity-head">
+            <strong id="summary-curiosity-title"></strong>
+            <button id="btn-speak-summary-curiosity" class="btn btn--ghost btn--sm" type="button" aria-label="Ouvir descoberta">
+              🔊 Ouvir
+            </button>
+          </div>
+          <p id="summary-curiosity-text" class="curiosity-text"></p>
+        </div>
 
         <div id="summary-metrics" class="metrics-grid"></div>
 
@@ -229,18 +221,17 @@
         <div id="summary-dosage" class="dosage-banner"></div>
 
         <div class="summary-actions">
-          <button id="btn-play-again" class="btn btn--primary" type="button">Nova missão</button>
+          <button id="btn-play-again" class="btn btn--primary" type="button">Voltar ao Mapa</button>
           <button id="btn-summary-progress" class="btn btn--ghost" type="button">📊 Ver Evolução e Cartão PDF</button>
-          <button id="btn-back-home" class="btn btn--ghost" type="button">Tela inicial</button>
         </div>
       </div>
     </section>
 
-    <!-- 5. MINI-MODO: MEMÓRIA DE TRABALHO (SEQUÊNCIA CURTA SEM CRONÔMETRO) -->
+    <!-- 6. MINI-MODO: MEMÓRIA DE TRABALHO -->
     <section id="screen-memory" class="screen" aria-labelledby="memory-title">
       <div class="card card--memory">
         <div class="top-row">
-          <button id="btn-memory-back" class="btn btn--ghost btn--sm" type="button">← Voltar</button>
+          <button id="btn-memory-back" class="btn btn--ghost btn--sm" type="button">← Voltar ao Mapa</button>
           <span id="memory-status-pill" class="pill pill--accent">Sequência de 2</span>
         </div>
 
@@ -249,9 +240,7 @@
           Observe a ordem em que os símbolos acendem. Sem cronômetro e sem pressa.
         </p>
 
-        <div id="memory-stage" class="memory-stage" aria-live="polite">
-          <!-- Cartões dos 3 símbolos desenhados em Canvas -->
-        </div>
+        <div id="memory-stage" class="memory-stage" aria-live="polite"></div>
 
         <div id="memory-feedback" class="dosage-banner" aria-live="polite">
           Toque em "Ver sequência" para começar.
@@ -263,17 +252,17 @@
       </div>
     </section>
 
-    <!-- 6. PAINEL LOCAL DE EVOLUÇÃO + CARTÃO IMPRIMÍVEL (PDF) -->
+    <!-- 7. PAINEL LOCAL DE EVOLUÇÃO + CARTÃO IMPRIMÍVEL (PDF) -->
     <section id="screen-progress" class="screen" aria-labelledby="progress-title">
       <div class="card card--progress">
         <div class="top-row">
-          <button id="btn-progress-back" class="btn btn--ghost btn--sm" type="button">← Voltar</button>
+          <button id="btn-progress-back" class="btn btn--ghost btn--sm" type="button">← Voltar ao Mapa</button>
           <span class="pill">100% Local · Privado</span>
         </div>
 
         <h2 id="progress-title" class="heading-lg">Painel de Evolução</h2>
         <p class="lead">
-          Acompanhamento transparente salvo apenas neste aparelho (sem nuvem e sem conta).
+          Acompanhamento transparente salvo apenas neste aparelho.
         </p>
 
         <div id="progress-kpis" class="metrics-grid"></div>
@@ -290,9 +279,9 @@
 
         <div class="progress-actions">
           <button id="btn-print-card" class="btn btn--primary" type="button">🖨️ Imprimir Cartão / Salvar PDF</button>
-          <button id="btn-export-json" class="btn btn--ghost" type="button">⬇️ Exportar Backup (.json)</button>
+          <button id="btn-export-json" class="btn btn--ghost" type="button">⬇️ Backup (.json)</button>
           <label class="btn btn--ghost file-btn">
-            ⬆️ Importar Backup
+            ⬆️ Importar
             <input id="input-import-json" type="file" accept="application/json" hidden />
           </label>
         </div>
@@ -300,7 +289,56 @@
     </section>
   </main>
 
-  <!-- FOLHA IMPRIMÍVEL A4 (VISÍVEL APENAS NA IMPRESSÃO / SALVAR COMO PDF) -->
+  <!-- MODAL: AJUSTES & INTERESSES (MANTÉM O MAPA 100% LIMPO, IGUAL AO LUME) -->
+  <div id="modal-settings" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-panel">
+      <div class="top-row">
+        <h2 id="settings-title" class="heading-lg">🎛️ Ajustes e Interesses</h2>
+        <button id="btn-close-settings" class="btn btn--ghost btn--sm" type="button">Fechar</button>
+      </div>
+
+      <div class="prep-options">
+        <div class="option-block">
+          <label for="select-biome" class="option-label">Cenário desbloqueado</label>
+          <select id="select-biome" class="select-input"></select>
+        </div>
+        <div class="option-block">
+          <label for="select-craft" class="option-label">Nave desbloqueada</label>
+          <select id="select-craft" class="select-input"></select>
+        </div>
+        <div class="option-block">
+          <label for="select-duration" class="option-label">Duração</label>
+          <select id="select-duration" class="select-input">
+            <option value="60">1 min (rápida)</option>
+            <option value="180">3 min (padrão)</option>
+            <option value="300">5 min (completa)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label class="toggle-chip">
+          <input id="chk-low-stim" type="checkbox" />
+          <span>Modo baixo estímulo</span>
+        </label>
+        <label class="toggle-chip">
+          <input id="chk-tilt" type="checkbox" />
+          <span>Inclinar aparelho (opcional)</span>
+        </label>
+      </div>
+
+      <div class="interests-block">
+        <span class="option-label">Temas das curiosidades (1 a 3):</span>
+        <div id="interests-grid" class="interests-grid" role="group" aria-label="Temas de interesse"></div>
+      </div>
+
+      <p class="env-tip">
+        Dica: sente-se confortável, silencie notificações e use fones se puder.
+      </p>
+    </div>
+  </div>
+
+  <!-- FOLHA IMPRIMÍVEL A4 -->
   <section id="print-sheet" class="print-sheet" aria-hidden="true">
     <header class="print-header">
       <h1>Trilha do Foco — Cartão de Apoio & Rotina</h1>
@@ -309,12 +347,10 @@
         Documento educativo e de bem-estar gerado localmente. Não constitui avaliação clínica ou diagnóstico (ANVISA RDC 657/2022 / CFP Res. 31/2022).
       </p>
     </header>
-
     <div class="print-section">
       <h2>1. Resumo Recente de Prática</h2>
       <div id="print-stats" class="print-stats"></div>
     </div>
-
     <div class="print-section">
       <h2>2. Quadro "Primeiro → Depois" (Para Colar na Parede ou Caderno)</h2>
       <div class="first-then-grid">
@@ -331,7 +367,6 @@
         </div>
       </div>
     </div>
-
     <div class="print-section">
       <h2>3. Ponte de Conversa & Co-Regulação Fora da Tela</h2>
       <ul id="print-prompts" class="print-list"></ul>

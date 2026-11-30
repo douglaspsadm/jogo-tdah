@@ -17,6 +17,7 @@ import {
   recordCompletedSession,
   saveStore,
 } from './engine/storage.js';
+import { isTtsSupported, speakPtBr, stopSpeaking } from './engine/tts.js';
 import {
   canSelectStage,
   getWorldMeta,
@@ -29,12 +30,15 @@ let currentProfile = store.selectedAge ? AGE_PROFILES[store.selectedAge] : null;
 let selectedEnergy = 'calm';
 let selectedStage = store.currentStage;
 let viewedWorld = getWorldNumberForStage(store.currentStage);
+let lastMapCuriosityText = '';
+let lastSummaryCuriosityText = '';
 let engine = null;
 let breathTimer = null;
 
 // Referências DOM
 const screens = {
   age: document.getElementById('screen-age'),
+  energy: document.getElementById('screen-energy'),
   prep: document.getElementById('screen-prep'),
   game: document.getElementById('screen-game'),
   summary: document.getElementById('screen-summary'),
@@ -43,6 +47,7 @@ const screens = {
 };
 
 const el = {
+  topbar: document.getElementById('topbar'),
   ageGrid: document.getElementById('age-grid'),
   prepAgeBadge: document.getElementById('prep-age-badge'),
   worldTitle: document.getElementById('world-title'),
@@ -58,6 +63,9 @@ const el = {
   interestsGrid: document.getElementById('interests-grid'),
   btnPeekCuriosity: document.getElementById('btn-peek-curiosity'),
   mapCuriosityBox: document.getElementById('map-curiosity-box'),
+  mapCuriosityTitle: document.getElementById('map-curiosity-title'),
+  mapCuriosityText: document.getElementById('map-curiosity-text'),
+  btnSpeakMapCuriosity: document.getElementById('btn-speak-map-curiosity'),
   energyGrid: document.getElementById('energy-grid'),
   selectBiome: document.getElementById('select-biome'),
   selectCraft: document.getElementById('select-craft'),
@@ -65,9 +73,12 @@ const el = {
   chkLowStim: document.getElementById('chk-low-stim'),
   chkTilt: document.getElementById('chk-tilt'),
   sleepHygieneBanner: document.getElementById('sleep-hygiene-banner'),
-  dailyDosageBanner: document.getElementById('daily-dosage-banner'),
+  dailyDosagePill: document.getElementById('daily-dosage-pill'),
   btnChangeAge: document.getElementById('btn-change-age'),
   btnOpenProgress: document.getElementById('btn-open-progress'),
+  btnOpenSettings: document.getElementById('btn-open-settings'),
+  btnCloseSettings: document.getElementById('btn-close-settings'),
+  modalSettings: document.getElementById('modal-settings'),
   btnStartMission: document.getElementById('btn-start-mission'),
   btnOpenMemory: document.getElementById('btn-open-memory'),
 
@@ -100,12 +111,14 @@ const el = {
   summarySubtitle: document.getElementById('summary-subtitle'),
   summaryUnlock: document.getElementById('summary-unlock'),
   summaryCuriosity: document.getElementById('summary-curiosity'),
+  summaryCuriosityTitle: document.getElementById('summary-curiosity-title'),
+  summaryCuriosityText: document.getElementById('summary-curiosity-text'),
+  btnSpeakSummaryCuriosity: document.getElementById('btn-speak-summary-curiosity'),
   summaryMetrics: document.getElementById('summary-metrics'),
   summaryTip: document.getElementById('summary-tip'),
   summaryDosage: document.getElementById('summary-dosage'),
   btnPlayAgain: document.getElementById('btn-play-again'),
   btnSummaryProgress: document.getElementById('btn-summary-progress'),
-  btnBackHome: document.getElementById('btn-back-home'),
 
   // Memória de Trabalho
   btnMemoryBack: document.getElementById('btn-memory-back'),
@@ -129,9 +142,12 @@ const el = {
 };
 
 function showScreen(name) {
+  stopSpeaking();
   Object.entries(screens).forEach(([key, node]) => {
     node.classList.toggle('screen--active', key === name);
   });
+  const showTopbar = ['prep', 'summary', 'memory', 'progress'].includes(name);
+  el.topbar.hidden = !showTopbar;
 }
 
 function renderAgeSelector() {
@@ -153,19 +169,7 @@ function renderAgeSelector() {
   });
 }
 
-function renderCuriosityInto(targetBox, curiosity) {
-  if (!curiosity) {
-    targetBox.hidden = true;
-    return;
-  }
-  targetBox.hidden = false;
-  targetBox.innerHTML = `
-    <strong>${curiosity.topicIcon} Descoberta · ${curiosity.topicLabel}</strong>
-    <span>${curiosity.text}</span>
-  `;
-}
-
-function showFreshCuriosity(targetBox) {
+function showFreshCuriosity(mode) {
   const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
   const item = pickCuriosity({
     interests: store.interests,
@@ -177,8 +181,31 @@ function showFreshCuriosity(targetBox) {
     if (store.seenCuriosities.length > 30) store.seenCuriosities.shift();
     saveStore(store);
   }
-  renderCuriosityInto(targetBox, item);
+  const titleText = `${item.topicIcon} Descoberta · ${item.topicLabel}`;
+  const ttsOk = isTtsSupported();
+
+  if (mode === 'map') {
+    lastMapCuriosityText = item.text;
+    el.mapCuriosityBox.hidden = false;
+    el.mapCuriosityTitle.textContent = titleText;
+    el.mapCuriosityText.textContent = item.text;
+    el.btnSpeakMapCuriosity.hidden = !ttsOk;
+  } else {
+    lastSummaryCuriosityText = item.text;
+    el.summaryCuriosity.hidden = false;
+    el.summaryCuriosityTitle.textContent = titleText;
+    el.summaryCuriosityText.textContent = item.text;
+    el.btnSpeakSummaryCuriosity.hidden = !ttsOk;
+  }
 }
+
+el.btnSpeakMapCuriosity.addEventListener('click', () => {
+  if (lastMapCuriosityText) speakPtBr(lastMapCuriosityText);
+});
+
+el.btnSpeakSummaryCuriosity.addEventListener('click', () => {
+  if (lastSummaryCuriosityText) speakPtBr(lastSummaryCuriosityText);
+});
 
 function renderInterests() {
   el.interestsGrid.innerHTML = '';
@@ -224,7 +251,6 @@ function renderWorldMap() {
   el.btnWorldPrev.disabled = viewedWorld <= 1;
   el.btnWorldNext.disabled = viewedWorld >= maxWorld;
 
-  // Trilha sinuosa SVG conectando os 5 nós (sólida nos desbloqueados, tracejada nos bloqueados)
   const segments = [];
   for (let i = 0; i < nodes.length - 1; i += 1) {
     const a = nodes[i];
@@ -232,7 +258,7 @@ function renderWorldMap() {
     const unlockedEdge = b.status !== 'locked';
     segments.push(
       `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${
-        unlockedEdge ? worldMeta.accent : 'rgba(148, 163, 184, 0.4)'
+        unlockedEdge ? worldMeta.accent : 'rgba(148, 163, 184, 0.45)'
       }" stroke-width="${unlockedEdge ? '3.2' : '2.2'}" stroke-dasharray="${
         unlockedEdge ? '0' : '4 3'
       }" stroke-linecap="round" />`
@@ -240,9 +266,8 @@ function renderWorldMap() {
   }
   el.worldMapSvg.innerHTML = segments.join('');
 
-  // Nós clicáveis do mapa
   el.worldMapNodes.innerHTML = '';
-  let avatarTarget = nodes.find((n) => n.stage === selectedStage) || nodes[0];
+  const avatarTarget = nodes.find((n) => n.stage === selectedStage) || nodes[0];
 
   nodes.forEach((node) => {
     const btn = document.createElement('button');
@@ -273,24 +298,30 @@ function renderWorldMap() {
     el.worldMapNodes.appendChild(btn);
   });
 
-  // Posiciona avatar da nave deslizando até o nó selecionado
   el.worldMapAvatar.style.left = `${avatarTarget.x}%`;
   el.worldMapAvatar.style.top = `${avatarTarget.y}%`;
   el.worldMapAvatar.hidden = !nodes.some((n) => n.stage === selectedStage);
 }
 
+function updateDosagePill() {
+  if (!currentProfile || !el.dailyDosagePill) return;
+  const minsToday = getTodayMinutes(store);
+  const limit = currentProfile.dailyLimitMin;
+  el.dailyDosagePill.textContent = `${minsToday} / ${limit} min hoje`;
+}
+
 function renderStagePrep() {
   renderWorldMap();
+  updateDosagePill();
   const stageCfg = getStageConfig(selectedStage);
   const isReplay = selectedStage < store.currentStage;
   el.stageTitle.textContent = stageCfg.title;
   el.stageUnlockPreview.textContent = isReplay
-    ? '✅ Fase já concluída (pode rejogar!)'
-    : `🎁 Desbloqueia: ${stageCfg.unlock.label}`;
+    ? '✅ Concluída (pode rejogar)'
+    : `🎁 ${stageCfg.unlock.label}`;
   el.stageDesc.textContent = stageCfg.description;
   el.btnStartMission.textContent = `▶ Jogar Fase ${stageCfg.stage} →`;
 
-  // Biomas desbloqueados até a fase máxima alcançada
   const unlockedBiomes = getUnlockedBiomeIds(store.currentStage);
   el.selectBiome.innerHTML = '';
   BIOMES.forEach((b, idx) => {
@@ -306,7 +337,6 @@ function renderStagePrep() {
   el.selectBiome.value =
     savedBiome && unlockedBiomes.includes(savedBiome.id) ? String(savedIdx) : '0';
 
-  // Naves desbloqueadas
   const unlockedCrafts = getUnlockedCraftSkins(store.currentStage);
   el.selectCraft.innerHTML = '';
   CRAFT_SKINS.forEach((skin) => {
@@ -314,7 +344,7 @@ function renderStagePrep() {
     const opt = document.createElement('option');
     opt.value = skin.id;
     opt.disabled = !isUnlocked;
-    opt.textContent = isUnlocked ? skin.name : `🔒 ${skin.name} (Fase ${skin.unlockedAtStage})`;
+    opt.textContent = isUnlocked ? skin.name : `🔒 ${skin.name} (F${skin.unlockedAtStage})`;
     el.selectCraft.appendChild(opt);
   });
   const savedSkin = store.preferences.craftSkinId || 'classic';
@@ -330,7 +360,7 @@ function selectAgeProfile(ageId) {
   selectedStage = store.currentStage;
   viewedWorld = getWorldNumberForStage(store.currentStage);
 
-  el.prepAgeBadge.textContent = `${currentProfile.label} · ${currentProfile.badge}`;
+  el.prepAgeBadge.textContent = `${currentProfile.badge} (${currentProfile.label})`;
   el.selectDuration.value = String(
     [60, 180, 300].includes(currentProfile.defaultDurationSec)
       ? currentProfile.defaultDurationSec
@@ -342,13 +372,12 @@ function selectAgeProfile(ageId) {
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
 
-  renderInterests();
-  renderStagePrep();
-  updateDosageBanner(el.dailyDosageBanner);
-  showScreen('prep');
+  // Passo 2 limpo: pergunta inicial dedicada de energia antes de abrir o Mapa
+  renderEnergyChoices();
+  showScreen('energy');
 }
 
-function renderPrepControls() {
+function renderEnergyChoices() {
   el.energyGrid.innerHTML = '';
   ENERGY_STATES.forEach((st) => {
     const btn = document.createElement('button');
@@ -358,18 +387,48 @@ function renderPrepControls() {
     btn.innerHTML = `<span class="energy-btn__icon">${st.icon}</span><span>${st.label}</span>`;
     btn.addEventListener('click', () => {
       selectedEnergy = st.id;
-      el.energyGrid.querySelectorAll('.energy-btn').forEach((b, idx) => {
-        b.setAttribute('aria-pressed', String(ENERGY_STATES[idx].id === selectedEnergy));
-      });
       if (st.suggestLowStim) {
+        store.preferences.lowStim = true;
         el.chkLowStim.checked = true;
+      } else {
+        store.preferences.lowStim = false;
+        el.chkLowStim.checked = false;
       }
+      saveStore(store);
+      audio.playZoneHit();
+      renderInterests();
+      renderStagePrep();
+      showScreen('prep');
     });
     el.energyGrid.appendChild(btn);
   });
+}
+
+function renderPrepControls() {
+  renderEnergyChoices();
   renderInterests();
   renderStagePrep();
 }
+
+el.btnOpenSettings.addEventListener('click', () => {
+  el.modalSettings.hidden = false;
+});
+
+el.btnCloseSettings.addEventListener('click', () => {
+  store.preferences.lowStim = el.chkLowStim.checked;
+  store.preferences.tiltEnabled = el.chkTilt.checked;
+  store.preferences.biomeIndex = Number(el.selectBiome.value) || 0;
+  store.preferences.craftSkinId = el.selectCraft.value || 'classic';
+  store.preferences.durationSec = Number(el.selectDuration.value) || 180;
+  saveStore(store);
+  el.modalSettings.hidden = true;
+});
+
+el.modalSettings.addEventListener('click', (e) => {
+  if (e.target === el.modalSettings) {
+    el.btnCloseSettings.click();
+  }
+});
 
 el.btnWorldPrev.addEventListener('click', () => {
   if (viewedWorld > 1) {
@@ -388,7 +447,7 @@ el.btnWorldNext.addEventListener('click', () => {
 
 el.btnPeekCuriosity.addEventListener('click', () => {
   audio.playZoneHit();
-  showFreshCuriosity(el.mapCuriosityBox);
+  showFreshCuriosity('map');
 });
 
 function updateDosageBanner(targetNode) {
@@ -568,7 +627,7 @@ function renderSummary(result, unlockedItem = null) {
   }
 
   // Mostra uma Descoberta/Curiosidade curada ligada aos interesses do jogador!
-  showFreshCuriosity(el.summaryCuriosity);
+  showFreshCuriosity('summary');
 
   const cards = [
     { val: `${s.navigationAccuracy}%`, label: 'Fluxo na Trilha' },
@@ -696,16 +755,7 @@ el.btnPlayAgain.addEventListener('click', () => {
     engine = null;
   }
   renderStagePrep();
-  updateDosageBanner(el.dailyDosageBanner);
   showScreen('prep');
-});
-
-el.btnBackHome.addEventListener('click', () => {
-  if (engine) {
-    engine.destroy();
-    engine = null;
-  }
-  showScreen('age');
 });
 
 // === FASE 2: MINI-MODO MEMÓRIA DE TRABALHO ===
