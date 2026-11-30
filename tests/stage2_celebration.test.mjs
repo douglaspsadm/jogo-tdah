@@ -17,7 +17,7 @@ test('buildCelebrationViewModel gera encerramento A (missão concluída) com Gua
   assert.equal(vm.title, 'Você conseguiu!');
   assert.match(vm.subtitle, /Guardião alcançado/);
   assert.match(vm.unlockText, /Nave Cometa/);
-  assert.ok(vm.guardianSrc.endsWith('boss-vagalume.png'));
+  assert.ok(vm.guardianSrc.endsWith('guardian-vagalume-portrait.png'));
   assert.equal(vm.guardianAlt, 'Guardião dos Vagalumes');
   assert.equal(vm.nextDestination, null);
 });
@@ -36,21 +36,25 @@ test('buildCelebrationViewModel gera encerramento B (mundo concluído na 5ª fas
   assert.match(vm.subtitle, /Guardião dos Vagalumes/);
   assert.ok(!vm.subtitle.includes('undefined'));
   assert.match(vm.nextDestination, /Ilhas das Nuvens/);
-  assert.ok(vm.guardianSrc.endsWith('boss-vagalume.png'));
+  assert.ok(vm.guardianSrc.endsWith('guardian-vagalume-portrait.png'));
 });
 
-test('buildCelebrationViewModel seleciona o Guardião correto nos Mundos 1, 2 e 3', () => {
+test('buildCelebrationViewModel seleciona o Guardião e retrato corretos nos Mundos 1, 2, 3 e 4', () => {
   const w1 = buildCelebrationViewModel({ profileId: 'kids', stage: 1, completedFully: true });
   const w2 = buildCelebrationViewModel({ profileId: 'kids', stage: 10, completedFully: true });
   const w3 = buildCelebrationViewModel({ profileId: 'kids', stage: 15, completedFully: true });
+  const w4 = buildCelebrationViewModel({ profileId: 'kids', stage: 20, completedFully: true });
 
-  assert.ok(w1.guardianSrc.endsWith('boss-vagalume.png'));
-  assert.ok(w2.guardianSrc.endsWith('boss-manta.png'));
-  assert.ok(w3.guardianSrc.endsWith('boss-prisma.png'));
+  assert.ok(w1.guardianSrc.endsWith('guardian-vagalume-portrait.png'));
+  assert.ok(w2.guardianSrc.endsWith('guardian-manta-portrait.png'));
+  assert.ok(w3.guardianSrc.endsWith('guardian-forest-portrait.png'));
+  assert.ok(w4.guardianSrc.endsWith('guardian-prism-portrait.png'));
   assert.equal(w2.guardianAlt, 'Guardião das Nuvens');
-  assert.equal(w3.guardianAlt, 'Guardião da Nebulosa');
+  assert.equal(w3.guardianAlt, 'Guardião do Bosque');
+  assert.equal(w4.guardianAlt, 'Guardião da Nebulosa');
   assert.ok(!w2.subtitle.includes('undefined'));
   assert.ok(!w3.subtitle.includes('undefined'));
+  assert.ok(!w4.subtitle.includes('undefined'));
 });
 
 test('buildCelebrationViewModel gera encerramento C (voluntário) sem desbloqueio nem som/ilustração de vitória', () => {

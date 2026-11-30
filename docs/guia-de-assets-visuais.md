@@ -338,3 +338,21 @@ Todos os 4 fundos abaixo são arte original criada para o projeto (**Todos os di
 - **Modo de baixo estímulo (`lowStim`) e `prefers-reduced-motion`:** a paisagem WebP estática é preservada com suavização visual (`greyscaleBlend`), enquanto `speedLines`, partículas decorativas, fluxo animado da pista e brilho pulsante do feixe são desativados.
 - **Validação automatizada:** `tests/stage6_biomes.test.mjs` (integridade RIFF/WEBP, peso < 250 KB, fallback procedural sem DOM, ordem de camadas sem encobrimento opaco e precache `sw.js` `v13`).
 
+---
+
+## 16. Inventário de Produção — Guardiões e Retratos de Celebração (Etapa 7 · 30/11/2026)
+
+Todos os 5 novos arquivos abaixo são arte original criada para o projeto (**Todos os direitos reservados**, conforme `LICENSE`), sem texto/UI/moldura, em PNG 512×512 RGBA transparente, preservando os sprites legados (`boss-vagalume.png`, `boss-manta.png`, `boss-prisma.png`) e a chave interna `bossCaptures` por retrocompatibilidade.
+
+| Arquivo | Mundo / Uso | Dimensões | Formato | Peso | Referência no código | Precache (`sw.js`) | Status |
+|---|---|---|---|---|---|---|---|
+| `src/assets/boss-forest.png` | Mundo 3 · Bosque dos Ventos (sprite gameplay) | 512×512 | PNG RGBA | 245.2 KB | `SPRITE_PATHS['boss-forest']`, `campaign.js`, `game.js` | Sim (`v14`) | **Produção** |
+| `src/assets/guardians/guardian-vagalume-portrait.png` | Mundo 1 · Vale dos Vagalumes (retrato celebração) | 512×512 | PNG RGBA | 188.8 KB | `GUARDIAN_PORTRAIT_PATHS['boss-vagalume']`, `celebration.js` | Sim (`v14`) | **Produção** |
+| `src/assets/guardians/guardian-manta-portrait.png` | Mundo 2 · Ilhas das Nuvens (retrato celebração) | 512×512 | PNG RGBA | 99.6 KB | `GUARDIAN_PORTRAIT_PATHS['boss-manta']`, `celebration.js` | Sim (`v14`) | **Produção** |
+| `src/assets/guardians/guardian-forest-portrait.png` | Mundo 3 · Bosque dos Ventos (retrato celebração) | 512×512 | PNG RGBA | 365.5 KB | `GUARDIAN_PORTRAIT_PATHS['boss-forest']`, `celebration.js` | Sim (`v14`) | **Produção** |
+| `src/assets/guardians/guardian-prism-portrait.png` | Mundo 4 · Nebulosa Calma (retrato celebração) | 512×512 | PNG RGBA | 233.4 KB | `GUARDIAN_PORTRAIT_PATHS['boss-prisma']`, `celebration.js` | Sim (`v14`) | **Produção** |
+
+- **Linguagem e estímulos (COGA):** substituída atmosfera agressiva de combate/turbo por linguagem de encontro, conexão e sintonia (`triggerBossCaptureFx()` com no máximo 16 partículas suaves no modo normal, 0 partículas e 0 flash no modo `lowStim`/`reducedMotion`).
+- **Validação automatizada:** `tests/stage7_guardians.test.mjs`, `tests/sprites.test.mjs` e `tests/stage2_celebration.test.mjs`.
+
+

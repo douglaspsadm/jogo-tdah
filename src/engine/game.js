@@ -381,12 +381,27 @@ export class FocusGameEngine {
 
   triggerBossCaptureFx() {
     const bossPos = this.getBossScreenPos();
-    this.bossCaptureFlashMs = 950;
+    const isCalm = this.lowStim || this.reducedMotion;
+    this.bossCaptureFlashMs = isCalm ? 0 : 420;
     audio.playBossCapture();
-    this.spawnParticles(bossPos.x, bossPos.y, '#FDE047', 26);
-    this.spawnParticles(bossPos.x, bossPos.y, '#38BDF8', 18);
-    this.hitRings.push({ x: bossPos.x, y: bossPos.y, radius: 18, maxRadius: 130, life: 0.75, maxLife: 0.75, color: '#FDE047' });
-    this.feedbackBanner = { text: 'Guardião alcançado! Ritmo máximo!', color: '#FDE047', timerMs: 1400 };
+    if (!isCalm) {
+      this.spawnParticles(bossPos.x, bossPos.y, '#34D399', 10);
+      this.spawnParticles(bossPos.x, bossPos.y, '#38BDF8', 6);
+    }
+    this.hitRings.push({
+      x: bossPos.x,
+      y: bossPos.y,
+      radius: 18,
+      maxRadius: isCalm ? 72 : 96,
+      life: 0.65,
+      maxLife: 0.65,
+      color: '#34D399',
+    });
+    this.feedbackBanner = {
+      text: `${this.bossConfig?.name || 'Guardião'} sincronizado! Ritmo em sintonia.`,
+      color: '#34D399',
+      timerMs: 1400,
+    };
   }
 
   triggerTargetAction() {
@@ -404,7 +419,7 @@ export class FocusGameEngine {
     if (isTarget) {
       const { bossCapturedNow } = recordStimulusOutcome(this.adaptive, 'hit', rtMs);
       audio.playTargetHit();
-      this.spawnParticles(spec.screenX, spec.screenY, '#34D399', 16);
+      this.spawnParticles(spec.screenX, spec.screenY, '#34D399', 12);
       this.hitRings.push({
         x: spec.screenX,
         y: spec.screenY,
@@ -423,7 +438,7 @@ export class FocusGameEngine {
         }, 850);
       } else {
         this.feedbackBanner = {
-          text: this.adaptive.bossLockOn ? 'TURBO! Feixe carregando!' : 'Foco certeiro!',
+          text: this.adaptive.bossLockOn ? 'Sintonia ativa! Conexão carregando!' : 'Foco certeiro!',
           color: '#34D399',
           timerMs: 850,
         };
@@ -584,13 +599,13 @@ export class FocusGameEngine {
       const pct = Math.min(100, (this.missionElapsedMs / this.missionDurationMs) * 100);
 
       // Primeira metade (0%–48%): calibração adaptativa limpa.
-      // Nos ~50% finais (48%–100%): o Guardião entra no horizonte para a perseguição!
+      // Nos ~50% finais (48%–100%): o Guardião entra no horizonte para o encontro/sincronização!
       if (!this.adaptive.bossActive && this.missionElapsedMs >= this.missionDurationMs * 0.48) {
         activateBossChase(this.adaptive);
         audio.playRuleSwitch();
         this.feedbackBanner = {
-          text: '⚡ Guardião no horizonte! Acelere nos acertos!',
-          color: '#FDE047',
+          text: `${this.bossConfig?.name || 'Guardião'} no horizonte! Mantenha o ritmo para se conectar.`,
+          color: '#38BDF8',
           timerMs: 1800,
         };
       }
@@ -911,15 +926,15 @@ export class FocusGameEngine {
       if (this.adaptive.bossLockOn) {
         ctx.save();
         const beamGrad = ctx.createLinearGradient(px, py - 10, boss.x, boss.y);
-        beamGrad.addColorStop(0, '#38BDF8');
-        beamGrad.addColorStop(0.5, '#C084FC');
-        beamGrad.addColorStop(1, '#FDE047');
+        beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
+        beamGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.85)');
+        beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0.78)');
 
         ctx.strokeStyle = beamGrad;
-        ctx.lineWidth = isCalm ? 4 : 6 + Math.sin(performance.now() * 0.025) * 2.5;
+        ctx.lineWidth = isCalm ? 3.5 : 4.5 + Math.sin(this.animTime * 4) * 1.1;
         if (!isCalm) {
-          ctx.shadowColor = '#C084FC';
-          ctx.shadowBlur = 14;
+          ctx.shadowColor = 'rgba(52, 211, 153, 0.65)';
+          ctx.shadowBlur = 8;
         }
         ctx.beginPath();
         ctx.moveTo(px, py - 12);
@@ -1094,25 +1109,35 @@ export class FocusGameEngine {
 
   renderBoss(ctx, x, y, scale) {
     const isCalm = this.lowStim || this.reducedMotion;
-    const bossTilt = isCalm ? 0 : Math.cos(this.bossSwayTime) * 0.14;
+    const bossTilt = isCalm ? 0 : Math.cos(this.bossSwayTime) * 0.11;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
-    // Aura de energia quando em Lock-On
+    // Halo suave de conexão quando em sintonia com o Guardião
     if (this.adaptive.bossLockOn) {
       ctx.beginPath();
       ctx.arc(0, 0, 38, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Arco de carga de captura ao redor do Guardião
+      // Arco progressivo de sincronização ao redor do Guardião
       ctx.beginPath();
       ctx.arc(0, 0, 45, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.adaptive.bossCharge);
       ctx.strokeStyle = '#34D399';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+    }
+
+    // Brilho calmo breve logo após sincronização (desativado em modo calmo)
+    if (!isCalm && this.bossCaptureFlashMs > 0) {
+      const ratio = Math.min(1, this.bossCaptureFlashMs / 420);
+      ctx.beginPath();
+      ctx.arc(0, 0, 42 + (1 - ratio) * 16, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(52, 211, 153, ${(ratio * 0.55).toFixed(2)})`;
+      ctx.lineWidth = 3;
       ctx.stroke();
     }
 

@@ -88,13 +88,13 @@ const WORLD_DEFINITIONS = [
     worldNumber: 3,
     worldName: 'Bosque dos Ventos',
     originalBiome: 'forest',
-    guardianKey: 'boss-prisma',
+    guardianKey: 'boss-forest',
   },
   {
     worldNumber: 4,
     worldName: 'Nebulosa Calma',
     originalBiome: 'nebula',
-    guardianKey: 'boss-vagalume',
+    guardianKey: 'boss-prisma',
   },
 ];
 

@@ -3,17 +3,17 @@
 Última atualização: 2026-11-30
 
 ## Estado Atual
-- **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `git push origin feat/desenvolvimento` permitido; `main` protegida).
-- **Marco atual:** **Etapas 0 a 6 concluídas e validadas.** Pronto para iniciar a **Etapa 7** (Nova Identidade dos Guardiões).
+- **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `main` protegida).
+- **Marco atual:** **Etapas 0 a 7 concluídas e validadas.** Pronto para iniciar a **Etapa 8** (Sistema de Personalização Desacoplado).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v13` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js`, todos os 9 PNGs e os 4 fundos de bioma WebP).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v14` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js`, os 10 PNGs de sprites, os 4 retratos dedicados dos Guardiões e os 4 fundos de bioma WebP).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **47/47 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`).
+- `npm test`: **50/50 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`).
 
-## Etapas Concluídas (0 a 6)
+## Etapas Concluídas (0 a 7)
 - [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
 - [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
   - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
@@ -40,23 +40,16 @@
   - 4 cenários 16:9 originais em WebP otimizado (`src/assets/biomes/biome-{river,clouds,forest,nebula}-bg.webp`, 30–81 KB cada) com centro limpo e detalhes nas margens, sem pista/nave/Guardião/UI/texto.
   - Refatoração de `FocusGameEngine.render()` (`src/engine/game.js`) com fundo WebP proporcional (`drawBiomeCover`) sem encobrimento opaco, fallback procedural seguro e modo baixo estímulo preservando a paisagem estática sem partículas/`speedLines`.
   - Pré-carregamento em `src/engine/sprites.js`, precache em `sw.js` (`v13`), inventário em `docs/guia-de-assets-visuais.md` e `tests/stage6_biomes.test.mjs`.
+- [x] **Etapa 7 — Nova Identidade dos Guardiões:**
+  - 4 Guardiões distintos para os 4 Mundos: `boss-vagalume` (Vale dos Vagalumes), `boss-manta` (Ilhas das Nuvens), `boss-forest` (novo sprite 512×512 RGBA para Bosque dos Ventos) e `boss-prisma` (Nebulosa Calma), preservando nomes legados e chave `bossCaptures`.
+  - 4 retratos dedicados 512×512 RGBA (`src/assets/guardians/guardian-{vagalume,manta,forest,prism}-portrait.png`) integrados em `sprites.js`, `celebration.js` e precache `sw.js` (`v14`).
+  - Linguagem de encontro/conexão/sintonia e efeitos suaves em `triggerBossCaptureFx()`, `renderBoss()` e feixe harmônico em `game.js` (zero partículas/flash em `lowStim`/`reducedMotion`), validados em `tests/stage7_guardians.test.mjs`.
 
 ---
 
-## Checklist Obrigatório das Etapas Subsequentes (7 a 9)
+## Checklist Obrigatório das Etapas Subsequentes (8 a 9)
 
 > **Regra para qualquer agente:** execute **uma etapa por vez**, nesta ordem exata. Antes de marcar uma etapa como concluída: (1) rode `npm test`, (2) atualize `sw.js` sempre que adicionar arquivos/assets novos, (3) atualize `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`, e (4) crie commits pequenos e descritivos apenas em `feat/desenvolvimento`. **Nunca** inicie a etapa seguinte se houver falha na anterior.
-
-### [ ] Etapa 7 — Nova Identidade dos Guardiões (`src/assets/`, `sprites.js`, `campaign.js`, `game.js`, `celebration.js`, `sw.js`)
-- [ ] Adotar linguagem de encontro/conexão/sincronização (evitando atmosfera agressiva de combate), preservando `bossCaptures` internamente por retrocompatibilidade e exibindo *"Guardiões alcançados"* na UI.
-- [ ] Criar/integrar 4 Guardiões distintos (sprites 512×512 transparentes + retratos dedicados para celebração):
-  - `guardian-vagalume-portrait.png` (Vale dos Vagalumes)
-  - `guardian-manta-portrait.png` (Ilhas das Nuvens)
-  - Guardião do Bosque (novo sprite 512×512 + `guardian-forest-portrait.png` para Bosque dos Ventos)
-  - `guardian-prism-portrait.png` (Nebulosa Calma)
-- [ ] Manter compatibilidade com os nomes legados (`boss-vagalume.png`, `boss-manta.png`, `boss-prisma.png`) ou migração explícita documentada.
-- [ ] Revisar `triggerBossCaptureFx()` e `renderBoss()` para efeito de conexão/sincronização suave sem flashes intensos nem excesso de partículas.
-- [ ] Atualizar `sw.js`, `docs/guia-de-assets-visuais.md` e criar testes em `tests/stage7_guardians.test.mjs`.
 
 ### [ ] Etapa 8 — Sistema de Personalização Desacoplado (`campaign.js`, `storage.js`, `main.js`, `game.js`, `index.html`)
 - [ ] Desacoplar explicitamente as 4 variáveis:

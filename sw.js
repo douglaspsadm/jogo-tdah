@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v13';
+const CACHE_NAME = 'trilha-do-foco-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,12 @@ const ASSETS = [
   './src/assets/piloto-coruja.png',
   './src/assets/boss-vagalume.png',
   './src/assets/boss-manta.png',
+  './src/assets/boss-forest.png',
   './src/assets/boss-prisma.png',
+  './src/assets/guardians/guardian-vagalume-portrait.png',
+  './src/assets/guardians/guardian-manta-portrait.png',
+  './src/assets/guardians/guardian-forest-portrait.png',
+  './src/assets/guardians/guardian-prism-portrait.png',
   './src/assets/biomes/biome-river-bg.webp',
   './src/assets/biomes/biome-clouds-bg.webp',
   './src/assets/biomes/biome-forest-bg.webp',

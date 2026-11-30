@@ -12,8 +12,24 @@ export const SPRITE_PATHS = Object.freeze({
   'piloto-coruja': './src/assets/piloto-coruja.png',
   'boss-vagalume': './src/assets/boss-vagalume.png',
   'boss-manta': './src/assets/boss-manta.png',
+  'boss-forest': './src/assets/boss-forest.png',
   'boss-prisma': './src/assets/boss-prisma.png',
 });
+
+export const GUARDIAN_PORTRAIT_PATHS = Object.freeze({
+  'boss-vagalume': './src/assets/guardians/guardian-vagalume-portrait.png',
+  'boss-manta': './src/assets/guardians/guardian-manta-portrait.png',
+  'boss-forest': './src/assets/guardians/guardian-forest-portrait.png',
+  'boss-prisma': './src/assets/guardians/guardian-prism-portrait.png',
+});
+
+export function getGuardianPortraitSrc(guardianKey) {
+  return (
+    GUARDIAN_PORTRAIT_PATHS[guardianKey] ||
+    SPRITE_PATHS[guardianKey] ||
+    GUARDIAN_PORTRAIT_PATHS['boss-vagalume']
+  );
+}
 
 export const BIOME_BG_PATHS = Object.freeze({
   river: './src/assets/biomes/biome-river-bg.webp',
@@ -61,29 +77,32 @@ export function getPilotOption(pilotId = 'raposa') {
   return PILOT_OPTIONS.find((p) => p.id === pilotId) || PILOT_OPTIONS[0];
 }
 
-const BOSS_MODELS = ['boss-vagalume', 'boss-manta', 'boss-prisma'];
+const BOSS_MODELS = ['boss-vagalume', 'boss-manta', 'boss-forest', 'boss-prisma'];
 const BOSS_NAMES = Object.freeze({
   'boss-vagalume': 'Guardião dos Vagalumes',
   'boss-manta': 'Guardião das Nuvens',
+  'boss-forest': 'Guardião do Bosque',
   'boss-prisma': 'Guardião da Nebulosa',
 });
 // Matizes coerentes com WORLD_THEMES (Vale dos Vagalumes, Ilhas das Nuvens, Bosque dos Ventos, Nebulosa Calma)
 const WORLD_THEME_HUES = [0, 48, 130, 275];
 
 /**
- * Seleciona o modelo e a variação de cor do Guardião (Boss) por Mundo.
- * Mundos 1–3 usam os 3 modelos originais; Mundos 4+ ciclam os modelos com matiz única por Mundo.
+ * Seleciona o modelo, o retrato de celebração e a variação de cor do Guardião por Mundo.
+ * Mundos 1–4 usam os 4 modelos distintos; Mundos 5+ (Constelações Infinitas) ciclam com matiz única por Mundo.
  */
 export function getBossSpriteConfig(worldNumber = 1) {
   const w = Math.max(1, Math.floor(Number(worldNumber) || 1));
   const key = BOSS_MODELS[(w - 1) % BOSS_MODELS.length];
   const name = BOSS_NAMES[key] || 'Guardião da Trilha';
+  const portraitSrc = getGuardianPortraitSrc(key);
 
   if (w <= BOSS_MODELS.length) {
     return {
       worldNumber: w,
       key,
       name,
+      portraitSrc,
       hue: 0,
       filter: 'none',
       tintKey: 'base',
@@ -101,6 +120,7 @@ export function getBossSpriteConfig(worldNumber = 1) {
     worldNumber: w,
     key,
     name,
+    portraitSrc,
     hue,
     filter,
     tintKey: `w${w}`,
@@ -112,7 +132,7 @@ const tintedCache = new Map();
 let preloadPromise = null;
 
 /**
- * Pré-carrega os 9 PNGs de sprites e os 4 fundos de bioma WebP de forma assíncrona.
+ * Pré-carrega os PNGs de sprites, retratos dos Guardiões e os 4 fundos de bioma WebP de forma assíncrona.
  * Em ambiente sem DOM (ex.: Node tests), resolve imediatamente sem erro.
  */
 export function preloadSprites() {
@@ -123,6 +143,7 @@ export function preloadSprites() {
 
   const entries = [
     ...Object.entries(SPRITE_PATHS),
+    ...Object.entries(GUARDIAN_PORTRAIT_PATHS).map(([id, src]) => [`portrait-${id}`, src]),
     ...Object.entries(BIOME_BG_PATHS).map(([id, src]) => [getBiomeBackgroundKey(id), src]),
   ];
   preloadPromise = Promise.all(

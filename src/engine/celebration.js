@@ -1,4 +1,4 @@
-import { getBossSpriteConfig, SPRITE_PATHS } from './sprites.js';
+import { getBossSpriteConfig, getGuardianPortraitSrc } from './sprites.js';
 import { getWorldMeta, getWorldNumberForStage, STAGES_PER_WORLD } from './worldmap.js';
 
 /**
@@ -21,7 +21,7 @@ export function buildCelebrationViewModel({
   const worldInfo = getWorldMeta(worldNumber);
   const nextWorldInfo = getWorldMeta(worldNumber + 1);
   const bossConfig = getBossSpriteConfig(worldNumber);
-  const guardianSrc = SPRITE_PATHS[bossConfig.key] || SPRITE_PATHS['boss-vagalume'];
+  const guardianSrc = bossConfig.portraitSrc || getGuardianPortraitSrc(bossConfig.key);
 
   // Tipo C — Sessão encerrada voluntariamente (sempre respeitoso, nunca fracasso)
   if (!completedFully) {

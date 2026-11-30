@@ -836,7 +836,7 @@ function startMission() {
       if (pace) {
         const stgTag = stage ? `F${stage} · ` : '';
         el.hudPacePill.textContent = bossLockOn
-          ? `⚡ TURBO ${stgTag}${pace.ratio.toFixed(1)}x`
+          ? `✨ SINTONIA ${stgTag}${pace.ratio.toFixed(1)}x`
           : `${stgTag}${pace.ratio.toFixed(1)}x`;
         el.hudPacePill.classList.toggle('pace-pill--turbo', Boolean(bossLockOn));
       }
