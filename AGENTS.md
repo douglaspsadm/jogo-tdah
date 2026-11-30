@@ -59,4 +59,4 @@ Antes de implementar qualquer nova mecânica, sistema de progressão, personaliz
 7. **Validação e finalização das tarefas:**
    - Antes de concluir: execute `npm test` e atualize `STATE.md` com o que foi feito e os próximos passos.
    - Ao concluir, informe: (1) o que foi implementado, (2) arquivos alterados, (3) testes executados, (4) branch atual, (5) commits locais criados, (6) se existem alterações pendentes, (7) se existem commits ainda não publicados e (8) problemas e pendências.
-   - Não realizar `push` ou `merge` automaticamente.
+   - Não realizar `push` para `main` ou `merge` na `main` automaticamente (na `feat/desenvolvimento`, o `push` é permitido).

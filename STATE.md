@@ -3,6 +3,7 @@
 Última atualização: 2026-11-30
 
 ## Estado Atual
+- **Branch de desenvolvimento:** `feat/desenvolvimento` (criada e ativa; `git push origin feat/desenvolvimento` permitido).
 - **Fase:** Upgrade Visual 2D Animado (Nave em 3 camadas + Pilotos + Guardiões por Mundo + Paralaxe COGA) mantendo 100% de conformidade com `AGENTS.md` e `guardiao-padrao-ouro`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Arquivos criados/atualizados:**
