@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { AGE_PROFILES, SPECIMENS } from '../src/config/profiles.js';
 import {
   createAdaptiveState,
+  getEffectiveSpeed,
+  getPaceInfo,
   recordStimulusOutcome,
   recordZoneEvent,
   summarizeSession,
@@ -96,4 +98,27 @@ test('controle de dosagem diária local acumula minutos e grava histórico', () 
   recordCompletedSession(store, { profileId: 'kids', durationSec: 180 }, fixedDate);
   assert.equal(store.sessions.length, 1);
   assert.equal(store.sessions[0].date, '2026-11-30');
+});
+
+test('sequência de acertos aproxima o Guardião, ativa Turbo Lock-On (>1.8x) e conclui captura', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  const startEff = getEffectiveSpeed(state);
+
+  // 4 acertos combinados: já alcança o Guardião e entra em Modo Turbo Lock-On!
+  for (let i = 0; i < 4; i += 1) {
+    recordZoneEvent(state, true);
+    recordStimulusOutcome(state, 'hit', 380);
+  }
+
+  const pace = getPaceInfo(state);
+  assert.equal(state.bossLockOn, true);
+  assert.ok(pace.effectiveSpeed > startEff * 1.8, `Esperado > 1.8x, obteve ${pace.ratio}x`);
+  assert.ok(pace.stageLabel.includes('TURBO'));
+
+  // Mais 3 acertos sustentados completam a carga do feixe e capturam o Guardião
+  for (let i = 0; i < 3; i += 1) {
+    recordZoneEvent(state, true);
+    recordStimulusOutcome(state, 'hit', 370);
+  }
+  assert.ok(state.bossCaptures >= 1);
 });

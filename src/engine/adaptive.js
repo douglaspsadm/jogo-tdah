@@ -1,15 +1,12 @@
 /**
  * Motor adaptativo closed-loop (Escada Psicofísica 75%–85%, Mishra & Gazzaley 2014)
+ * + Progressão tangível por estágios + Perseguição ao Guardião ("Boss Lock-On" em alta velocidade)
  * + BKT com deslize impulsivo P(S) e esquecimento P(F)
  * + Sensibilidade discriminativa d' (d-prime, Teoria de Detecção de Sinal, Stamatis et al. 2024).
  *
  * Módulo puro (sem DOM), 100% testável via node --test.
  */
 
-/**
- * Aproximação racional de Acklam para a função inversa da normal padrão (probit / z-score).
- * Precisão melhor que 1e-6 no intervalo (0, 1).
- */
 export function inverseNormalCdf(p) {
   const clamped = Math.max(1e-6, Math.min(1 - 1e-6, p));
   const a = [
@@ -67,9 +64,6 @@ export function inverseNormalCdf(p) {
   );
 }
 
-/**
- * Calcula d' (d-prime) com correção log-linear de Hautus (+0.5 / +1) para evitar valores infinitos.
- */
 export function computeDPrime(hits, targetsShown, falseAlarms, distractorsShown) {
   if (targetsShown === 0 && distractorsShown === 0) return null;
   const hitRate = (hits + 0.5) / (targetsShown + 1);
@@ -81,26 +75,34 @@ export function computeDPrime(hits, targetsShown, falseAlarms, distractorsShown)
 export function createAdaptiveState(profile) {
   return {
     profileId: profile.id,
+    initialSpeed: profile.initialSpeed,
     speed: profile.initialSpeed,
     minSpeed: profile.minSpeed,
     maxSpeed: profile.maxSpeed,
+    turboBonus: profile.turboBonus || 0.32,
     spawnIntervalMs: profile.spawnIntervalMs,
-    // Faixa alvo da escada psicofísica (Mishra & Gazzaley, 2014)
+    minSpawnIntervalMs: profile.minSpawnIntervalMs || 800,
+    maxSpawnIntervalMs: Math.round(profile.spawnIntervalMs * 1.25),
+    // Escada psicofísica 75%–85% (Mishra & Gazzaley, 2014)
     targetAccuracyLow: 0.75,
     targetAccuracyHigh: 0.85,
-    // BKT simplificado para domínio de atenção seletiva
+    // BKT
     mastery: 0.45,
-    pSlip: 0.14,     // probabilidade de erro por clique impulsivo mesmo dominando
-    pGuess: 0.18,    // probabilidade de acerto ao acaso
-    pLearn: 0.12,    // taxa de aprendizagem por tentativa
-    pForget: 0.03,   // taxa de esquecimento/oscilação atencional
-    // Janela recente de estímulos Go/No-Go
+    pSlip: 0.14,
+    pGuess: 0.18,
+    pLearn: 0.12,
+    pForget: 0.03,
     recentEvents: [],
     consecutiveImpulsive: 0,
-    // Modo Foco (dessaturação automática do cenário para destacar alvo)
+    zoneStreak: 0,
+    // Progressão de Perseguição ao Guardião ("Boss")
+    bossProximity: 0.18, // 0 = longe no horizonte, 1 = colado na nave
+    bossLockOn: false,   // true quando >= 0.72: ativa Turbo + Feixe + Saliência Greyscale
+    bossCharge: 0,       // 0 -> 1: carrega durante lock-on; ao completar, captura o Guardião!
+    bossCaptures: 0,
+    // Suporte visual (dessaturação do cenário)
     focusShiftActive: false,
     focusShiftTimerMs: 0,
-    // Métricas acumuladas da sessão
     metrics: {
       zonesTotal: 0,
       zonesHit: 0,
@@ -111,13 +113,36 @@ export function createAdaptiveState(profile) {
       correctRejections: 0,
       falseAlarms: 0,
       reactionTimesMs: [],
+      peakSpeed: profile.initialSpeed,
     },
   };
 }
 
 /**
- * Atualiza a probabilidade de domínio via Bayesian Knowledge Tracing com P(F).
+ * Velocidade efetiva atual (base + bônus de Perseguição Turbo quando perto do Guardião).
  */
+export function getEffectiveSpeed(state) {
+  const chaseFactor = state.bossLockOn ? 1 : Math.max(0, (state.bossProximity - 0.45) / 0.35) * 0.45;
+  const eff = state.speed + state.turboBonus * chaseFactor;
+  if (eff > state.metrics.peakSpeed) {
+    state.metrics.peakSpeed = +eff.toFixed(3);
+  }
+  return +eff.toFixed(3);
+}
+
+/**
+ * Estágio de ritmo legível para o jogador (1.0x até ~2.6x+).
+ */
+export function getPaceInfo(state) {
+  const eff = getEffectiveSpeed(state);
+  const ratio = +(eff / state.initialSpeed).toFixed(1);
+  let stageLabel = 'Ritmo 1';
+  if (state.bossLockOn) stageLabel = 'TURBO · Guardião';
+  else if (ratio >= 1.9) stageLabel = 'Ritmo 3 · Intenso';
+  else if (ratio >= 1.4) stageLabel = 'Ritmo 2 · Acelerando';
+  return { effectiveSpeed: eff, ratio, stageLabel };
+}
+
 export function updateBktMastery(state, isCorrect) {
   const L = state.mastery;
   const s = state.pSlip;
@@ -139,20 +164,38 @@ export function updateBktMastery(state, isCorrect) {
   return state.mastery;
 }
 
+function updateBossState(state) {
+  state.bossProximity = Math.max(0.12, Math.min(1, +state.bossProximity.toFixed(3)));
+  state.bossLockOn = state.bossProximity >= 0.72;
+}
+
 /**
- * Registra passagem por uma Zona de Fluxo (tarefa visuomotora / rede de alerta).
+ * Registra passagem por uma Zona de Fluxo (impulsiona velocidade e aproxima o Guardião).
  */
 export function recordZoneEvent(state, hit) {
   state.metrics.zonesTotal += 1;
-  if (hit) state.metrics.zonesHit += 1;
+  if (hit) {
+    state.metrics.zonesHit += 1;
+    state.zoneStreak += 1;
+    // Acertar zonas acelera perceptivelmente e aproxima do Guardião!
+    const boost = state.zoneStreak >= 3 ? 0.055 : 0.032;
+    state.speed = Math.min(state.maxSpeed, +(state.speed + boost).toFixed(3));
+    state.bossProximity += state.zoneStreak >= 3 ? 0.09 : 0.055;
+    if (state.bossLockOn) {
+      state.bossCharge = Math.min(1, +(state.bossCharge + 0.14).toFixed(3));
+    }
+  } else {
+    state.zoneStreak = 0;
+    // Perder zona desacelera suavemente e afasta um pouco o Guardião
+    state.speed = Math.max(state.minSpeed, +(state.speed - 0.045).toFixed(3));
+    state.bossProximity -= 0.08;
+  }
+  updateBossState(state);
 }
 
 /**
  * Registra resposta a um estímulo Go/No-Go (amplificação vs. supressão)
- * e recalibra a escada psicofísica para manter sucesso entre 75% e 85%.
- * @param {object} state
- * @param {'hit'|'omission'|'false_alarm'|'correct_rejection'} outcome
- * @param {number|null} reactionTimeMs
+ * e recalibra escada psicofísica 75%–85% + aproximação do Guardião.
  */
 export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   const isCorrect = outcome === 'hit' || outcome === 'correct_rejection';
@@ -161,6 +204,10 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
     state.metrics.targetsShown += 1;
     state.metrics.hits += 1;
     state.consecutiveImpulsive = 0;
+    state.bossProximity += 0.13;
+    if (state.bossLockOn) {
+      state.bossCharge = Math.min(1, +(state.bossCharge + 0.28).toFixed(3));
+    }
     if (typeof reactionTimeMs === 'number' && reactionTimeMs > 0) {
       state.metrics.reactionTimesMs.push(reactionTimeMs);
     }
@@ -168,55 +215,71 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
     state.metrics.targetsShown += 1;
     state.metrics.omissions += 1;
     state.consecutiveImpulsive = 0;
+    state.bossProximity -= 0.11;
   } else if (outcome === 'false_alarm') {
     state.metrics.distractorsShown += 1;
     state.metrics.falseAlarms += 1;
     state.consecutiveImpulsive += 1;
+    state.bossProximity -= 0.14;
   } else if (outcome === 'correct_rejection') {
     state.metrics.distractorsShown += 1;
     state.metrics.correctRejections += 1;
     state.consecutiveImpulsive = 0;
+    state.bossProximity += 0.05;
+    if (state.bossLockOn) {
+      state.bossCharge = Math.min(1, +(state.bossCharge + 0.12).toFixed(3));
+    }
   }
 
   updateBktMastery(state, isCorrect);
+  updateBossState(state);
 
   state.recentEvents.push({ outcome, isCorrect });
   if (state.recentEvents.length > 8) {
     state.recentEvents.shift();
   }
 
-  // Escada psicofísica calibrada em 75%–85% (Mishra & Gazzaley, 2014)
+  // Escada psicofísica calibrada em 75%–85% com degraus realmente perceptíveis
   if (state.recentEvents.length >= 4) {
     const recentAccuracy =
       state.recentEvents.filter((e) => e.isCorrect).length / state.recentEvents.length;
 
     if (recentAccuracy > state.targetAccuracyHigh) {
-      // Acima de 85%: eleva desafio suavemente
-      state.speed = Math.min(state.maxSpeed, +(state.speed + 0.035).toFixed(3));
-      state.spawnIntervalMs = Math.max(1150, Math.round(state.spawnIntervalMs * 0.96));
+      state.speed = Math.min(state.maxSpeed, +(state.speed + 0.095).toFixed(3));
+      state.spawnIntervalMs = Math.max(
+        state.minSpawnIntervalMs,
+        Math.round(state.spawnIntervalMs * 0.90)
+      );
     } else if (recentAccuracy < state.targetAccuracyLow) {
-      // Abaixo de 75%: reduz carga e reforça saliência visual (greyscale shift)
-      state.speed = Math.max(state.minSpeed, +(state.speed - 0.04).toFixed(3));
-      state.spawnIntervalMs = Math.min(3000, Math.round(state.spawnIntervalMs * 1.07));
+      state.speed = Math.max(state.minSpeed, +(state.speed - 0.085).toFixed(3));
+      state.spawnIntervalMs = Math.min(
+        state.maxSpawnIntervalMs,
+        Math.round(state.spawnIntervalMs * 1.10)
+      );
       state.focusShiftActive = true;
-      state.focusShiftTimerMs = 6000;
+      state.focusShiftTimerMs = 5000;
     }
-    // Entre 75% e 85%: mantém estável na zona ótima de neuroplasticidade
   }
 
-  // Se houver 2 cliques impulsivos seguidos, ativa apoio de foco sem punição
   if (state.consecutiveImpulsive >= 2) {
     state.focusShiftActive = true;
-    state.focusShiftTimerMs = 6500;
-    state.speed = Math.max(state.minSpeed, +(state.speed - 0.03).toFixed(3));
+    state.focusShiftTimerMs = 5500;
+    state.speed = Math.max(state.minSpeed, +(state.speed - 0.06).toFixed(3));
   }
 
-  return state;
+  // Verifica captura do Guardião (clímax de vitória!)
+  let bossCapturedNow = false;
+  if (state.bossCharge >= 1) {
+    state.bossCaptures += 1;
+    state.bossCharge = 0;
+    state.bossProximity = 0.25; // Próximo Guardião surge à frente com ritmo elevado
+    updateBossState(state);
+    bossCapturedNow = true;
+  }
+
+  return { state, bossCapturedNow };
 }
 
-/**
- * Avança o temporizador do modo de saliência visual (greyscale shift).
- */
 export function tickAdaptiveTimers(state, dtMs) {
   if (state.focusShiftTimerMs > 0) {
     state.focusShiftTimerMs = Math.max(0, state.focusShiftTimerMs - dtMs);
@@ -224,11 +287,12 @@ export function tickAdaptiveTimers(state, dtMs) {
       state.focusShiftActive = false;
     }
   }
+  // Durante lock-on sustentado, carrega suavemente o feixe de captura
+  if (state.bossLockOn && dtMs > 0) {
+    state.bossCharge = Math.min(1, +(state.bossCharge + (dtMs / 1000) * 0.045).toFixed(4));
+  }
 }
 
-/**
- * Gera o resumo transparente e neuroafirmativo da sessão, incluindo d' (d-prime).
- */
 export function summarizeSession(state) {
   const m = state.metrics;
   const navPct = m.zonesTotal > 0 ? Math.round((m.zonesHit / m.zonesTotal) * 100) : 100;
@@ -259,6 +323,8 @@ export function summarizeSession(state) {
     avgReactionMs: avgRtMs,
     rtVariabilityMs: rtSdMs,
     masteryPct: Math.round(state.mastery * 100),
+    bossCaptures: state.bossCaptures,
+    peakSpeedRatio: +(m.peakSpeed / state.initialSpeed).toFixed(1),
     zonesHit: m.zonesHit,
     zonesTotal: m.zonesTotal,
     hits: m.hits,

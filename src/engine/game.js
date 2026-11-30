@@ -1,6 +1,8 @@
 import { BIOMES, SPECIMENS } from '../config/profiles.js';
 import {
   createAdaptiveState,
+  getEffectiveSpeed,
+  getPaceInfo,
   recordStimulusOutcome,
   recordZoneEvent,
   summarizeSession,
@@ -10,7 +12,7 @@ import { audio } from './audio.js';
 
 /**
  * Desenha um símbolo com dupla codificação (forma geométrica distinta + cor + detalhe interno)
- * em qualquer contexto Canvas 2D (tanto no jogo quanto nos cartões de tutorial).
+ * para garantir acessibilidade total para daltonismo.
  */
 export function drawSpecimenShape(ctx, specimen, cx, cy, radius, highlighted = false) {
   ctx.save();
@@ -56,7 +58,6 @@ export function drawSpecimenShape(ctx, specimen, cx, cy, radius, highlighted = f
     ctx.lineTo(-radius * 0.88, 0);
     ctx.closePath();
   } else {
-    // hexagon
     for (let i = 0; i < 6; i += 1) {
       const angle = (i * Math.PI) / 3 - Math.PI / 6;
       const x = Math.cos(angle) * radius;
@@ -70,7 +71,7 @@ export function drawSpecimenShape(ctx, specimen, cx, cy, radius, highlighted = f
   ctx.fill();
   ctx.stroke();
 
-  // Padrão interno distinto (reforço adicional para acessibilidade visual)
+  // Padrão interno distinto
   ctx.fillStyle = specimen.accent;
   ctx.strokeStyle = specimen.stroke;
   if (specimen.shape === 'star') {
@@ -111,37 +112,43 @@ export class FocusGameEngine {
     this.onAutosave = options.onAutosave || (() => {});
 
     this.adaptive = createAdaptiveState(this.profile);
-    this.targetIndex = 0; // Começa com Estrela Dourada
+    this.targetIndex = 0;
     this.ruleSwitched = false;
 
-    this.phase = 'tutorial1'; // tutorial1 -> intro2 -> mission -> rule_switch -> complete
+    this.phase = 'tutorial1';
     this.paused = false;
     this.running = false;
     this.rafId = null;
     this.lastTime = 0;
 
-    // Relógios internos (ms)
     this.tutorialElapsedMs = 0;
-    this.tutorialDurationMs = 14000;
+    this.tutorialDurationMs = 12000;
     this.missionElapsedMs = 0;
     this.missionDurationMs = this.durationSec * 1000;
     this.autosaveAccMs = 0;
 
-    // Estado do jogador (posição normalizada -0.82 a +0.82)
+    // Estado do jogador
     this.playerX = 0;
     this.targetPlayerX = 0;
     this.keys = { left: false, right: false };
     this.buttonDir = 0;
     this.playerGlow = 0;
 
-    // Entidades em perspectiva (z: 0 = horizonte, 1 = jogador)
+    // Guardião ("Boss") à frente na trilha — medidor vivo de progressão e velocidade!
+    this.bossSwayTime = 0;
+    this.bossX = 0;
+    this.bossCaptureFlashMs = 0;
+
+    // Entidades e efeitos de velocidade
     this.zones = [];
-    this.zoneSpawnTimerMs = 400;
+    this.zoneSpawnTimerMs = 350;
     this.activeSpecimen = null;
-    this.specimenSpawnTimerMs = 1300;
+    this.specimenSpawnTimerMs = 1100;
     this.particles = [];
+    this.hitRings = []; // Anéis verdes concêntricos ao acertar alvo
+    this.speedLines = [];
     this.scrollOffset = 0;
-    this.feedbackBanner = null; // { text, color, timerMs }
+    this.feedbackBanner = null;
     this.greyscaleBlend = this.lowStim ? 1 : 0;
 
     this.handleResize = this.handleResize.bind(this);
@@ -208,16 +215,10 @@ export class FocusGameEngine {
   }
 
   continueFromOverlay() {
-    if (this.phase === 'intro2') {
+    if (this.phase === 'intro2' || this.phase === 'rule_switch') {
       this.phase = 'mission';
       this.paused = false;
-      this.specimenSpawnTimerMs = 1100;
-      this.lastTime = performance.now();
-      this.onPhaseChange('mission', { target: this.getCurrentTarget() });
-    } else if (this.phase === 'rule_switch') {
-      this.phase = 'mission';
-      this.paused = false;
-      this.specimenSpawnTimerMs = 1200;
+      this.specimenSpawnTimerMs = 900;
       this.lastTime = performance.now();
       this.onPhaseChange('mission', { target: this.getCurrentTarget() });
     }
@@ -283,10 +284,19 @@ export class FocusGameEngine {
     this.targetPlayerX = Math.max(-0.82, Math.min(0.82, (rel - 0.5) * 1.9));
   }
 
+  triggerBossCaptureFx() {
+    const bossPos = this.getBossScreenPos();
+    this.bossCaptureFlashMs = 950;
+    audio.playBossCapture();
+    this.spawnParticles(bossPos.x, bossPos.y, '#FDE047', 26);
+    this.spawnParticles(bossPos.x, bossPos.y, '#38BDF8', 18);
+    this.hitRings.push({ x: bossPos.x, y: bossPos.y, radius: 18, maxRadius: 130, life: 0.75, maxLife: 0.75, color: '#FDE047' });
+    this.feedbackBanner = { text: 'Guardião alcançado! Ritmo máximo!', color: '#FDE047', timerMs: 1400 };
+  }
+
   triggerTargetAction() {
     if (this.paused || this.phase !== 'mission') return;
     if (!this.activeSpecimen || this.activeSpecimen.resolved) {
-      // Toque sem estímulo ativo: feedback sutil sem punir
       audio.playGentleNudge();
       return;
     }
@@ -297,24 +307,41 @@ export class FocusGameEngine {
     const isTarget = spec.specimen.id === this.getCurrentTarget().id;
 
     if (isTarget) {
-      recordStimulusOutcome(this.adaptive, 'hit', rtMs);
+      const { bossCapturedNow } = recordStimulusOutcome(this.adaptive, 'hit', rtMs);
       audio.playTargetHit();
-      this.spawnParticles(spec.screenX, spec.screenY, '#34D399', 14);
-      this.feedbackBanner = { text: 'Foco certeiro!', color: '#34D399', timerMs: 850 };
+      this.spawnParticles(spec.screenX, spec.screenY, '#34D399', 16);
+      this.hitRings.push({
+        x: spec.screenX,
+        y: spec.screenY,
+        radius: 20,
+        maxRadius: 84,
+        life: 0.42,
+        maxLife: 0.42,
+        color: '#34D399',
+      });
+      if (bossCapturedNow) {
+        this.triggerBossCaptureFx();
+      } else {
+        this.feedbackBanner = {
+          text: this.adaptive.bossLockOn ? 'TURBO! Feixe carregando!' : 'Foco certeiro!',
+          color: '#34D399',
+          timerMs: 850,
+        };
+      }
     } else {
       recordStimulusOutcome(this.adaptive, 'false_alarm', rtMs);
       audio.playGentleNudge();
       this.spawnParticles(spec.screenX, spec.screenY, '#94A3B8', 8);
-      this.feedbackBanner = { text: 'Esse era distração — respire e siga!', color: '#FDE68A', timerMs: 1100 };
+      this.feedbackBanner = { text: 'Distração — respire e siga!', color: '#FDE68A', timerMs: 1050 };
     }
     this.activeSpecimen = null;
   }
 
   spawnParticles(x, y, color, count) {
-    if (this.lowStim) count = Math.min(count, 4);
+    if (this.lowStim) count = Math.min(count, 5);
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = 60 + Math.random() * 140;
+      const spd = 70 + Math.random() * 170;
       this.particles.push({
         x,
         y,
@@ -323,7 +350,7 @@ export class FocusGameEngine {
         life: 0.55,
         maxLife: 0.55,
         color,
-        size: 3 + Math.random() * 4,
+        size: 3 + Math.random() * 4.5,
       });
     }
   }
@@ -344,29 +371,76 @@ export class FocusGameEngine {
     const dtSec = dtMs / 1000;
     tickAdaptiveTimers(this.adaptive, dtMs);
 
-    // Transição suave do Modo Foco (greyscale shift)
-    const targetGrey = this.lowStim || this.adaptive.focusShiftActive ? 1 : 0;
-    this.greyscaleBlend += (targetGrey - this.greyscaleBlend) * Math.min(1, dtSec * 3.5);
+    // Verifica captura do Guardião por sustentação contínua do feixe
+    if (this.phase === 'mission' && this.adaptive.bossCharge >= 1) {
+      this.adaptive.bossCaptures += 1;
+      this.adaptive.bossCharge = 0;
+      this.adaptive.bossProximity = 0.25;
+      this.adaptive.bossLockOn = false;
+      this.triggerBossCaptureFx();
+    }
+
+    const effSpeed = getEffectiveSpeed(this.adaptive);
+    const pace = getPaceInfo(this.adaptive);
+
+    // Transição suave do Greyscale Shift: entra no MODO PERSEGUIÇÃO TURBO (igual 03:58/04:16/04:34 do vídeo)
+    // ou quando o usuário ativa Modo Baixo Estímulo
+    const targetGrey =
+      this.lowStim || this.adaptive.bossLockOn || this.adaptive.focusShiftActive ? 1 : 0;
+    this.greyscaleBlend += (targetGrey - this.greyscaleBlend) * Math.min(1, dtSec * 4.2);
 
     // Movimento do jogador
     const steerInput =
       (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0) + this.buttonDir;
     if (steerInput !== 0) {
-      this.targetPlayerX = Math.max(-0.82, Math.min(0.82, this.targetPlayerX + steerInput * dtSec * 1.45));
+      this.targetPlayerX = Math.max(-0.82, Math.min(0.82, this.targetPlayerX + steerInput * dtSec * 1.65));
     }
-    this.playerX += (this.targetPlayerX - this.playerX) * Math.min(1, dtSec * 11);
+    this.playerX += (this.targetPlayerX - this.playerX) * Math.min(1, dtSec * 12);
     this.playerGlow = Math.max(0, this.playerGlow - dtSec * 2.2);
 
-    const speed = this.adaptive.speed;
-    this.scrollOffset = (this.scrollOffset + dtSec * speed * 2.2) % 1;
+    // Movimento do Guardião (balança à frente na pista)
+    this.bossSwayTime += dtSec * (1.2 + effSpeed * 0.7);
+    this.bossX = Math.sin(this.bossSwayTime) * 0.42;
+    if (this.bossCaptureFlashMs > 0) {
+      this.bossCaptureFlashMs = Math.max(0, this.bossCaptureFlashMs - dtMs);
+    }
 
-    // Avanço de fases
+    // Fluxo visual da pista acelera de forma bem perceptível!
+    this.scrollOffset = (this.scrollOffset + dtSec * effSpeed * 2.8) % 1;
+
+    // Speed lines nas laterais quando a velocidade aumenta ou no Modo Turbo!
+    if (!this.lowStim && (pace.ratio >= 1.35 || this.adaptive.bossLockOn)) {
+      const spawnChance = this.adaptive.bossLockOn ? 0.65 : (pace.ratio - 1.25) * 0.35;
+      if (Math.random() < spawnChance) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        this.speedLines.push({
+          x: this.width / 2 + side * (this.width * (0.12 + Math.random() * 0.36)),
+          y: this.height * (0.14 + Math.random() * 0.38),
+          vx: side * (360 + effSpeed * 420),
+          vy: (Math.random() - 0.35) * 260,
+          len: 36 + effSpeed * 48,
+          life: 0.28,
+          maxLife: 0.28,
+        });
+      }
+    }
+    for (let i = this.speedLines.length - 1; i >= 0; i -= 1) {
+      const sl = this.speedLines[i];
+      sl.x += sl.vx * dtSec;
+      sl.y += sl.vy * dtSec;
+      sl.life -= dtSec;
+      if (sl.life <= 0) this.speedLines.splice(i, 1);
+    }
+
+    // Avanço das fases
     if (this.phase === 'tutorial1') {
       this.tutorialElapsedMs += dtMs;
       this.onProgress({
         phase: 'tutorial1',
         pct: Math.min(100, (this.tutorialElapsedMs / this.tutorialDurationMs) * 100),
-        focusShift: this.adaptive.focusShiftActive,
+        pace,
+        bossProximity: 0,
+        bossLockOn: false,
       });
       if (this.tutorialElapsedMs >= this.tutorialDurationMs) {
         this.phase = 'intro2';
@@ -387,10 +461,12 @@ export class FocusGameEngine {
       this.onProgress({
         phase: 'mission',
         pct,
-        focusShift: this.adaptive.focusShiftActive,
+        pace,
+        bossProximity: this.adaptive.bossProximity,
+        bossLockOn: this.adaptive.bossLockOn,
+        bossCharge: this.adaptive.bossCharge,
       });
 
-      // Flexibilidade cognitiva: troca anunciada de regra na metade da missão (11-14 e 15+)
       if (
         this.profile.enableRuleSwitch &&
         !this.ruleSwitched &&
@@ -412,22 +488,22 @@ export class FocusGameEngine {
       }
     }
 
-    // Spawn de Zonas de Fluxo (Power Zones)
+    // Spawn de Zonas de Fluxo (mais rápido conforme a velocidade sobe!)
     this.zoneSpawnTimerMs -= dtMs;
     if (this.zoneSpawnTimerMs <= 0) {
-      const lanes = [-0.58, -0.22, 0.22, 0.58];
+      const lanes = [-0.60, -0.22, 0.22, 0.60];
       const lane = lanes[Math.floor(Math.random() * lanes.length)];
       this.zones.push({ lane, z: 0.04, checked: false, hit: false });
-      this.zoneSpawnTimerMs = Math.max(950, 1850 - speed * 850);
+      this.zoneSpawnTimerMs = Math.max(540, Math.round(1500 / (0.65 + effSpeed * 0.9)));
     }
 
     for (let i = this.zones.length - 1; i >= 0; i -= 1) {
       const zObj = this.zones[i];
-      zObj.z += dtSec * speed * 0.72;
+      zObj.z += dtSec * effSpeed * 0.78;
       if (!zObj.checked && zObj.z >= 0.84) {
         zObj.checked = true;
         const dist = Math.abs(this.playerX - zObj.lane);
-        const hit = dist <= 0.28;
+        const hit = dist <= 0.29;
         zObj.hit = hit;
         if (this.phase === 'mission') {
           recordZoneEvent(this.adaptive, hit);
@@ -437,7 +513,7 @@ export class FocusGameEngine {
           audio.playZoneHit();
           const px = this.projectTrackX(this.playerX, 0.88);
           const py = this.projectTrackY(0.88);
-          this.spawnParticles(px, py, this.biome.zoneColor, 8);
+          this.spawnParticles(px, py, this.biome.zoneColor, 9);
         }
       }
       if (zObj.z > 1.15) {
@@ -445,12 +521,12 @@ export class FocusGameEngine {
       }
     }
 
-    // Spawn de Estímulos Go/No-Go apenas na missão principal
+    // Spawn de Estímulos Go/No-Go (acelera na perseguição ao Guardião!)
     if (this.phase === 'mission') {
       if (!this.activeSpecimen) {
         this.specimenSpawnTimerMs -= dtMs;
         if (this.specimenSpawnTimerMs <= 0) {
-          const isTarget = Math.random() < 0.48;
+          const isTarget = Math.random() < 0.5;
           let specimen;
           if (isTarget) {
             specimen = this.getCurrentTarget();
@@ -460,18 +536,22 @@ export class FocusGameEngine {
           }
           this.activeSpecimen = {
             specimen,
-            lane: (Math.random() - 0.5) * 1.1,
+            lane: (Math.random() - 0.5) * 1.15,
             z: 0.05,
             spawnedAt: performance.now(),
             resolved: false,
             screenX: this.width / 2,
             screenY: this.height * 0.35,
           };
-          this.specimenSpawnTimerMs = this.adaptive.spawnIntervalMs;
+          const chaseSpawnFactor = this.adaptive.bossLockOn ? 0.72 : 1;
+          this.specimenSpawnTimerMs = Math.max(
+            620,
+            Math.round(this.adaptive.spawnIntervalMs * chaseSpawnFactor)
+          );
         }
       } else {
         const spec = this.activeSpecimen;
-        spec.z += dtSec * (0.34 + speed * 0.38);
+        spec.z += dtSec * (0.38 + effSpeed * 0.44);
         if (spec.z >= 1.0) {
           const isTarget = spec.specimen.id === this.getCurrentTarget().id;
           recordStimulusOutcome(
@@ -484,13 +564,21 @@ export class FocusGameEngine {
       }
     }
 
-    // Atualiza partículas
+    // Partículas e anéis
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const p = this.particles[i];
       p.x += p.vx * dtSec;
       p.y += p.vy * dtSec;
       p.life -= dtSec;
       if (p.life <= 0) this.particles.splice(i, 1);
+    }
+
+    for (let i = this.hitRings.length - 1; i >= 0; i -= 1) {
+      const r = this.hitRings[i];
+      r.life -= dtSec;
+      const t = 1 - Math.max(0, r.life / r.maxLife);
+      r.radius = 20 + (r.maxRadius - 20) * t;
+      if (r.life <= 0) this.hitRings.splice(i, 1);
     }
 
     if (this.feedbackBanner) {
@@ -519,13 +607,12 @@ export class FocusGameEngine {
   projectTrackY(z) {
     const horizonY = this.height * 0.34;
     const bottomY = this.height * 0.96;
-    const curved = Math.pow(z, 1.38);
-    return horizonY + (bottomY - horizonY) * curved;
+    return horizonY + (bottomY - horizonY) * Math.pow(z, 1.38);
   }
 
   projectTrackHalfWidth(z) {
     const topHalf = this.width * 0.085;
-    const bottomHalf = Math.min(this.width * 0.44, 420);
+    const bottomHalf = Math.min(this.width * 0.45, 430);
     return topHalf + (bottomHalf - topHalf) * Math.pow(z, 1.25);
   }
 
@@ -533,34 +620,41 @@ export class FocusGameEngine {
     return this.width / 2 + normX * this.projectTrackHalfWidth(z);
   }
 
+  getBossScreenPos() {
+    const prox = this.adaptive.bossProximity;
+    const z = 0.08 + prox * 0.40;
+    const x = this.projectTrackX(this.bossX, z);
+    const y = this.height * (0.28 - prox * 0.05) + Math.sin(this.bossSwayTime * 2) * 5;
+    const scale = 0.55 + prox * 1.15;
+    return { x, y, scale };
+  }
+
   render() {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
     const horizonY = h * 0.34;
+    const effSpeed = getEffectiveSpeed(this.adaptive);
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Cenário de fundo (recebe filtro de dessaturação suave no Modo Foco / Greyscale Shift)
+    // 1. Cenário de fundo (fica em preto e branco no Modo Perseguição Turbo ou Baixo Estímulo!)
     ctx.save();
     if (this.greyscaleBlend > 0.05) {
-      ctx.filter = `grayscale(${Math.round(this.greyscaleBlend * 92)}%) brightness(${Math.round(
-        100 - this.greyscaleBlend * 14
+      ctx.filter = `grayscale(${Math.round(this.greyscaleBlend * 95)}%) brightness(${Math.round(
+        100 - this.greyscaleBlend * 12
       )}%)`;
     }
 
-    // Céu
     const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
     skyGrad.addColorStop(0, this.biome.skyTop);
     skyGrad.addColorStop(1, this.biome.skyBottom);
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, horizonY + 4);
 
-    // Margens
     ctx.fillStyle = this.biome.bankColor;
     ctx.fillRect(0, horizonY, w, h - horizonY);
 
-    // Rio / Trilha em perspectiva
     const waterGrad = ctx.createLinearGradient(0, horizonY, 0, h);
     waterGrad.addColorStop(0, this.biome.waterTop);
     waterGrad.addColorStop(1, this.biome.waterBottom);
@@ -573,7 +667,6 @@ export class FocusGameEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Bordas luminosas da trilha
     ctx.strokeStyle = this.biome.bankEdge;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -583,11 +676,11 @@ export class FocusGameEngine {
     ctx.lineTo(this.projectTrackX(1, 1.05), h);
     ctx.stroke();
 
-    // Linhas suaves de profundidade (ritmo visual)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 6; i += 1) {
-      const z = ((i / 6) + this.scrollOffset * (1 / 6)) % 1;
+    // Linhas de fluxo no rio acelerando com a velocidade
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 8; i += 1) {
+      const z = ((i / 8) + this.scrollOffset * (1 / 8)) % 1;
       const y = this.projectTrackY(z);
       ctx.beginPath();
       ctx.moveTo(this.projectTrackX(-1, z), y);
@@ -596,8 +689,22 @@ export class FocusGameEngine {
     }
     ctx.restore();
 
-    // 2. Elementos em destaque (sempre em cor viva, mesmo durante o Greyscale Shift!)
-    // Zonas de Fluxo (Power Zones)
+    // 2. Speed Lines (sensação real de velocidade e aceleração!)
+    if (this.speedLines.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.lineWidth = 2;
+      for (const sl of this.speedLines) {
+        ctx.globalAlpha = Math.max(0, sl.life / sl.maxLife);
+        ctx.beginPath();
+        ctx.moveTo(sl.x, sl.y);
+        ctx.lineTo(sl.x - (sl.vx > 0 ? sl.len : -sl.len), sl.y - sl.vy * 0.05);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. Zonas de Fluxo (sempre em cor viva!)
     for (const zObj of this.zones) {
       if (zObj.z < 0.04 || zObj.z > 1.05) continue;
       const cx = this.projectTrackX(zObj.lane, zObj.z);
@@ -609,8 +716,6 @@ export class FocusGameEngine {
       ctx.fillStyle = zObj.hit ? 'rgba(52, 211, 153, 0.35)' : this.biome.zoneGlow;
       ctx.strokeStyle = zObj.hit ? '#34D399' : this.biome.zoneColor;
       ctx.lineWidth = Math.max(2, zObj.z * 4);
-
-      // Portal triangular estilizado
       ctx.beginPath();
       ctx.moveTo(0, -size * 0.72);
       ctx.lineTo(size * 0.9, size * 0.42);
@@ -621,33 +726,70 @@ export class FocusGameEngine {
       ctx.restore();
     }
 
-    // Nave do jogador
+    // 4. Guardião ("Boss") à frente na missão principal + Feixe de Energia Lock-On!
     const playerZ = 0.88;
     const px = this.projectTrackX(this.playerX, playerZ);
     const py = this.projectTrackY(playerZ);
-    this.renderPlayer(ctx, px, py);
 
-    // Estímulo Go/No-Go flutuando acima da pista
+    if (this.phase === 'mission' || this.phase === 'rule_switch') {
+      const boss = this.getBossScreenPos();
+
+      // Feixe de Energia Roxo/Ciano conectando a nave ao Guardião durante Lock-On!
+      if (this.adaptive.bossLockOn) {
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(px, py - 10, boss.x, boss.y);
+        beamGrad.addColorStop(0, '#38BDF8');
+        beamGrad.addColorStop(0.5, '#C084FC');
+        beamGrad.addColorStop(1, '#FDE047');
+
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = 6 + Math.sin(performance.now() * 0.025) * 2.5;
+        ctx.shadowColor = '#C084FC';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.moveTo(px, py - 12);
+        ctx.lineTo(boss.x, boss.y + 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      this.renderBoss(ctx, boss.x, boss.y, boss.scale);
+    }
+
+    // 5. Nave do Jogador (com rastros duplos proporcionais à velocidade!)
+    this.renderPlayer(ctx, px, py, effSpeed);
+
+    // 6. Estímulo Go/No-Go (sempre em cor viva + dupla codificação!)
     if (this.activeSpecimen) {
       const spec = this.activeSpecimen;
       const sx = this.width / 2 + spec.lane * (this.width * 0.28) * spec.z;
-      const sy = horizonY * 0.86 + Math.pow(spec.z, 1.15) * (this.height * 0.22);
-      const radius = 14 + spec.z * 42;
+      const sy = horizonY * 0.86 + Math.pow(spec.z, 1.15) * (this.height * 0.23);
+      const radius = 15 + spec.z * 44;
       spec.screenX = sx;
       spec.screenY = sy;
 
-      // Sombra sutil de contraste atrás do símbolo
       ctx.save();
       ctx.beginPath();
       ctx.arc(sx, sy, radius * 1.18, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
       ctx.fill();
       ctx.restore();
 
       drawSpecimenShape(ctx, spec.specimen, sx, sy, radius, false);
     }
 
-    // Partículas
+    // 7. Anéis verdes de acerto + Partículas
+    for (const r of this.hitRings) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.life / r.maxLife);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const p of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -658,14 +800,14 @@ export class FocusGameEngine {
       ctx.restore();
     }
 
-    // Feedback textual suave no topo central (sem poluição)
+    // 8. Banner textual suave
     if (this.feedbackBanner) {
       ctx.save();
-      ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+      ctx.font = '700 16px system-ui, -apple-system, sans-serif';
       const textWidth = ctx.measureText(this.feedbackBanner.text).width;
       const bx = (w - textWidth - 28) / 2;
-      const by = 68;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      const by = 78;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
       ctx.beginPath();
       ctx.roundRect(bx, by, textWidth + 28, 34, 17);
       ctx.fill();
@@ -677,21 +819,79 @@ export class FocusGameEngine {
     }
   }
 
-  renderPlayer(ctx, x, y) {
+  renderBoss(ctx, x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Aura de energia quando em Lock-On
+    if (this.adaptive.bossLockOn) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Arco de carga de captura ao redor do Guardião
+      ctx.beginPath();
+      ctx.arc(0, 0, 41, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.adaptive.bossCharge);
+      ctx.strokeStyle = '#34D399';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+
+    // Asas estilizadas da Nave-Guardiã (geometria original)
+    ctx.fillStyle = '#4C1D95';
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 14);
+    ctx.lineTo(30, -10);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(-14, -18);
+    ctx.lineTo(-30, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Núcleo luminoso central
+    ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : '#38BDF8';
+    ctx.beginPath();
+    ctx.arc(0, -4, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  renderPlayer(ctx, x, y, effSpeed) {
     ctx.save();
     ctx.translate(x, y);
 
-    if (this.playerGlow > 0.05) {
+    // Rastros duplos nos propulsores (crescem com a velocidade, como no vídeo!)
+    const trailLen = Math.max(14, (effSpeed - 0.25) * 65);
+    ctx.strokeStyle = this.adaptive.bossLockOn
+      ? 'rgba(253, 224, 71, 0.85)'
+      : 'rgba(125, 211, 252, 0.72)';
+    ctx.lineWidth = this.adaptive.bossLockOn ? 4 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-22, 10);
+    ctx.lineTo(-28 - trailLen * 0.25, 16 + trailLen);
+    ctx.moveTo(22, 10);
+    ctx.lineTo(28 + trailLen * 0.25, 16 + trailLen);
+    ctx.stroke();
+
+    if (this.playerGlow > 0.05 || this.adaptive.bossLockOn) {
+      const alpha = this.adaptive.bossLockOn ? 0.65 : this.playerGlow * 0.85;
       ctx.beginPath();
-      ctx.ellipse(0, 8, 42 + this.playerGlow * 14, 16 + this.playerGlow * 6, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(192, 132, 252, ${this.playerGlow * 0.85})`;
+      ctx.ellipse(0, 8, 44 + this.playerGlow * 14, 17 + this.playerGlow * 6, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(192, 132, 252, ${alpha})`;
       ctx.lineWidth = 4;
       ctx.stroke();
     }
 
     // Base do hovercraft
     ctx.fillStyle = '#E2E8F0';
-    ctx.strokeStyle = '#38BDF8';
+    ctx.strokeStyle = this.adaptive.bossLockOn ? '#FDE047' : '#38BDF8';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, 6, 30, 13, 0, 0, Math.PI * 2);
@@ -704,10 +904,10 @@ export class FocusGameEngine {
     ctx.arc(0, -6, 12, 0, Math.PI * 2);
     ctx.fill();
 
-    // Propulsor suave
-    ctx.fillStyle = '#7DD3FC';
+    // Propulsor central
+    ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : '#7DD3FC';
     ctx.beginPath();
-    ctx.ellipse(0, 17, 10, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 17, 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

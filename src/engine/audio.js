@@ -66,6 +66,12 @@ class GentleAudio {
     setTimeout(() => this.playTone(587.33, 0.18, 0.06, 'sine'), 120);
   }
 
+  playBossCapture() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      setTimeout(() => this.playTone(freq, 0.24, 0.08, 'triangle'), idx * 80);
+    });
+  }
+
   playComplete() {
     [523.25, 659.25, 783.99].forEach((freq, idx) => {
       setTimeout(() => this.playTone(freq, 0.22, 0.07, 'sine'), idx * 110);

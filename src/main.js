@@ -44,6 +44,7 @@ const el = {
   hudTargetPill: document.getElementById('hud-target-pill'),
   hudTargetIcon: document.getElementById('hud-target-icon'),
   hudTargetName: document.getElementById('hud-target-name'),
+  hudPacePill: document.getElementById('hud-pace-pill'),
   tutorialBanner: document.getElementById('tutorial-banner'),
   btnLeft: document.getElementById('btn-left'),
   btnRight: document.getElementById('btn-right'),
@@ -221,6 +222,7 @@ function startMission() {
     onPhaseChange: (phase, payload) => {
       if (phase === 'tutorial1') {
         el.hudTargetPill.hidden = true;
+        el.hudPacePill.hidden = true;
         el.btnTarget.hidden = true;
         el.tutorialBanner.hidden = false;
         el.tutorialBanner.textContent = currentProfile.copy.step1;
@@ -236,6 +238,7 @@ function startMission() {
         el.overlayRule.hidden = true;
         el.tutorialBanner.hidden = true;
         el.hudTargetPill.hidden = false;
+        el.hudPacePill.hidden = false;
         el.btnTarget.hidden = false;
         renderHudTarget(payload.target);
       } else if (phase === 'rule_switch') {
@@ -247,8 +250,14 @@ function startMission() {
         );
       }
     },
-    onProgress: ({ pct }) => {
+    onProgress: ({ pct, pace, bossLockOn }) => {
       el.hudProgressFill.style.width = `${pct.toFixed(1)}%`;
+      if (pace) {
+        el.hudPacePill.textContent = bossLockOn
+          ? `⚡ TURBO ${pace.ratio.toFixed(1)}x`
+          : `${pace.ratio.toFixed(1)}x`;
+        el.hudPacePill.classList.toggle('pace-pill--turbo', Boolean(bossLockOn));
+      }
     },
     onAutosave: (deltaSec) => {
       addPlayedSeconds(store, deltaSec);
@@ -275,8 +284,12 @@ function renderSummary(result) {
     { val: `${s.navigationAccuracy}%`, label: 'Fluxo na Trilha' },
     { val: `${s.selectiveAttention}%`, label: 'Atenção Seletiva' },
     { val: `${s.impulseControl}%`, label: 'Controle do Impulso' },
+    { val: `${s.peakSpeedRatio.toFixed(1)}x`, label: 'Pico de Ritmo' },
   ];
 
+  if (s.bossCaptures > 0) {
+    cards.push({ val: `${s.bossCaptures}`, label: 'Guardiões Alcançados' });
+  }
   if (currentProfile.showReactionMs && s.avgReactionMs !== null) {
     cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação' });
   }
