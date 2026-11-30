@@ -15,6 +15,18 @@ export const SPRITE_PATHS = Object.freeze({
   'boss-prisma': './src/assets/boss-prisma.png',
 });
 
+export const BIOME_BG_PATHS = Object.freeze({
+  river: './src/assets/biomes/biome-river-bg.webp',
+  clouds: './src/assets/biomes/biome-clouds-bg.webp',
+  forest: './src/assets/biomes/biome-forest-bg.webp',
+  nebula: './src/assets/biomes/biome-nebula-bg.webp',
+});
+
+export function getBiomeBackgroundKey(biomeId) {
+  if (!biomeId || !BIOME_BG_PATHS[biomeId]) return null;
+  return `biome-bg-${biomeId}`;
+}
+
 export const PILOT_OPTIONS = Object.freeze([
   { id: 'raposa', avatar: '🦊', label: 'Raposa', spriteKey: 'piloto-raposa' },
   { id: 'golfinho', avatar: '🐬', label: 'Golfinho', spriteKey: 'piloto-golfinho' },
@@ -100,7 +112,7 @@ const tintedCache = new Map();
 let preloadPromise = null;
 
 /**
- * Pré-carrega os 9 PNGs de forma assíncrona sem travar o início da missão.
+ * Pré-carrega os 9 PNGs de sprites e os 4 fundos de bioma WebP de forma assíncrona.
  * Em ambiente sem DOM (ex.: Node tests), resolve imediatamente sem erro.
  */
 export function preloadSprites() {
@@ -109,7 +121,10 @@ export function preloadSprites() {
   }
   if (preloadPromise) return preloadPromise;
 
-  const entries = Object.entries(SPRITE_PATHS);
+  const entries = [
+    ...Object.entries(SPRITE_PATHS),
+    ...Object.entries(BIOME_BG_PATHS).map(([id, src]) => [getBiomeBackgroundKey(id), src]),
+  ];
   preloadPromise = Promise.all(
     entries.map(
       ([key, src]) =>
@@ -128,6 +143,17 @@ export function preloadSprites() {
     )
   );
   return preloadPromise;
+}
+
+/**
+ * Retorna a imagem WebP pré-carregada para o fundo do bioma ou `null` para fallback procedural.
+ */
+export function getBiomeBackgroundDrawable(biomeId) {
+  const key = getBiomeBackgroundKey(biomeId);
+  if (!key || typeof document === 'undefined') return null;
+  const img = loadedImages.get(key);
+  if (!img || !img.complete || img.naturalWidth === 0) return null;
+  return img;
 }
 
 /**

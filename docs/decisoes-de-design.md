@@ -249,7 +249,7 @@ A documentação deve descrever o produto que realmente existe, não apenas a in
 
 ## 7. Status Consolidado de Auditoria e Execução (30/11/2026 — `feat/desenvolvimento`)
 
-Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 43/43 passando):
+Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 47/47 passando):
 
 | Etapa | Escopo | Parecer Padrão Ouro | Estado Real |
 |---|---|---|---|
@@ -259,7 +259,7 @@ Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real veri
 | **Etapa 3** | Campanha 4 mundos × 5 fases (`FIXED_STAGES` 1..20) + infinito coerente (`21+`), metadados completos (`worldNumber`, `stageInWorld`, `originalBiome`, `guardianKey`, `narrativeGoal`, `gameplayGoal`) e `speedScale` contido (`1.00`–`1.22`) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada e corrigida** (`tests/stage3_campaign.test.mjs`) |
 | **Etapa 4** | Identidade adolescente (15–17) e adulta (18+ "Foco & Clareza") + confirmação não destrutiva de `adults` legados | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage4_profiles_migration.test.mjs`, `sw.js` `v11`) |
 | **Etapa 5** | Novo painel de evolução modularizado (`src/ui/progress-panel.js`): Expedição vs. Sessões, `n/N` + RT±var + `d'` educacional, gráfico 3 séries (calibração 75–85%) e reflexão opcional restrita a 18+ local | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage5_progress_panel.test.mjs`, `sw.js` `v12`) |
-| **Etapa 6** | Evolução visual híbrida dos 4 biomas (WebP + refatoração de camadas em `game.js` + baixo estímulo estático) | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |
+| **Etapa 6** | Evolução visual híbrida dos 4 biomas (4 WebPs 1920×1080 leves + refatoração de camadas em `game.js` + paisagem estática no baixo estímulo + fallback procedural) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage6_biomes.test.mjs`, `sw.js` `v13`) |
 | **Etapa 7** | Evolução visual e narrativa dos 4 Guardiões (incluindo Bosque + retratos de celebração + conexão suave) | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |
 | **Etapa 8** | Personalização desacoplada (`originalBiome`, `selectedBiome`, `selectedCraft`, `worldGuardian`) + restaurar bioma original | **✅ APROVADA** | **Aprovada — pendente** |
 | **Etapa 9** | Validação final (automatizada + manual/visual) e revisão documental completa | — | **Pendente** |

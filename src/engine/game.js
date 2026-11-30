@@ -11,6 +11,7 @@ import {
 } from './adaptive.js';
 import { audio } from './audio.js';
 import {
+  getBiomeBackgroundDrawable,
   getBossSpriteConfig,
   getPilotSpriteKey,
   getSpriteDrawable,
@@ -769,35 +770,65 @@ export class FocusGameEngine {
     return { x, y, scale };
   }
 
+  resolveBiomeBackground() {
+    return getBiomeBackgroundDrawable(this.biome?.id);
+  }
+
+  drawBiomeCover(ctx, img, w, h) {
+    const iw = img.naturalWidth || img.width || 1920;
+    const ih = img.naturalHeight || img.height || 1080;
+    const scale = Math.max(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = (w - dw) / 2;
+    const dy = (h - dh) / 2;
+    ctx.drawImage(img, dx, dy, dw, dh);
+  }
+
   render() {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
     const horizonY = h * 0.34;
     const effSpeed = getEffectiveSpeed(this.adaptive);
+    const isCalm = Boolean(this.lowStim || this.reducedMotion);
+    const biomeBg = this.resolveBiomeBackground();
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Cenário de fundo (fica em preto e branco no Modo Perseguição Turbo ou Baixo Estímulo!)
+    // CAMADA 1: Fundo do Bioma (WebP otimizado ou Fallback Procedural)
+    // No modo baixo estímulo / reduced-motion, preserva a paisagem estática suavizada.
     ctx.save();
     if (this.greyscaleBlend > 0.05) {
-      ctx.filter = `grayscale(${Math.round(this.greyscaleBlend * 95)}%) brightness(${Math.round(
-        100 - this.greyscaleBlend * 12
+      ctx.filter = `grayscale(${Math.round(this.greyscaleBlend * 88)}%) brightness(${Math.round(
+        100 - this.greyscaleBlend * 10
       )}%)`;
     }
 
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-    skyGrad.addColorStop(0, this.biome.skyTop);
-    skyGrad.addColorStop(1, this.biome.skyBottom);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, horizonY + 4);
+    if (biomeBg) {
+      this.drawBiomeCover(ctx, biomeBg, w, h);
+    } else {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, this.biome.skyTop);
+      skyGrad.addColorStop(1, this.biome.skyBottom);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, horizonY + 4);
 
-    ctx.fillStyle = this.biome.bankColor;
-    ctx.fillRect(0, horizonY, w, h - horizonY);
+      ctx.fillStyle = this.biome.bankColor;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
 
+      // CAMADA 2 (somente fallback procedural e fora do modo calmo): detalhes sutis nas margens
+      if (!isCalm) {
+        this.renderBiomeBackdrop(ctx, w, h, horizonY);
+      }
+    }
+
+    // CAMADA 3: Pista central limpa (integrada sobre o fundo sem cobrir as margens)
     const waterGrad = ctx.createLinearGradient(0, horizonY, 0, h);
     waterGrad.addColorStop(0, this.biome.waterTop);
     waterGrad.addColorStop(1, this.biome.waterBottom);
+    ctx.save();
+    ctx.globalAlpha = biomeBg ? 0.84 : 1;
     ctx.fillStyle = waterGrad;
     ctx.beginPath();
     ctx.moveTo(this.projectTrackX(-1, 0), horizonY);
@@ -806,6 +837,7 @@ export class FocusGameEngine {
     ctx.lineTo(this.projectTrackX(-1, 1.05), h);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
 
     ctx.strokeStyle = this.biome.bankEdge;
     ctx.lineWidth = 3;
@@ -816,16 +848,12 @@ export class FocusGameEngine {
     ctx.lineTo(this.projectTrackX(1, 1.05), h);
     ctx.stroke();
 
-    // Detalhes sutis de paralaxe nas margens/horizonte (fora da pista, baixo contraste, desativados no lowStim)
-    if (!this.lowStim) {
-      this.renderBiomeBackdrop(ctx, w, h, horizonY);
-    }
-
-    // Linhas de fluxo no rio acelerando com a velocidade
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    // Linhas de fluxo discretas na pista (estáticas no modo calmo para evitar fadiga visual)
+    ctx.strokeStyle = isCalm ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1.6;
+    const flowShift = isCalm ? 0 : this.scrollOffset * (1 / 8);
     for (let i = 0; i < 8; i += 1) {
-      const z = ((i / 8) + this.scrollOffset * (1 / 8)) % 1;
+      const z = ((i / 8) + flowShift) % 1;
       const y = this.projectTrackY(z);
       ctx.beginPath();
       ctx.moveTo(this.projectTrackX(-1, z), y);
@@ -834,8 +862,9 @@ export class FocusGameEngine {
     }
     ctx.restore();
 
-    // 2. Speed Lines (sensação real de velocidade e aceleração!)
-    if (this.speedLines.length > 0) {
+    // CAMADA 4: Elementos Dinâmicos
+    // Speed Lines (removidas em baixo estímulo / reduced-motion)
+    if (!isCalm && this.speedLines.length > 0) {
       ctx.save();
       ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
       ctx.lineWidth = 2;
@@ -849,7 +878,7 @@ export class FocusGameEngine {
       ctx.restore();
     }
 
-    // 3. Zonas de Fluxo (sempre em cor viva!)
+    // Zonas de Fluxo (sempre em cor viva!)
     for (const zObj of this.zones) {
       if (zObj.z < 0.04 || zObj.z > 1.05) continue;
       const cx = this.projectTrackX(zObj.lane, zObj.z);
@@ -871,7 +900,7 @@ export class FocusGameEngine {
       ctx.restore();
     }
 
-    // 4. Guardião ("Boss") à frente na missão principal + Feixe de Energia Lock-On!
+    // Guardião à frente na missão principal + Feixe de Sincronização Lock-On
     const playerZ = 0.88;
     const px = this.projectTrackX(this.playerX, playerZ);
     const py = this.projectTrackY(playerZ);
@@ -879,7 +908,6 @@ export class FocusGameEngine {
     if ((this.phase === 'mission' || this.phase === 'rule_switch') && this.adaptive.bossActive) {
       const boss = this.getBossScreenPos();
 
-      // Feixe de Energia Roxo/Ciano conectando a nave ao Guardião durante Lock-On!
       if (this.adaptive.bossLockOn) {
         ctx.save();
         const beamGrad = ctx.createLinearGradient(px, py - 10, boss.x, boss.y);
@@ -888,9 +916,11 @@ export class FocusGameEngine {
         beamGrad.addColorStop(1, '#FDE047');
 
         ctx.strokeStyle = beamGrad;
-        ctx.lineWidth = 6 + Math.sin(performance.now() * 0.025) * 2.5;
-        ctx.shadowColor = '#C084FC';
-        ctx.shadowBlur = 16;
+        ctx.lineWidth = isCalm ? 4 : 6 + Math.sin(performance.now() * 0.025) * 2.5;
+        if (!isCalm) {
+          ctx.shadowColor = '#C084FC';
+          ctx.shadowBlur = 14;
+        }
         ctx.beginPath();
         ctx.moveTo(px, py - 12);
         ctx.lineTo(boss.x, boss.y + 8);
@@ -901,10 +931,10 @@ export class FocusGameEngine {
       this.renderBoss(ctx, boss.x, boss.y, boss.scale);
     }
 
-    // 5. Nave do Jogador (com rastros duplos proporcionais à velocidade!)
+    // Nave do Jogador
     this.renderPlayer(ctx, px, py, effSpeed);
 
-    // 6. Estímulo Go/No-Go (sempre em cor viva + dupla codificação!)
+    // Estímulo Go/No-Go (sempre em cor viva + dupla codificação!)
     if (this.activeSpecimen) {
       const spec = this.activeSpecimen;
       const sx = this.width / 2 + spec.lane * (this.width * 0.28) * spec.z;
@@ -923,7 +953,7 @@ export class FocusGameEngine {
       drawSpecimenShape(ctx, spec.specimen, sx, sy, radius, false);
     }
 
-    // 7. Anéis verdes de acerto + Partículas
+    // Anéis verdes de acerto + Partículas (omitindo partículas no modo calmo)
     for (const r of this.hitRings) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, r.life / r.maxLife);
@@ -935,14 +965,16 @@ export class FocusGameEngine {
       ctx.restore();
     }
 
-    for (const p of this.particles) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    if (!isCalm) {
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     // 8. Banner textual suave

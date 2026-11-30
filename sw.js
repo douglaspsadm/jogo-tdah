@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v12';
+const CACHE_NAME = 'trilha-do-foco-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,10 @@ const ASSETS = [
   './src/assets/boss-vagalume.png',
   './src/assets/boss-manta.png',
   './src/assets/boss-prisma.png',
+  './src/assets/biomes/biome-river-bg.webp',
+  './src/assets/biomes/biome-clouds-bg.webp',
+  './src/assets/biomes/biome-forest-bg.webp',
+  './src/assets/biomes/biome-nebula-bg.webp',
 ];
 
 self.addEventListener('install', (event) => {

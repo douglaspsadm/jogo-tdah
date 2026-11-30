@@ -322,3 +322,19 @@ Manter a tabela abaixo atualizada. Um arquivo só deve receber status `PRODUÇÃ
 - **Data:**
 ```
 
+---
+
+## 15. Inventário de Produção — Fundos de Biomas (Etapa 6 · 30/11/2026)
+
+Todos os 4 fundos abaixo são arte original criada para o projeto (**Todos os direitos reservados**, conforme `LICENSE`), sem pista, nave, Guardião, estímulos, UI ou texto, com ~55% centrais limpos e detalhes concentrados nas margens, otimizados em WebP (1920×1080, `quality=80`) para Android de entrada.
+
+| Arquivo | Bioma (`id`) | Dimensões | Formato | Peso | Referência no código | Precache (`sw.js`) | Fallback | Status |
+|---|---|---|---|---|---|---|---|---|
+| `src/assets/biomes/biome-river-bg.webp` | Vale dos Vagalumes (`river`) | 1920×1080 (16:9) | WebP (opaco) | 40.3 KB | `BIOME_BG_PATHS.river` (`sprites.js`), `FocusGameEngine.render()` (`game.js`) | Sim (`v13`) | Céu + margens procedurais | **Produção** |
+| `src/assets/biomes/biome-clouds-bg.webp` | Ilhas das Nuvens (`clouds`) | 1920×1080 (16:9) | WebP (opaco) | 44.2 KB | `BIOME_BG_PATHS.clouds` (`sprites.js`), `FocusGameEngine.render()` (`game.js`) | Sim (`v13`) | Céu + margens procedurais | **Produção** |
+| `src/assets/biomes/biome-forest-bg.webp` | Bosque dos Ventos (`forest`) | 1920×1080 (16:9) | WebP (opaco) | 80.9 KB | `BIOME_BG_PATHS.forest` (`sprites.js`), `FocusGameEngine.render()` (`game.js`) | Sim (`v13`) | Céu + margens procedurais | **Produção** |
+| `src/assets/biomes/biome-nebula-bg.webp` | Nebulosa Calma (`nebula`) | 1920×1080 (16:9) | WebP (opaco) | 30.0 KB | `BIOME_BG_PATHS.nebula` (`sprites.js`), `FocusGameEngine.render()` (`game.js`) | Sim (`v13`) | Céu + margens procedurais | **Produção** |
+
+- **Modo de baixo estímulo (`lowStim`) e `prefers-reduced-motion`:** a paisagem WebP estática é preservada com suavização visual (`greyscaleBlend`), enquanto `speedLines`, partículas decorativas, fluxo animado da pista e brilho pulsante do feixe são desativados.
+- **Validação automatizada:** `tests/stage6_biomes.test.mjs` (integridade RIFF/WEBP, peso < 250 KB, fallback procedural sem DOM, ordem de camadas sem encobrimento opaco e precache `sw.js` `v13`).
+

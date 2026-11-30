@@ -4,16 +4,16 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `git push origin feat/desenvolvimento` permitido; `main` protegida).
-- **Marco atual:** **Etapas 0 a 5 concluídas e validadas** (+ ergonomia mobile portrait/landscape, auto-pausa segura e modularização de `src/ui/progress-panel.js`). Pronto para iniciar a **Etapa 6** (Evolução Visual dos Quatro Biomas).
+- **Marco atual:** **Etapas 0 a 6 concluídas e validadas.** Pronto para iniciar a **Etapa 7** (Nova Identidade dos Guardiões).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v12` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js` e todos os 9 PNGs atuais).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v13` (incluindo `./src/ui/progress-panel.js`, `./src/engine/celebration.js`, todos os 9 PNGs e os 4 fundos de bioma WebP).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **43/43 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`).
+- `npm test`: **47/47 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`).
 
-## Etapas Concluídas (0 a 5)
+## Etapas Concluídas (0 a 6)
 - [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
 - [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
   - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
@@ -36,23 +36,16 @@
   - Registro com contagens `n/N`, duração, fase, bioma, TR±variabilidade e `d'` educacional; gráfico acessível com 3 séries (atenção seletiva, rejeição de distratores e navegação) explicando 75%–85% como calibração adaptativa.
   - Reflexão opcional pós-sessão (`saveSessionReflection()` em `src/engine/storage.js`) estritamente restrita a adultos (`18+`), voluntária e 100% local (`tests/stage5_progress_panel.test.mjs`).
   - Ergonomia mobile: `safe-area-inset-*`, layout landscape, `touch-action: none`, Auto-Pausa Segura em `visibilitychange`/`blur`, compensação de `spawnedAt` na pausa e `setLowStim()` atualizando `reducedMotion` em tempo real (`tests/ergonomics.test.mjs`).
+- [x] **Etapa 6 — Evolução Visual dos Quatro Biomas:**
+  - 4 cenários 16:9 originais em WebP otimizado (`src/assets/biomes/biome-{river,clouds,forest,nebula}-bg.webp`, 30–81 KB cada) com centro limpo e detalhes nas margens, sem pista/nave/Guardião/UI/texto.
+  - Refatoração de `FocusGameEngine.render()` (`src/engine/game.js`) com fundo WebP proporcional (`drawBiomeCover`) sem encobrimento opaco, fallback procedural seguro e modo baixo estímulo preservando a paisagem estática sem partículas/`speedLines`.
+  - Pré-carregamento em `src/engine/sprites.js`, precache em `sw.js` (`v13`), inventário em `docs/guia-de-assets-visuais.md` e `tests/stage6_biomes.test.mjs`.
 
 ---
 
-## Checklist Obrigatório das Etapas Subsequentes (6 a 9)
+## Checklist Obrigatório das Etapas Subsequentes (7 a 9)
 
 > **Regra para qualquer agente:** execute **uma etapa por vez**, nesta ordem exata. Antes de marcar uma etapa como concluída: (1) rode `npm test`, (2) atualize `sw.js` sempre que adicionar arquivos/assets novos, (3) atualize `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`, e (4) crie commits pequenos e descritivos apenas em `feat/desenvolvimento`. **Nunca** inicie a etapa seguinte se houver falha na anterior.
-
-### [ ] Etapa 6 — Evolução Visual dos Quatro Biomas (`src/assets/biomes/`, `sprites.js`, `game.js`, `sw.js`, `docs/guia-de-assets-visuais.md`)
-- [ ] Produzir 4 cenários 16:9 em WebP otimizado (1920×1080 ou otimizado leve para Android de entrada), com **região central limpa**, detalhes nas margens, sem pista, nave, Guardião, estímulos, UI ou texto:
-  - Bioma 1: Vale dos Vagalumes
-  - Bioma 2: Ilhas das Nuvens
-  - Bioma 3: Bosque dos Ventos
-  - Bioma 4: Nebulosa Calma
-- [ ] Refatorar a ordem de camadas em `FocusGameEngine.render()` (`src/engine/game.js`) para que os fundos WebP não fiquem encobertos por gradientes opacos (fundo → margens → pista → elementos dinâmicos), mantendo pista central limpa e fallback procedural.
-- [ ] Ajustar **modo de baixo estímulo** e `prefers-reduced-motion` para preservar a paisagem estática dos biomas removendo partículas, oscilação, brilho excessivo e efeitos rápidos.
-- [ ] Atualizar `sw.js` (incrementar versão do cache + incluir os 4 WebPs) e registrar inventário em `docs/guia-de-assets-visuais.md`.
-- [ ] Criar testes em `tests/stage6_biomes.test.mjs` validando pré-carregamento, fallback procedural, arquivos existentes e cache no `sw.js`.
 
 ### [ ] Etapa 7 — Nova Identidade dos Guardiões (`src/assets/`, `sprites.js`, `campaign.js`, `game.js`, `celebration.js`, `sw.js`)
 - [ ] Adotar linguagem de encontro/conexão/sincronização (evitando atmosfera agressiva de combate), preservando `bossCaptures` internamente por retrocompatibilidade e exibindo *"Guardiões alcançados"* na UI.

@@ -126,4 +126,8 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
   - Gráfico histórico SVG acessível com 3 séries (atenção seletiva, rejeição de distratores e navegação) esclarecendo que a faixa 75%–85% é referência de calibração do motor adaptativo, não meta normativa universal.
   - Reflexão pós-sessão voluntária e 100% local (`saveSessionReflection()`), estritamente restrita a adultos (`18+`).
   - Ergonomia mobile: `safe-area-inset-*`, layout compacto em modo paisagem, `touch-action: none`, Auto-Pausa Segura em `visibilitychange`/`blur`, compensação de `spawnedAt` na pausa e atualização imediata de `reducedMotion` em `setLowStim()`.
+- **Evolução Visual dos Quatro Biomas (Etapa 6):**
+  - 4 cenários originais 16:9 em WebP otimizado (`src/assets/biomes/biome-{river,clouds,forest,nebula}-bg.webp`, 30–81 KB cada), com ~55% centrais calmos e detalhes nas margens, sem pista, nave, Guardião, UI ou texto.
+  - Refatoração de `FocusGameEngine.render()` (`src/engine/game.js`) em camadas explícitas (fundo WebP com *cover* proporcional ou fallback procedural → pista central limpa semitransparente → elementos dinâmicos), preservando a paisagem estática no modo de baixo estímulo (`lowStim`) e `prefers-reduced-motion` sem partículas nem `speedLines`.
+  - Pré-carregamento assíncrono em `src/engine/sprites.js`, precache offline em `sw.js` (`v13`) e catálogo atualizado em `docs/guia-de-assets-visuais.md`.
 
