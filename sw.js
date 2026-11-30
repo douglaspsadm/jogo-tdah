@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v15';
+const CACHE_NAME = 'trilha-do-foco-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,9 @@ const ASSETS = [
   './src/engine/storage.js',
   './src/engine/tts.js',
   './src/engine/worldmap.js',
+  './src/assets/icons/icon.svg',
+  './src/assets/icons/icon-192.png',
+  './src/assets/icons/icon-512.png',
   './src/assets/nave-casco.png',
   './src/assets/nave-cupula.png',
   './src/assets/nave-fogo.png',
@@ -58,7 +61,42 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
+
+  const isCodeOrDoc =
+    event.request.mode === 'navigate' ||
+    /\.(html|js|mjs|css|webmanifest)$/i.test(reqUrl.pathname);
+
+  if (isCodeOrDoc) {
+    // Network-first para código/HTML (evita prender usuário em versão antiga) com fallback 100% offline
+    event.respondWith(
+      fetch(event.request)
+        .then((resp) => {
+          if (resp && resp.ok) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate para imagens e assets estáticos
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    caches.match(event.request).then((cached) => {
+      const net = fetch(event.request)
+        .then((resp) => {
+          if (resp && resp.ok) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return resp;
+        })
+        .catch(() => cached);
+      return cached || net;
+    })
   );
 });

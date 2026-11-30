@@ -12,6 +12,7 @@ import {
 import { audio } from './audio.js';
 import {
   getBiomeBackgroundDrawable,
+  getBiomeBackgroundGrayscaleDrawable,
   getBossSpriteConfig,
   getPilotSpriteKey,
   getSpriteDrawable,
@@ -124,6 +125,9 @@ export class FocusGameEngine {
     this.onProgress = options.onProgress || (() => {});
     this.onComplete = options.onComplete || (() => {});
     this.onAutosave = options.onAutosave || (() => {});
+    this.onBanner = options.onBanner || (() => {});
+    this.lastAnnouncedBanner = '';
+    this.pendingBossSwitchMs = 0;
 
     const scaledProfile = {
       ...this.profile,
@@ -827,16 +831,19 @@ export class FocusGameEngine {
     ctx.clearRect(0, 0, w, h);
 
     // CAMADA 1: Fundo do Bioma (WebP otimizado ou Fallback Procedural)
-    // No modo baixo estímulo / reduced-motion, preserva a paisagem estática suavizada.
+    // Usa versão pré-renderizada em escala de cinza (sem ctx.filter por frame — compatível com Safari/iOS).
     ctx.save();
-    if (this.greyscaleBlend > 0.05) {
-      ctx.filter = `grayscale(${Math.round(this.greyscaleBlend * 88)}%) brightness(${Math.round(
-        100 - this.greyscaleBlend * 10
-      )}%)`;
-    }
-
     if (biomeBg) {
       this.drawBiomeCover(ctx, biomeBg, w, h);
+      if (this.greyscaleBlend > 0.05) {
+        const grayBg = getBiomeBackgroundGrayscaleDrawable(this.biome.id);
+        if (grayBg && grayBg !== biomeBg) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, this.greyscaleBlend);
+          this.drawBiomeCover(ctx, grayBg, w, h);
+          ctx.restore();
+        }
+      }
     } else {
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
       skyGrad.addColorStop(0, this.biome.skyTop);
@@ -850,6 +857,11 @@ export class FocusGameEngine {
       // CAMADA 2 (somente fallback procedural e fora do modo calmo): detalhes sutis nas margens
       if (!isCalm) {
         this.renderBiomeBackdrop(ctx, w, h, horizonY);
+      }
+
+      if (this.greyscaleBlend > 0.05) {
+        ctx.fillStyle = `rgba(30, 41, 59, ${(this.greyscaleBlend * 0.38).toFixed(2)})`;
+        ctx.fillRect(0, 0, w, h);
       }
     }
 
@@ -1007,21 +1019,48 @@ export class FocusGameEngine {
       }
     }
 
-    // 8. Banner textual suave
+    // 8. Banner textual suave (com quebra de linha para telas estreitas + anúncio acessível)
     if (this.feedbackBanner) {
+      if (this.feedbackBanner.text !== this.lastAnnouncedBanner) {
+        this.lastAnnouncedBanner = this.feedbackBanner.text;
+        this.onBanner(this.feedbackBanner.text);
+      }
       ctx.save();
-      ctx.font = '700 16px system-ui, -apple-system, sans-serif';
-      const textWidth = ctx.measureText(this.feedbackBanner.text).width;
-      const bx = (w - textWidth - 28) / 2;
+      ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+      const maxBoxW = Math.max(180, Math.min(w - 28, 460));
+      const maxTextW = maxBoxW - 28;
+      const words = String(this.feedbackBanner.text || '').split(/\s+/);
+      const lines = [];
+      let current = '';
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width <= maxTextW || !current) {
+          current = test;
+        } else {
+          lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+
+      const lineHeight = 20;
+      const maxLineWidth = Math.max(...lines.map((l) => ctx.measureText(l).width), 40);
+      const boxW = Math.min(maxBoxW, maxLineWidth + 28);
+      const boxH = Math.max(34, lines.length * lineHeight + 14);
+      const bx = (w - boxW) / 2;
       const by = 78;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.beginPath();
-      ctx.roundRect(bx, by, textWidth + 28, 34, 17);
+      ctx.roundRect(bx, by, boxW, boxH, 16);
       ctx.fill();
       ctx.fillStyle = this.feedbackBanner.color;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(this.feedbackBanner.text, w / 2, by + 17);
+      const startY = by + (boxH - (lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, w / 2, startY + idx * lineHeight);
+      });
       ctx.restore();
     }
   }

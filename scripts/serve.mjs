@@ -14,6 +14,8 @@ const MIME = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
 };
 
 const server = http.createServer((req, res) => {
@@ -21,7 +23,7 @@ const server = http.createServer((req, res) => {
   const relPath = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
   const fullPath = path.resolve(ROOT, relPath);
 
-  if (!fullPath.startsWith(ROOT)) {
+  if (fullPath !== ROOT && !fullPath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;

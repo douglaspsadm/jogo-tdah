@@ -177,8 +177,106 @@ export function getBiomeBackgroundDrawable(biomeId) {
   return img;
 }
 
+function parseCssFilterOps(filterCss) {
+  const hueMatch = /hue-rotate\(\s*(-?\d+(?:\.\d+)?)deg\s*\)/i.exec(filterCss);
+  const satMatch = /saturate\(\s*(\d+(?:\.\d+)?)\s*\)/i.exec(filterCss);
+  const briMatch = /brightness\(\s*(\d+(?:\.\d+)?)\s*\)/i.exec(filterCss);
+  return {
+    hueDeg: hueMatch ? Number(hueMatch[1]) : 0,
+    sat: satMatch ? Number(satMatch[1]) : 1,
+    bri: briMatch ? Number(briMatch[1]) : 1,
+  };
+}
+
+function applyPixelFilterToContext(octx, w, h, { hueDeg = 0, sat = 1, bri = 1 }) {
+  const imgData = octx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const rad = (hueDeg * Math.PI) / 180;
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+
+  // Matriz padrão W3C SVG feColorMatrix para hueRotate
+  const m00 = 0.213 + cosA * 0.787 - sinA * 0.213;
+  const m01 = 0.715 - cosA * 0.715 - sinA * 0.715;
+  const m02 = 0.072 - cosA * 0.072 + sinA * 0.928;
+  const m10 = 0.213 - cosA * 0.213 + sinA * 0.143;
+  const m11 = 0.715 + cosA * 0.285 + sinA * 0.14;
+  const m12 = 0.072 - cosA * 0.072 - sinA * 0.283;
+  const m20 = 0.213 - cosA * 0.213 - sinA * 0.787;
+  const m21 = 0.715 - cosA * 0.715 + sinA * 0.715;
+  const m22 = 0.072 + cosA * 0.928 + sinA * 0.072;
+
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    let r = data[i];
+    let g = data[i + 1];
+    let b = data[i + 2];
+
+    if (hueDeg !== 0) {
+      const nr = r * m00 + g * m01 + b * m02;
+      const ng = r * m10 + g * m11 + b * m12;
+      const nb = r * m20 + g * m21 + b * m22;
+      r = nr;
+      g = ng;
+      b = nb;
+    }
+
+    if (sat !== 1) {
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = lum + (r - lum) * sat;
+      g = lum + (g - lum) * sat;
+      b = lum + (b - lum) * sat;
+    }
+
+    if (bri !== 1) {
+      r *= bri;
+      g *= bri;
+      b *= bri;
+    }
+
+    data[i] = Math.max(0, Math.min(255, Math.round(r)));
+    data[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
+    data[i + 2] = Math.max(0, Math.min(255, Math.round(b)));
+  }
+  octx.putImageData(imgData, 0, 0);
+}
+
+/**
+ * Pré-renderiza e cacheia uma versão em escala de cinza suave do cenário do bioma,
+ * evitando `ctx.filter` por frame e garantindo 100% de compatibilidade com Safari/iOS.
+ */
+export function getBiomeBackgroundGrayscaleDrawable(biomeId) {
+  if (!biomeId || typeof document === 'undefined') return null;
+  const cacheKey = `biome-gray::${biomeId}`;
+  const cached = tintedCache.get(cacheKey);
+  if (cached) return cached;
+
+  const img = getBiomeBackgroundDrawable(biomeId);
+  if (!img) return null;
+
+  const offscreen = document.createElement('canvas');
+  offscreen.width = img.naturalWidth;
+  offscreen.height = img.naturalHeight;
+  const octx = offscreen.getContext('2d');
+  if (!octx) return img;
+
+  octx.drawImage(img, 0, 0);
+  try {
+    applyPixelFilterToContext(octx, offscreen.width, offscreen.height, {
+      hueDeg: 0,
+      sat: 0.12,
+      bri: 0.9,
+    });
+  } catch {
+    // Fallback seguro caso getImageData não esteja disponível
+  }
+  tintedCache.set(cacheKey, offscreen);
+  return offscreen;
+}
+
 /**
  * Retorna a imagem ou canvas offscreen cacheado para o sprite + variação de cor.
+ * Usa transformação por pixel em offscreen (compatível com Safari 18+ e iOS sem ctx.filter).
  * Retorna `null` se ainda não carregou ou se não houver DOM.
  */
 export function getSpriteDrawable(key, filterCss = 'none', cacheTag = 'base') {
@@ -200,13 +298,13 @@ export function getSpriteDrawable(key, filterCss = 'none', cacheTag = 'base') {
   const octx = offscreen.getContext('2d');
   if (!octx) return img;
 
-  try {
-    octx.filter = filterCss;
-  } catch {
-    // Fallback silencioso se o browser não suportar ctx.filter
-  }
   octx.drawImage(img, 0, 0);
-  octx.filter = 'none';
+  try {
+    const ops = parseCssFilterOps(filterCss);
+    applyPixelFilterToContext(octx, offscreen.width, offscreen.height, ops);
+  } catch {
+    // Fallback seguro se getImageData não estiver disponível
+  }
   tintedCache.set(cacheKey, offscreen);
   return offscreen;
 }

@@ -1086,6 +1086,11 @@ function startMission() {
       addPlayedSeconds(store, deltaSec);
       saveStore(store);
     },
+    onBanner: (text) => {
+      if (el.hudLiveRegion && text) {
+        el.hudLiveRegion.textContent = text;
+      }
+    },
     onComplete: (result) => {
       let unlockedItem = null;
       if (result.completedFully && stageConfig.stage === store.currentStage) {
