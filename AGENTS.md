@@ -41,11 +41,9 @@ Antes de implementar qualquer nova mecânica, sistema de progressão, personaliz
    - Verificar a branch atual, `git status`, alterações pendentes e commits locais ainda não publicados.
    - Preservar arquivos modificados pelo usuário; nunca sobrescrever ou descartar alterações preexistentes sem autorização.
 3. **Convenções de branches:**
-   - `main`: versão principal.
-   - `feat/nome`: funcionalidades.
-   - `fix/nome`: correções.
-   - `docs/nome`: documentação.
-   - `refactor/nome`: refatorações.
+   - `main`: versão principal (protegida).
+   - `feat/desenvolvimento`: **branch ativa de desenvolvimento** do projeto (`push` permitido diretamente nesta branch).
+   - `feat/nome`, `fix/nome`, `docs/nome`, `refactor/nome`: branches auxiliares quando necessário.
    - Não criar uma branch `develop` obrigatória neste momento.
 4. **Commits em branches de desenvolvimento:**
    - Os agentes estão **autorizados** a criar commits locais nas branches de desenvolvimento sem solicitar autorização individual (pontos de recuperação).
@@ -53,8 +51,8 @@ Antes de implementar qualquer nova mecânica, sistema de progressão, personaliz
    - Criar commits pequenos, coerentes e descritivos após etapas funcionais concluídas ou correções importantes.
    - Não incluir alterações do usuário que não pertençam à tarefa e não usar `git add .` indiscriminadamente quando houver alterações alheias.
 5. **Push, publicação e integração:**
-   - `git push`, `git push --all`, `git push --tags`, publicação de branches no GitHub e `merge` na `main` exigem **autorização explícita** do usuário.
-   - Commits locais não representam autorização para publicação.
+   - Na branch `feat/desenvolvimento`, o `git push origin feat/desenvolvimento` é **permitido** após concluir e validar as etapas.
+   - `git push` para a `main`, `git push --all`, `git push --tags` e `merge` na `main` exigem **autorização explícita** do usuário.
 6. **Segurança do histórico:**
    - Não executar sem autorização explícita: `git reset --hard`, `git push --force`, `git push --force-with-lease`, rebase que reescreva histórico compartilhado, exclusão de branches remotas, exclusão de commits ou operações que descartem alterações locais.
    - Não apagar branches de desenvolvimento automaticamente após a conclusão.
