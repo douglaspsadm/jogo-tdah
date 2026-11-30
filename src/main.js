@@ -31,6 +31,7 @@ const el = {
   selectDuration: document.getElementById('select-duration'),
   chkLowStim: document.getElementById('chk-low-stim'),
   chkTilt: document.getElementById('chk-tilt'),
+  sleepHygieneBanner: document.getElementById('sleep-hygiene-banner'),
   dailyDosageBanner: document.getElementById('daily-dosage-banner'),
   btnChangeAge: document.getElementById('btn-change-age'),
   btnStartMission: document.getElementById('btn-start-mission'),
@@ -107,6 +108,10 @@ function selectAgeProfile(ageId) {
   );
   el.chkLowStim.checked = Boolean(store.preferences.lowStim);
   el.chkTilt.checked = Boolean(store.preferences.tiltEnabled);
+
+  const hour = new Date().getHours();
+  el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
+
   updateDosageBanner(el.dailyDosageBanner);
   showScreen('prep');
 }
@@ -274,6 +279,9 @@ function renderSummary(result) {
 
   if (currentProfile.showReactionMs && s.avgReactionMs !== null) {
     cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação' });
+  }
+  if (currentProfile.id === 'adults' && s.dPrime !== null) {
+    cards.push({ val: `${s.dPrime.toFixed(2)}`, label: "Discriminação (d')" });
   }
 
   el.summaryMetrics.innerHTML = cards

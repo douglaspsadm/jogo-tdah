@@ -11,9 +11,12 @@ test('estrutura essencial de documentação e pesquisas existe', () => {
     'AGENTS.md',
     'STATE.md',
     'docs/analise-pesquisas-e-jogo.md',
+    'docs/GDD-trilha-do-foco.md',
     'docs/pesquisas/01-endeavorrx-e-endeavorotc.md',
     'docs/pesquisas/02-ensino-e-plataformas-tdah.md',
     'docs/pesquisas/03-jogos-terapeuticos-e-aprendizagem-tdah.md',
+    'docs/pesquisas/04-neurociencia-mecanismos-e-aplicacao.md',
+    'docs/pesquisas/05-neurociencia-endeavorrx-e-endeavorotc.md',
   ];
 
   for (const rel of required) {

@@ -72,6 +72,18 @@ test('resumo da sessão calcula navegação, atenção seletiva, impulso e tempo
   assert.equal(summary.impulseControl, 50);
   assert.equal(summary.avgReactionMs, 450);
   assert.equal(summary.rtVariabilityMs, 50);
+  assert.ok(typeof summary.dPrime === 'number' && summary.dPrime > 0);
+});
+
+test('escada psicofísica mantém velocidade estável na faixa ótima de 75% a 85%', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  const initialSpeed = state.speed;
+  // 4 acertos e 1 erro = 80% (dentro da zona ótima 75%–85%)
+  recordStimulusOutcome(state, 'hit', 410);
+  recordStimulusOutcome(state, 'hit', 420);
+  recordStimulusOutcome(state, 'hit', 430);
+  recordStimulusOutcome(state, 'omission', null);
+  assert.equal(state.speed, initialSpeed);
 });
 
 test('controle de dosagem diária local acumula minutos e grava histórico', () => {

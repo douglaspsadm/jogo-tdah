@@ -1,0 +1,91 @@
+# Game Design Document (GDD) — Trilha do Foco
+
+> **Versão:** 1.0 (Integrando as 5 pesquisas científicas + análise da gravação de tela)  
+> **Escopo:** Jogo digital **educacional, lúdico e de bem-estar** (offline-first, PWA, PT-BR) para apoiar atenção sustentada/seletiva, funções executivas e regulação emocional no TDAH.  
+> **Aviso Regulatório:** Não é dispositivo médico (fora de SaMD na ANVISA RDC nº 657/2022), não aplica testes psicológicos privativos (CFP Res. nº 31/2022) e não substitui acompanhamento médico, medicação ou psicoterapia.
+
+---
+
+## 1. Fundação Neurocientífica (O "Porquê" de Cada Mecânica)
+
+O design do **Trilha do Foco** traduz diretamente cinco mecanismos consolidados nos 5 documentos de pesquisa:
+
+| Mecanismo Neurocientífico | Base Empírica | Como Vira Mecânica no Jogo |
+|---|---|---|
+| **Gestão de Interferência (*Interference Management*)** | *NeuroRacer* (Anguera & Gazzaley, *Nature*, 2013); Gazzaley, Clapp & Nobre | **Dupla tarefa simultânea:** manter a nave nas **Zonas de Fluxo** (rede de alerta / controle visuomotor contínuo) **enquanto** responde a estímulos *Go/No-Go* (rede executiva / resolução de conflito). |
+| **Modulação *Top-Down* (Amplificação + Supressão)** | Gazzaley & Nobre; EEG de Teta Frontal Medial (MFT, 4–7 Hz; Gallen et al., 2021) | Treina separadamente **amplificação** (clicar rápido no símbolo-alvo = reduzir omissões) e **supressão** (ignorar distratores visuais = reduzir falsos alarmes). |
+| **Escada Psicofísica *Closed-Loop* (75%–85%)** | Mishra & Gazzaley (2014); Stamatis et al. (*Translational Psychiatry*, 2024) | O algoritmo ajusta velocidade e cadência continuamente para manter o jogador na **zona ótima de 75%–85% de sucesso**, monitorando **$d'$ (sensibilidade discriminativa)**, tempo de reação e precisão de navegação — **sem *Game Over***. |
+| **BKT com Deslize Impulsivo $P(S)$ e Esquecimento $P(F)$** | Benchmarks *pyBKT* (AUC 0,83–0,85); aversão ao atraso (Mies et al., 2018) | Impede que um único clique impulsivo regrida o progresso; usa feedback imediato **informacional** (evitando o efeito de superjustificação de Deci, Koestner & Ryan, 1999, $d = -0{,}40$). |
+| **Superação do Hiato de Transferência (*Near* → *Far*)** | EAGG (Westwood et al., 2023); Oh et al. (2024); Lee et al. (2025); Lin et al. (2025) | Reconhece que treino cognitivo abstrato (*bottom-up*) não basta sozinho: acopla **regulação emocional explícita (Pausa Segura)**, **troca de regra (flexibilidade cognitiva)** e **Ponte para o Cotidiano** (micro-ação real fora da tela). |
+
+---
+
+## 2. Jornada Completa do Jogador (Tela por Tela)
+
+### Tela 1 — Seletor de Idade (Entrada Única e Limpa — W3C COGA)
+Ao abrir o jogo, a tela exibe **apenas 3 cartões grandes** (sem cadastro, sem anúncios, sem poluição visual):
+1. **7 a 10 anos (`Explorador`):**
+   - Tom lúdico com personagem-guia (*Luma*), frases curtas, velocidade inicial mais calma (`0.32`), sem troca abrupta de regra na primeira missão, teto diário saudável de **15 min/dia**.
+2. **11 a 14 anos (`Navegador`):**
+   - Tom de aventura equilibrado (*Vega*), velocidade intermediária (`0.42`), **troca anunciada de regra** na metade da missão (flexibilidade cognitiva), teto diário de **20 min/dia**.
+3. **15+ anos / Adultos (`Foco & Clareza`):**
+   - Visual limpo e adulto (sem estética infantilizada), velocidade inicial `0.48`, troca de regra ativa, exibição de **Tempo de Reação (ms)** e **Índice de Discriminação ($d'$)** no resumo, teto diário de **25 min/dia**.
+
+### Tela 2 — Preparação, Check-in de Energia & Higiene do Sono
+Antes de jogar (leva menos de 10 segundos):
+- **Check-in de Energia e Conforto:** *Calmo e pronto*, *Agitado / acelerado* ou *Cansado / sem energia*. Se o jogador escolher *Agitado* ou *Cansado*, o jogo sugere automaticamente ativar o **Modo Baixo Estímulo**.
+- **Alerta de Higiene do Sono (Automático após 21h):** seguindo a IFU e a Sociedade Brasileira de Pediatria (SBP), se o relógio local passar das 21h, aparece um aviso gentil recomendando evitar telas 1–2h antes de dormir.
+- **Dica Ambiental (1 linha):** *"Sente-se confortável, silencie notificações e use fones se puder."*
+- **Escolha do Bioma (antimonotonia):** *Rio dos Vagalumes*, *Trilha das Nuvens* ou *Bosque dos Ventos* (evita a fadiga de cenário único relatada após 2 semanas no EndeavorRx).
+- **Duração da Micro-Missão:** `1 min` (teste rápido), `3 min` (micro-missão padrão) ou `5 min` (completa).
+- **Controles Acessíveis:** Toque/Arrastar, Botões `◀ ▶` e Teclado ativos por padrão; **Inclinar aparelho (acelerômetro)** disponível apenas como **opção voluntária** (eliminando náusea vestibular e atendendo limitações motoras).
+
+### Tela 3 — Gameplay 2.5D (Onboarding Escalonado + Dupla Tarefa)
+O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
+1. **Aquecimento de Navegação (14 segundos):** o jogador apenas conduz a nave pelas **Zonas de Fluxo roxas** na pista em perspectiva 2.5D, sem estímulos distrativos.
+2. **Pausa Explicativa da Regra *Go/No-Go*:** o cenário escurece e mostra os **3 símbolos com dupla codificação** (Forma + Cor + Padrão interno, 100% acessível para daltonismo):
+   - **Estrela Dourada** (5 pontas + ponto central)
+   - **Losango Azul** (losango + losango interno)
+   - **Hexágono Coral** (6 lados + anel interno)
+   - O símbolo-alvo aparece destacado por um anel verde brilhante.
+3. **Missão Adaptativa em Ciclo Fechado:**
+   - O jogador mantém a nave passando pelas Zonas de Fluxo enquanto símbolos surgem em perspectiva acima da pista.
+   - Deve acionar **`ALVO`** (botão grande no canto inferior direito ou tecla `Espaço`) **apenas** quando aparecer o símbolo-alvo, inibindo o clique nos distratores.
+   - **Escada Psicofísica (75%–85%):**
+     - Acurácia recente `> 85%` → aumenta suavemente velocidade e frequência.
+     - Acurácia entre `75% e 85%` → mantém na zona ótima de neuroplasticidade.
+     - Acurácia `< 75%` ou 2 cliques impulsivos seguidos → desacelera suavemente e ativa o **Modo Foco (*Greyscale Shift*)**: o cenário de fundo fica dessaturado (preto e branco suave), deixando em cor viva apenas o alvo, a trilha e a nave!
+   - **Troca de Regra Anunciada (11–14 e 15+):** na metade da missão, um aviso pausa a pista e anuncia o novo símbolo-alvo, exercitando flexibilidade cognitiva sem surpresa punitiva.
+
+### Tela 4 — HUD Ultralimpo e Pausa Segura
+- **HUD mínimo:** apenas botão **Pausa Segura (`❚❚`)**, lembrete visual do símbolo-alvo, barra de progresso suave (sem contagem regressiva ansiosa), botão **1-toque Modo Foco (`◐`)** e **1-toque Som (`🔊/🔇`)**.
+- **Pausa Segura (sempre acessível):** abre um círculo animado de **respiração visual guiada (ritmo 4-4)**, lembrete corporal (*"alongue ombros e mãos"*) e opção de retomar ou encerrar gentilmente sem perder o progresso salvo.
+
+### Tela 5 — Encerramento Gentil + Ponte para a Vida Real
+- Mensagem acolhedora (nunca "Game Over" ou nota escolar).
+- **Métricas transparentes (feedback informacional):**
+  - *Fluxo na Trilha (%)* — precisão visuomotora
+  - *Atenção Seletiva (%)* — amplificação / taxa de acertos
+  - *Controle do Impulso (%)* — supressão / rejeição correta de distratores
+  - Para 11–14 e 15+: *Tempo de Reação Médio (ms)*
+  - Para 15+: *Discriminação ($d'$)* — métrica real de Teoria de Detecção de Sinal
+- **Ponte para o Cotidiano:** 1 micro-ação concreta fora da tela (ex.: *"Escolha apenas 1 tarefa para começar pelos próximos 5 minutos"*).
+- **Contador de Dosagem Diária:** exibe minutos focados hoje frente ao teto saudável da faixa etária (prevenção de IGD e fadiga).
+
+---
+
+## 3. O Que É Proibido no Jogo (Regras Inegociáveis)
+- **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* que punem faltas, sem perda de vidas, sem cronômetro regressivo estressante, sem anúncios, sem *FOMO*.
+- **Zero *chatbot* aberto de IA** conversando com crianças ou adolescentes (diretrizes APA e American Psychiatric Association, 2025–2026).
+- **Zero coleta de dados na nuvem:** tudo roda 100% offline no aparelho (PWA + `localStorage` / `IndexedDB`), em conformidade com LGPD e ECA Digital (Lei nº 15.211/2025).
+- **Zero dependência exclusiva de cor ou acelerômetro:** acessível para daltonismo e limitações motoras; sem aceleração sonora estressante ou flashes fotossensíveis.
+
+---
+
+## 4. Evolução Planejada (Fases 2 e 3)
+- **Fase 2 — Funções Executivas & Família:**
+  - Painel local de evolução (gráfico simples de consistência e $d'$ ao longo das semanas, sem dados na nuvem).
+  - Cartão imprimível em PDF (*"Ponte de Conversa / Rotina Primeiro → Depois"*) para pais, professores ou organização pessoal.
+  - Mini-modo opcional de **Memória de Trabalho** (recordar 2–3 símbolos em sequência entre trechos).
+- **Fase 3 — Co-Design e Validação:**
+  - Testes em celulares Android de entrada e tablets (portrait e landscape) + validação de usabilidade com pessoas com TDAH (crianças, famílias e adultos).

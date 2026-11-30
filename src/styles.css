@@ -283,6 +283,13 @@ i {
   color: var(--warn);
 }
 
+.env-tip {
+  margin: -8px 0 16px;
+  font-size: 0.86rem;
+  color: #94A3B8;
+  text-align: center;
+}
+
 /* Botões */
 .btn {
   display: inline-flex;

@@ -6,11 +6,14 @@ Jogo digital **neuroafirmativo, offline-first e baseado em evidências científi
 
 ## Documentação e Base Científica
 
-- [Análise Integrada das 3 Pesquisas + Gravação de Tela + Blueprint do Jogo](docs/analise-pesquisas-e-jogo.md)
+- **[Game Design Document Completo (GDD — Trilha do Foco)](docs/GDD-trilha-do-foco.md)**
+- [Análise Integrada das Pesquisas + Gravação de Tela + Blueprint](docs/analise-pesquisas-e-jogo.md)
 - Pesquisas originais de referência:
   - [01 — EndeavorRx e EndeavorOTC](docs/pesquisas/01-endeavorrx-e-endeavorotc.md)
   - [02 — Ensino e Plataformas para TDAH](docs/pesquisas/02-ensino-e-plataformas-tdah.md)
   - [03 — Jogos Terapêuticos e Aprendizagem TDAH](docs/pesquisas/03-jogos-terapeuticos-e-aprendizagem-tdah.md)
+  - [04 — Neurociência: Mecanismos e Aplicação Prática](docs/pesquisas/04-neurociencia-mecanismos-e-aplicacao.md)
+  - [05 — Neurociência do Aplicativo EndeavorRx e EndeavorOTC](docs/pesquisas/05-neurociencia-endeavorrx-e-endeavorotc.md)
 - [Estado Atual e Próximos Passos](STATE.md)
 - [Regras de Produto e Engenharia para Agentes](AGENTS.md)
 
