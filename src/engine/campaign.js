@@ -72,6 +72,7 @@ export const CRAFT_SKINS = [
 ];
 
 const FIXED_STAGES = {
+  // Mundo 1 · Vale dos Vagalumes (Fases 1–5)
   1: {
     title: 'Fase 1 · Primeiro Voo',
     description: 'Escolha 1 símbolo-alvo e mantenha o foco do início ao fim.',
@@ -83,36 +84,140 @@ const FIXED_STAGES = {
     title: 'Fase 2 · Caça ao Guardião',
     description: 'Foco único com ritmo mais rápido para alcançar o Guardião.',
     ruleSwitches: 0,
-    speedScale: 1.08,
+    speedScale: 1.06,
     unlock: { type: 'biome', id: 'clouds', label: 'Bioma: Trilha das Nuvens' },
   },
   3: {
     title: 'Fase 3 · Troca de Foco',
     description: 'Novidade: o símbolo-alvo muda 1 vez durante a fase!',
     ruleSwitches: 1,
-    speedScale: 1.15,
+    speedScale: 1.12,
     unlock: { type: 'biome', id: 'forest', label: 'Bioma: Bosque dos Ventos' },
   },
   4: {
     title: 'Fase 4 · Mente Flexível',
     description: '2 trocas de foco anunciadas + aceleração progressiva.',
     ruleSwitches: 2,
-    speedScale: 1.22,
+    speedScale: 1.18,
     unlock: { type: 'craft', id: 'aurora', label: 'Nave Aurora' },
   },
   5: {
-    title: 'Fase 5 · Hiper-Foco',
-    description: 'Ritmo intenso com 2 trocas de foco e Guardiões mais rápidos.',
+    title: 'Fase 5 · Guardião do Vale',
+    description: 'Marco final do Mundo 1: 2 trocas de foco e encontro com o Guardião.',
     ruleSwitches: 2,
-    speedScale: 1.28,
+    speedScale: 1.22,
     unlock: { type: 'biome', id: 'nebula', label: 'Bioma: Nebulosa Calma' },
   },
+
+  // Mundo 2 · Ilhas das Nuvens (Fases 6–10)
   6: {
-    title: 'Fase 6 · Mestre da Trilha',
-    description: 'Até 3 trocas de foco ao longo da fase em ritmo elevado.',
+    title: 'Fase 6 · Vento nas Nuvens',
+    description: 'Entrada no Mundo 2 com 2 trocas de foco em céu aberto.',
+    ruleSwitches: 2,
+    speedScale: 1.25,
+    unlock: { type: 'craft', id: 'emerald', label: 'Nave Esmeralda' },
+  },
+  7: {
+    title: 'Fase 7 · Correnteza Celeste',
+    description: 'Ritmo fluido com até 3 trocas de foco anunciadas.',
+    ruleSwitches: 3,
+    speedScale: 1.28,
+    unlock: { type: 'badge', id: 'badge_7', label: 'Insígnia: Brisa Serena' },
+  },
+  8: {
+    title: 'Fase 8 · Pontes de Algodão',
+    description: 'Atenção seletiva firme entre nuvens e distratores.',
+    ruleSwitches: 3,
+    speedScale: 1.31,
+    unlock: { type: 'badge', id: 'badge_8', label: 'Insígnia: Asa Firme' },
+  },
+  9: {
+    title: 'Fase 9 · Mirante das Alturas',
+    description: '3 trocas de foco com velocidade estável e leitura rápida.',
     ruleSwitches: 3,
     speedScale: 1.34,
-    unlock: { type: 'craft', id: 'emerald', label: 'Nave Esmeralda' },
+    unlock: { type: 'craft', id: 'solar', label: 'Nave Solar' },
+  },
+  10: {
+    title: 'Fase 10 · Guardião das Nuvens',
+    description: 'Marco final do Mundo 2: supere a Manta Celeste com calma.',
+    ruleSwitches: 3,
+    speedScale: 1.37,
+    unlock: { type: 'badge', id: 'badge_10', label: 'Insígnia: Mestre das Nuvens (Fase 10)' },
+  },
+
+  // Mundo 3 · Bosque dos Ventos (Fases 11–15)
+  11: {
+    title: 'Fase 11 · Trilha das Copas',
+    description: 'Entrada no Mundo 3 com 3 trocas de foco entre as árvores.',
+    ruleSwitches: 3,
+    speedScale: 1.4,
+    unlock: { type: 'badge', id: 'badge_11', label: 'Insígnia: Folha Ágil' },
+  },
+  12: {
+    title: 'Fase 12 · Clareira Sonora',
+    description: 'Mantenha o ritmo constante sem ceder aos impulsos.',
+    ruleSwitches: 3,
+    speedScale: 1.43,
+    unlock: { type: 'craft', id: 'sapphire', label: 'Nave Safira' },
+  },
+  13: {
+    title: 'Fase 13 · Sopro da Floresta',
+    description: '3 trocas de foco com resposta rápida e controle inibitório.',
+    ruleSwitches: 3,
+    speedScale: 1.46,
+    unlock: { type: 'badge', id: 'badge_13', label: 'Insígnia: Raiz Firme' },
+  },
+  14: {
+    title: 'Fase 14 · Sendero Dourado',
+    description: 'Aceleração suave preparando para o Guardião do Bosque.',
+    ruleSwitches: 3,
+    speedScale: 1.49,
+    unlock: { type: 'badge', id: 'badge_14', label: 'Insígnia: Olhar Atento' },
+  },
+  15: {
+    title: 'Fase 15 · Guardião do Bosque',
+    description: 'Marco final do Mundo 3: foco sustentado até o último segundo.',
+    ruleSwitches: 3,
+    speedScale: 1.52,
+    unlock: { type: 'badge', id: 'badge_15', label: 'Insígnia: Guardião Verde' },
+  },
+
+  // Mundo 4 · Nebulosa Calma (Fases 16–20)
+  16: {
+    title: 'Fase 16 · Poeira Estelar',
+    description: 'Entrada no Mundo 4: navegação serena em espaço profundo.',
+    ruleSwitches: 3,
+    speedScale: 1.55,
+    unlock: { type: 'badge', id: 'badge_16', label: 'Insígnia: Luz Cósmica' },
+  },
+  17: {
+    title: 'Fase 17 · Órbita Silenciosa',
+    description: '3 trocas de foco em ritmo elevado e precisão estável.',
+    ruleSwitches: 3,
+    speedScale: 1.58,
+    unlock: { type: 'badge', id: 'badge_17', label: 'Insígnia: Órbita Clara' },
+  },
+  18: {
+    title: 'Fase 18 · Véu de Aurora',
+    description: 'Controle inibitório avançado sem perder a calma.',
+    ruleSwitches: 3,
+    speedScale: 1.61,
+    unlock: { type: 'badge', id: 'badge_18', label: 'Insígnia: Véu Serena' },
+  },
+  19: {
+    title: 'Fase 19 · Horizonte Violeta',
+    description: 'Última etapa antes do grande marco da Nebulosa Calma.',
+    ruleSwitches: 3,
+    speedScale: 1.64,
+    unlock: { type: 'badge', id: 'badge_19', label: 'Insígnia: Horizonte Vivo' },
+  },
+  20: {
+    title: 'Fase 20 · Guardião da Nebulosa',
+    description: 'Marco final da Campanha Base! Desbloqueia as Constelações Infinitas.',
+    ruleSwitches: 3,
+    speedScale: 1.68,
+    unlock: { type: 'badge', id: 'badge_20', label: 'Insígnia: Viajante das Estrelas' },
   },
 };
 
@@ -131,13 +236,15 @@ export function getStageConfig(stageNumber = 1) {
     return { stage, ...FIXED_STAGES[stage] };
   }
 
-  const extra = stage - 6;
-  const speedScale = +(1.34 + Math.min(0.42, extra * 0.035)).toFixed(3);
+  const extra = stage - 20;
+  const worldNumber = Math.floor((stage - 1) / 5) + 1;
+  const stageInWorld = ((stage - 1) % 5) + 1;
+  const speedScale = +(1.68 + Math.min(0.16, extra * 0.015)).toFixed(3);
   const badgeName = INFINITE_BADGES[(extra - 1) % INFINITE_BADGES.length];
 
   return {
     stage,
-    title: `Fase ${stage} · Expedição Infinita`,
+    title: `Fase ${stage} · Constelação ${worldNumber} (${stageInWorld}/5)`,
     description: `Ritmo ${Math.round(speedScale * 100)}% com 3 trocas de foco e perseguição contínua.`,
     ruleSwitches: 3,
     speedScale,

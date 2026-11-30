@@ -20,7 +20,7 @@
 - `npm test` (25 testes unitários e de estrutura passando).
 - **Etapa 1 concluída (`feat/desenvolvimento`):** ciclo de vida do motor (`game.js`), sanitização de `innerHTML` (`main.js`) e integridade de métricas nulas (`adaptive.js`, `progress.js`).
 - **Etapa 2 concluída (`feat/desenvolvimento`):** sistema de celebrações e encerramentos (`celebration.js`, `screen-celebration` em `index.html`, estilos em `styles.css` e fluxo em `main.js`).
+- **Etapa 3 concluída (`feat/desenvolvimento`):** reestruturação da campanha em 4 mundos × 5 fases (`FIXED_STAGES` 1..20 em `src/engine/campaign.js`) + infinito coerente a partir da Fase 21 (`Constelação N (k/5)`), `npm test` (25/25 passando).
 
 ## Próximos Passos
-1. **Etapa 3:** Reestruturação da campanha (4 mundos × 5 fases + infinito coerente).
-2. Seguir o plano das Etapas 4 a 9 conforme auditoria da Etapa 0.
+1. **Etapa 4+:** Seguir o plano das Etapas 4 a 9 conforme auditoria da Etapa 0.
