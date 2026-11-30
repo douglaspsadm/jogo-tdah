@@ -65,7 +65,7 @@ export function inverseNormalCdf(p) {
 }
 
 export function computeDPrime(hits, targetsShown, falseAlarms, distractorsShown) {
-  if (targetsShown === 0 && distractorsShown === 0) return null;
+  if (targetsShown === 0 || distractorsShown === 0) return null;
   const hitRate = (hits + 0.5) / (targetsShown + 1);
   const faRate = (falseAlarms + 0.5) / (distractorsShown + 1);
   const dPrime = inverseNormalCdf(hitRate) - inverseNormalCdf(faRate);
@@ -98,7 +98,7 @@ export function createAdaptiveState(profile) {
     // Progressão de Perseguição ao Guardião ("Boss") — entra nos ~50% finais da missão
     bossActive: false,
     bossProximity: 0.12, // 0 = longe no horizonte, 1 = colado na nave
-    bossLockOn: false,   // true quando >= 0.72: ativa Turbo + Feixe + Saliência Greyscale
+    bossLockOn: false,   // histerese: entra em >= 0.72, sai em < 0.62
     bossCharge: 0,       // 0 -> 1: carrega durante lock-on; ao completar, captura o Guardião!
     bossCaptures: 0,
     // Suporte visual (dessaturação do cenário)
@@ -132,7 +132,7 @@ export function activateBossChase(state) {
 }
 
 /**
- * Velocidade efetiva atual (base + bônus de Perseguição Turbo quando perto do Guardião).
+ * Velocidade efetiva atual (base controlada pela escada + rampa contínua de aproximação ao Guardião).
  */
 export function getEffectiveSpeed(state) {
   if (!state.bossActive) {
@@ -141,7 +141,7 @@ export function getEffectiveSpeed(state) {
     }
     return +state.speed.toFixed(3);
   }
-  const chaseFactor = state.bossLockOn ? 1 : Math.max(0, (state.bossProximity - 0.48) / 0.32) * 0.45;
+  const chaseFactor = Math.max(0, Math.min(1, (state.bossProximity - 0.42) / 0.30));
   const eff = state.speed + state.turboBonus * chaseFactor;
   if (eff > state.metrics.peakSpeed) {
     state.metrics.peakSpeed = +eff.toFixed(3);
@@ -189,19 +189,21 @@ function updateBossState(state) {
     return;
   }
   state.bossProximity = Math.max(0.12, Math.min(1, +state.bossProximity.toFixed(3)));
-  state.bossLockOn = state.bossProximity >= 0.72;
+  // Histerese suave: entra em 0.72 e só sai abaixo de 0.62, evitando oscilações bruscas
+  state.bossLockOn = state.bossLockOn
+    ? state.bossProximity >= 0.62
+    : state.bossProximity >= 0.72;
 }
 
 /**
- * Registra passagem por uma Zona de Fluxo (impulsiona velocidade e aproxima o Guardião na 2ª metade).
+ * Registra passagem por uma Zona de Fluxo (métrica de navegação + aproximação do Guardião na 2ª metade).
+ * A velocidade base é controlada exclusivamente pela escada psicofísica 75%–85% (Go/No-Go).
  */
 export function recordZoneEvent(state, hit) {
   state.metrics.zonesTotal += 1;
   if (hit) {
     state.metrics.zonesHit += 1;
     state.zoneStreak += 1;
-    const boost = state.zoneStreak >= 3 ? 0.048 : 0.028;
-    state.speed = Math.min(state.maxSpeed, +(state.speed + boost).toFixed(3));
     if (state.bossActive) {
       state.bossProximity += state.zoneStreak >= 3 ? 0.05 : 0.035;
       if (state.bossLockOn) {
@@ -210,7 +212,6 @@ export function recordZoneEvent(state, hit) {
     }
   } else {
     state.zoneStreak = 0;
-    state.speed = Math.max(state.minSpeed, +(state.speed - 0.04).toFixed(3));
     if (state.bossActive) {
       state.bossProximity -= 0.055;
     }

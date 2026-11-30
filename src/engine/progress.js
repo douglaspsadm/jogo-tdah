@@ -26,10 +26,14 @@ export function buildExpeditionProgress(storeData = {}) {
   const nextCfg = getStageConfig(currentStage);
   const sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
 
-  let guardiansReached = 0;
+  let guardiansFromSessions = 0;
   for (const s of sessions) {
-    guardiansReached += Number(s?.summary?.bossCaptures) || 0;
+    guardiansFromSessions += Number(s?.summary?.bossCaptures) || 0;
   }
+  const guardiansReached = Math.max(
+    guardiansFromSessions,
+    Math.max(0, Math.floor(Number(storeData?.totals?.bossCaptures) || 0))
+  );
 
   const unlockedBiomesCount = getUnlockedBiomeIds(currentStage).length;
   const unlockedCraftsCount = getUnlockedCraftSkins(currentStage).length;
@@ -51,17 +55,22 @@ export function buildExpeditionProgress(storeData = {}) {
   };
 }
 
-export function aggregateProgress(sessions = []) {
+export function aggregateProgress(sessions = [], totals = null) {
+  const hasTotals = totals && typeof totals === 'object';
+  const totalSessionsFromTotals = hasTotals ? Math.max(0, Math.floor(Number(totals.sessions) || 0)) : 0;
+  const totalSecondsFromTotals = hasTotals ? Math.max(0, Math.round(Number(totals.seconds) || 0)) : 0;
+  const totalBossFromTotals = hasTotals ? Math.max(0, Math.floor(Number(totals.bossCaptures) || 0)) : 0;
+
   if (!Array.isArray(sessions) || sessions.length === 0) {
     return {
-      totalSessions: 0,
-      totalMinutes: 0,
+      totalSessions: totalSessionsFromTotals,
+      totalMinutes: totalSecondsFromTotals > 0 ? Math.max(1, Math.round(totalSecondsFromTotals / 60)) : 0,
       avgSelective: null,
       avgImpulse: null,
       avgNavigation: null,
       avgDPrime: null,
       bestPeakRatio: null,
-      totalBossCaptures: 0,
+      totalBossCaptures: totalBossFromTotals,
       trendPoints: [],
     };
   }
@@ -103,7 +112,9 @@ export function aggregateProgress(sessions = []) {
     totalBoss += Number(sm.bossCaptures) || 0;
   }
 
-  const n = sessions.length;
+  const n = Math.max(sessions.length, totalSessionsFromTotals);
+  const resolvedSec = Math.max(totalSec, totalSecondsFromTotals);
+  const resolvedBoss = Math.max(totalBoss, totalBossFromTotals);
   // Últimas 10 sessões em ordem cronológica (mais antiga -> mais recente) para o gráfico
   const recent = sessions.slice(0, 10).reverse();
   const trendPoints = recent.map((s, idx) => {
@@ -129,13 +140,13 @@ export function aggregateProgress(sessions = []) {
 
   return {
     totalSessions: n,
-    totalMinutes: Math.max(1, Math.round(totalSec / 60)),
+    totalMinutes: Math.max(1, Math.round(resolvedSec / 60)),
     avgSelective: selectiveCount > 0 ? Math.round(sumSelective / selectiveCount) : null,
     avgImpulse: impulseCount > 0 ? Math.round(sumImpulse / impulseCount) : null,
     avgNavigation: navCount > 0 ? Math.round(sumNav / navCount) : null,
     avgDPrime: dPrimeCount > 0 ? +(sumDPrime / dPrimeCount).toFixed(2) : null,
     bestPeakRatio: +bestPeak.toFixed(1),
-    totalBossCaptures: totalBoss,
+    totalBossCaptures: resolvedBoss,
     trendPoints,
   };
 }
@@ -357,6 +368,56 @@ function sanitizeSessionRecord(raw) {
   };
 }
 
+const VALID_AGE_IDS = new Set(['kids', 'teens', 'teens_plus', 'adults']);
+const VALID_BIOME_IDS = new Set(['river', 'clouds', 'forest', 'nebula']);
+const VALID_PILOT_IDS = new Set(['raposa', 'golfinho', 'coruja', 'none']);
+const VALID_DURATIONS = new Set([60, 180, 240, 300]);
+
+function sanitizePreferences(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const out = {};
+  if (typeof raw.lowStim === 'boolean') out.lowStim = raw.lowStim;
+  if (typeof raw.muted === 'boolean') out.muted = raw.muted;
+  if (typeof raw.tiltEnabled === 'boolean') out.tiltEnabled = raw.tiltEnabled;
+  if (typeof raw.biomeIndex === 'number' && Number.isFinite(raw.biomeIndex)) {
+    out.biomeIndex = Math.max(0, Math.min(3, Math.floor(raw.biomeIndex)));
+  }
+  if (raw.selectedBiomeId === null) {
+    out.selectedBiomeId = null;
+  } else if (typeof raw.selectedBiomeId === 'string' && VALID_BIOME_IDS.has(raw.selectedBiomeId)) {
+    out.selectedBiomeId = raw.selectedBiomeId;
+  }
+  if (typeof raw.craftSkinId === 'string' && /^[a-z0-9_-]{1,32}$/i.test(raw.craftSkinId)) {
+    out.craftSkinId = raw.craftSkinId;
+  }
+  if (typeof raw.pilotId === 'string' && VALID_PILOT_IDS.has(raw.pilotId)) {
+    out.pilotId = raw.pilotId;
+  }
+  if (typeof raw.durationSec === 'number' && VALID_DURATIONS.has(raw.durationSec)) {
+    out.durationSec = raw.durationSec;
+  }
+  if (typeof raw.dailyLimitMin === 'number' && Number.isFinite(raw.dailyLimitMin)) {
+    out.dailyLimitMin = Math.max(5, Math.min(60, Math.round(raw.dailyLimitMin)));
+  }
+  return out;
+}
+
+function sanitizeStringArray(raw, maxItems = 50, maxLen = 64) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim().slice(0, maxLen);
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= maxItems) break;
+    }
+  }
+  return out;
+}
+
 /**
  * Valida e sanitiza um objeto importado de backup JSON local.
  */
@@ -376,9 +437,33 @@ export function parseBackupJson(rawText) {
   const sessions = Array.isArray(parsed.sessions)
     ? parsed.sessions.slice(0, 40).map(sanitizeSessionRecord).filter(Boolean)
     : [];
+
+  const rawAge = typeof parsed.ageId === 'string' ? parsed.ageId : parsed.selectedAge;
+  const ageId = typeof rawAge === 'string' && VALID_AGE_IDS.has(rawAge) ? rawAge : null;
+  const currentStage =
+    typeof parsed.currentStage === 'number' && Number.isFinite(parsed.currentStage)
+      ? Math.max(1, Math.min(999, Math.floor(parsed.currentStage)))
+      : null;
+
+  let totals = null;
+  if (parsed.totals && typeof parsed.totals === 'object') {
+    totals = {
+      sessions: Math.max(0, Math.floor(Number(parsed.totals.sessions) || 0)),
+      seconds: Math.max(0, Math.round(Number(parsed.totals.seconds) || 0)),
+      bossCaptures: Math.max(0, Math.floor(Number(parsed.totals.bossCaptures) || 0)),
+    };
+  }
+
   return {
-    selectedAge: typeof parsed.selectedAge === 'string' ? parsed.selectedAge.slice(0, 24) : null,
-    preferences: parsed.preferences && typeof parsed.preferences === 'object' ? { ...parsed.preferences } : {},
+    ageId,
+    ageConfirmed: typeof parsed.ageConfirmed === 'boolean' ? parsed.ageConfirmed : undefined,
+    selectedAge: typeof parsed.selectedAge === 'string' ? parsed.selectedAge.slice(0, 24) : ageId,
+    currentStage,
+    badges: sanitizeStringArray(parsed.badges, 80, 64),
+    interests: sanitizeStringArray(parsed.interests, 20, 32),
+    seenCuriosities: sanitizeStringArray(parsed.seenCuriosities, 200, 64),
+    preferences: sanitizePreferences(parsed.preferences),
+    totals,
     dailySeconds: safeDaily,
     sessions,
   };

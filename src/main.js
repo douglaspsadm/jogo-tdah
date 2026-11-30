@@ -637,7 +637,7 @@ function syncActiveCrewToUI() {
     ? `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`
     : `${currentProfile.badge}`;
   el.selectDuration.value = String(
-    [60, 180, 300].includes(store.preferences.durationSec)
+    [60, 180, 240, 300].includes(store.preferences.durationSec)
       ? store.preferences.durationSec
       : currentProfile.defaultDurationSec
   );
@@ -689,12 +689,10 @@ function renderEnergyChoices() {
     btn.innerHTML = `<span class="energy-btn__icon">${st.icon}</span><span>${st.label}</span>`;
     btn.addEventListener('click', () => {
       selectedEnergy = st.id;
+      // Apenas ativa baixo estímulo quando sugerido; nunca desliga a preferência já salva pelo usuário
       if (st.suggestLowStim) {
         store.preferences.lowStim = true;
         el.chkLowStim.checked = true;
-      } else {
-        store.preferences.lowStim = false;
-        el.chkLowStim.checked = false;
       }
       saveStore(store);
       audio.playZoneHit();
@@ -732,7 +730,8 @@ el.btnCloseSettings.addEventListener('click', () => {
   if (el.selectPilot && el.selectPilot.value) {
     applyPilotSelection(el.selectPilot.value);
   }
-  store.preferences.durationSec = Number(el.selectDuration.value) || 180;
+  store.preferences.durationSec =
+    Number(el.selectDuration.value) || currentProfile.defaultDurationSec;
   saveStore(store);
   renderStagePrep();
   el.modalSettings.hidden = true;
@@ -852,7 +851,8 @@ function startMission() {
 
   store.preferences.lowStim = el.chkLowStim.checked;
   store.preferences.tiltEnabled = el.chkTilt.checked;
-  store.preferences.durationSec = Number(el.selectDuration.value) || 180;
+  store.preferences.durationSec =
+    Number(el.selectDuration.value) || currentProfile.defaultDurationSec;
 
   const custom = resolveMissionCustomization({
     stage: selectedStage,
@@ -1013,7 +1013,7 @@ el.btnCelebrationSummary?.addEventListener('click', () => {
 });
 
 el.btnCelebrationMap?.addEventListener('click', () => {
-  renderPrepScreen();
+  renderStagePrep();
   showScreen('prep');
 });
 
@@ -1258,9 +1258,16 @@ el.btnPlayAgain.addEventListener('click', () => {
 // === FASE 2: MINI-MODO MEMÓRIA DE TRABALHO ===
 let memoryState = null;
 let memoryLocked = true;
+let memoryRunToken = 0;
 const memoryTiles = new Map();
 
+function cancelMemorySequence() {
+  memoryRunToken += 1;
+  memoryTiles.forEach((btn) => btn.classList.remove('memory-tile--lit'));
+}
+
 function openMemoryMode() {
+  cancelMemorySequence();
   memoryState = createMemoryState(currentProfile ? currentProfile.id : 'kids');
   memoryLocked = true;
   el.memoryStatusPill.textContent = `Sequência de ${memoryState.sequenceLength}`;
@@ -1303,6 +1310,7 @@ function setMemoryTilesEnabled(enabled) {
 
 async function playMemorySequence() {
   if (!memoryState) return;
+  const runToken = ++memoryRunToken;
   setMemoryTilesEnabled(false);
   el.btnMemoryPlay.disabled = true;
 
@@ -1314,12 +1322,15 @@ async function playMemorySequence() {
     const spec = seq[i];
     const tile = memoryTiles.get(spec.id);
     await new Promise((r) => setTimeout(r, 320));
+    if (runToken !== memoryRunToken) return;
     if (tile) tile.classList.add('memory-tile--lit');
     audio.playZoneHit();
     await new Promise((r) => setTimeout(r, 620));
     if (tile) tile.classList.remove('memory-tile--lit');
+    if (runToken !== memoryRunToken) return;
   }
 
+  if (runToken !== memoryRunToken) return;
   el.memoryFeedback.textContent = `Sua vez! Toque nos ${seq.length} símbolos na mesma ordem.`;
   setMemoryTilesEnabled(true);
 }
@@ -1333,6 +1344,12 @@ function handleMemoryTileTap(specimenId) {
   }
 
   const res = submitMemoryChoice(memoryState, specimenId);
+  if (res.status === 'idle') {
+    setMemoryTilesEnabled(false);
+    el.memoryFeedback.textContent = 'Toque em "Ver sequência" para iniciar uma rodada.';
+    el.btnMemoryPlay.disabled = false;
+    return;
+  }
   if (res.status === 'in_progress') {
     audio.playZoneHit();
     el.memoryFeedback.textContent = `Muito bem! (${memoryState.userInput.length}/${memoryState.sequence.length})`;
@@ -1354,7 +1371,10 @@ function handleMemoryTileTap(specimenId) {
 }
 
 el.btnOpenMemory.addEventListener('click', openMemoryMode);
-el.btnMemoryBack.addEventListener('click', () => showScreen('prep'));
+el.btnMemoryBack.addEventListener('click', () => {
+  cancelMemorySequence();
+  showScreen('prep');
+});
 el.btnMemoryPlay.addEventListener('click', playMemorySequence);
 
 // === ETAPA 5: PAINEL LOCAL DE EVOLUÇÃO MODULARIZADO (src/ui/progress-panel.js) ===
@@ -1396,7 +1416,7 @@ el.btnExportJson.addEventListener('click', () => {
   a.href = url;
   a.download = `trilha-do-foco-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 el.inputImportJson.addEventListener('change', async (e) => {
@@ -1405,11 +1425,40 @@ el.inputImportJson.addEventListener('change', async (e) => {
   try {
     const text = await file.text();
     const imported = parseBackupJson(text);
-    store.selectedAge = imported.selectedAge || store.selectedAge;
+    if (imported.ageId) {
+      store.ageId = imported.ageId;
+      currentProfile = AGE_PROFILES[imported.ageId] || currentProfile;
+    }
+    if (typeof imported.ageConfirmed === 'boolean') {
+      store.ageConfirmed = imported.ageConfirmed;
+    }
+    if (imported.selectedAge) {
+      store.selectedAge = imported.selectedAge;
+    }
+    if (typeof imported.currentStage === 'number') {
+      store.currentStage = imported.currentStage;
+      selectedStage = store.currentStage;
+      viewedWorld = getWorldNumberForStage(store.currentStage);
+    }
+    if (imported.badges.length > 0) {
+      store.badges = imported.badges;
+    }
+    if (imported.interests.length > 0) {
+      store.interests = imported.interests;
+    }
+    if (imported.seenCuriosities.length > 0) {
+      store.seenCuriosities = imported.seenCuriosities;
+    }
     store.preferences = { ...store.preferences, ...imported.preferences };
     store.dailySeconds = { ...store.dailySeconds, ...imported.dailySeconds };
     store.sessions = imported.sessions;
+    if (imported.totals) {
+      store.totals = imported.totals;
+    }
     saveStore(store);
+    applyAgeProfileTheme();
+    renderCrewLists();
+    renderStagePrep();
     renderProgressPanel();
   } catch {
     alert('Não foi possível ler este arquivo de backup. Verifique se é um JSON exportado pelo Trilha do Foco.');

@@ -266,6 +266,7 @@ export class FocusGameEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.pendingBossSwitchMs = 0;
     if (this.pendingTimers) {
       for (const timerId of this.pendingTimers) {
         clearTimeout(timerId);
@@ -346,6 +347,7 @@ export class FocusGameEngine {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp') {
+      if (e.repeat) return;
       if (!this.paused && this.phase === 'mission') {
         e.preventDefault();
         this.triggerTargetAction();
@@ -440,11 +442,7 @@ export class FocusGameEngine {
       });
       if (bossCapturedNow) {
         this.triggerBossCaptureFx();
-        setTimeout(() => {
-          if (this.running && this.phase === 'mission') {
-            this.advanceLevelAndSwitchTarget('boss');
-          }
-        }, 850);
+        this.pendingBossSwitchMs = 850;
       } else {
         this.feedbackBanner = {
           text: this.adaptive.bossLockOn ? 'Sintonia ativa! Conexão carregando!' : 'Foco certeiro!',
@@ -500,6 +498,21 @@ export class FocusGameEngine {
 
   update(dtMs) {
     const dtSec = dtMs / 1000;
+
+    // Timer pausável para transição pós-captura do Guardião (nunca dispara durante Pausa Segura)
+    if (this.pendingBossSwitchMs > 0) {
+      this.pendingBossSwitchMs = Math.max(0, this.pendingBossSwitchMs - dtMs);
+      if (
+        this.pendingBossSwitchMs === 0 &&
+        this.running &&
+        !this.completed &&
+        this.phase === 'mission'
+      ) {
+        this.advanceLevelAndSwitchTarget('boss');
+        return;
+      }
+    }
+
     tickAdaptiveTimers(this.adaptive, dtMs);
 
     // Verifica captura do Guardião por sustentação contínua do feixe
@@ -509,14 +522,7 @@ export class FocusGameEngine {
       this.adaptive.bossProximity = 0.25;
       this.adaptive.bossLockOn = false;
       this.triggerBossCaptureFx();
-      if (!this.pendingTimers) this.pendingTimers = new Set();
-      const timerId = setTimeout(() => {
-        this.pendingTimers?.delete(timerId);
-        if (this.running && !this.completed && this.phase === 'mission') {
-          this.advanceLevelAndSwitchTarget('boss');
-        }
-      }, 850);
-      this.pendingTimers.add(timerId);
+      this.pendingBossSwitchMs = 850;
     }
 
     const effSpeed = getEffectiveSpeed(this.adaptive);

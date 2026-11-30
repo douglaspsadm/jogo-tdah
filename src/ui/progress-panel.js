@@ -62,7 +62,7 @@ export function renderProgressPanelView({ store, profileId, nodes }) {
   const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
   const isAdult = profile.id === 'adults';
   const expedition = buildExpeditionProgress(store);
-  const agg = aggregateProgress(store.sessions);
+  const agg = aggregateProgress(store.sessions, store.totals);
 
   // A. Progresso da Expedição
   if (nodes.progressExpedition) {

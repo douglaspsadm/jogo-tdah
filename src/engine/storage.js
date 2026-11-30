@@ -24,6 +24,39 @@ export function getDefaultStore(ageId = 'kids') {
   return createCrewMemberData(ageId);
 }
 
+function computeTotalsFromSessions(sessions = []) {
+  let seconds = 0;
+  let bossCaptures = 0;
+  for (const s of sessions) {
+    seconds += Math.max(0, Math.round(Number(s?.durationSec) || 0));
+    bossCaptures += Math.max(0, Math.floor(Number(s?.summary?.bossCaptures) || 0));
+  }
+  return {
+    sessions: sessions.length,
+    seconds,
+    bossCaptures,
+  };
+}
+
+function normalizeTotals(rawTotals, sessions = []) {
+  const fallback = computeTotalsFromSessions(sessions);
+  if (!rawTotals || typeof rawTotals !== 'object') return fallback;
+  return {
+    sessions: Math.max(
+      fallback.sessions,
+      Math.max(0, Math.floor(Number(rawTotals.sessions) || 0))
+    ),
+    seconds: Math.max(
+      fallback.seconds,
+      Math.max(0, Math.round(Number(rawTotals.seconds) || 0))
+    ),
+    bossCaptures: Math.max(
+      fallback.bossCaptures,
+      Math.max(0, Math.floor(Number(rawTotals.bossCaptures) || 0))
+    ),
+  };
+}
+
 export function loadRegistry(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage) return createCrewRegistry();
   try {
@@ -40,6 +73,7 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
               typeof m.data?.ageConfirmed === 'boolean'
                 ? m.data.ageConfirmed
                 : rawAgeId !== 'adults';
+            const sessions = Array.isArray(m.data?.sessions) ? m.data.sessions : [];
             return {
               ...m,
               data: {
@@ -58,8 +92,9 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
                   ...createCrewMemberData(rawAgeId).preferences,
                   ...(m.data?.preferences || {}),
                 },
+                totals: normalizeTotals(m.data?.totals, sessions),
                 dailySeconds: m.data?.dailySeconds || {},
-                sessions: Array.isArray(m.data?.sessions) ? m.data.sessions : [],
+                sessions,
               },
             };
           }),
@@ -78,12 +113,14 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
         ageId,
       });
       if (res.ok) {
+        const legacySessions = Array.isArray(legacy.sessions) ? legacy.sessions : [];
         res.entry.data = {
           ...res.entry.data,
           ...legacy,
           ageId,
           ageConfirmed: ageId !== 'adults',
           currentStage: Math.max(1, Number(legacy.currentStage) || 1),
+          totals: normalizeTotals(legacy.totals, legacySessions),
         };
         saveRegistry(res.registry, storage);
         return res.registry;
@@ -96,11 +133,15 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
 }
 
 export function saveRegistry(registry, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
-  if (!storage) return;
+  if (!storage) return { ok: true };
   try {
     storage.setItem(REGISTRY_KEY, JSON.stringify(registry));
-  } catch {
-    // Falha silenciosa se o navegador estiver com cota cheia
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err?.name === 'QuotaExceededError' ? 'quota_exceeded' : 'storage_error',
+    };
   }
 }
 
@@ -123,7 +164,27 @@ export function addPlayedSeconds(storeData, seconds, date = new Date()) {
 }
 
 export function recordCompletedSession(storeData, sessionData, date = new Date()) {
+  const sm = sessionData?.summary;
+  // Não grava sessões encerradas no tutorial (zero estímulos apresentados), preservando o limite de 40 sessões
+  if (
+    sm &&
+    typeof sm.targetsShown === 'number' &&
+    typeof sm.distractorsShown === 'number' &&
+    sm.targetsShown === 0 &&
+    sm.distractorsShown === 0
+  ) {
+    return storeData;
+  }
+
   storeData.sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
+  storeData.totals = normalizeTotals(storeData.totals, storeData.sessions);
+
+  const durationSec = Math.max(0, Math.round(Number(sessionData?.durationSec) || 0));
+  const bossCaptures = Math.max(0, Math.floor(Number(sm?.bossCaptures) || 0));
+  storeData.totals.sessions += 1;
+  storeData.totals.seconds += durationSec;
+  storeData.totals.bossCaptures += bossCaptures;
+
   storeData.sessions.unshift({
     id: `${Date.now()}`,
     date: todayKey(date),

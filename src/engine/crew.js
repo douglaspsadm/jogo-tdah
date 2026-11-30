@@ -34,6 +34,12 @@ export function createCrewMemberData(ageId = 'kids', pilotId = 'raposa') {
       craftSkinId: 'classic',
       pilotId,
       durationSec: profile.defaultDurationSec,
+      dailyLimitMin: profile.dailyLimitMin,
+    },
+    totals: {
+      sessions: 0,
+      seconds: 0,
+      bossCaptures: 0,
     },
     dailySeconds: {},
     sessions: [],
