@@ -1426,3 +1426,67 @@ body[data-age-profile='teens_plus'] {
   --primary-hover: #115E59;
 }
 
+/* Ergonomia Mobile: safe-area, bloqueio de gestos acidentais e modo paisagem */
+.hud-top {
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+}
+
+.hud-controls {
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  touch-action: none;
+}
+
+.steer-group,
+.control-pad,
+.target-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud-top {
+    top: max(6px, env(safe-area-inset-top));
+    gap: 6px;
+  }
+
+  .hud-btn {
+    min-height: 38px;
+    min-width: 38px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+
+  .target-reminder,
+  .pace-pill {
+    padding: 3px 9px;
+    font-size: 0.78rem;
+  }
+
+  .tutorial-banner {
+    top: 56px;
+    padding: 8px 14px;
+    font-size: 0.88rem;
+  }
+
+  .hud-controls {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .control-pad {
+    width: 54px;
+    height: 54px;
+    font-size: 1.25rem;
+  }
+
+  .target-btn {
+    width: 78px;
+    height: 78px;
+    font-size: 0.8rem;
+  }
+}
+

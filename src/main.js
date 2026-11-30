@@ -1122,6 +1122,23 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Auto-Pausa Segura ao trocar de aba/app ou receber interrupção no celular
+function handleAppBackgroundPause() {
+  if (
+    engine &&
+    screens.game.classList.contains('screen--active') &&
+    el.overlayRule.hidden &&
+    el.overlayPause.hidden
+  ) {
+    openSafePause();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) handleAppBackgroundPause();
+});
+window.addEventListener('blur', handleAppBackgroundPause);
+
 el.btnPlayAgain.addEventListener('click', () => {
   if (engine) {
     engine.destroy();

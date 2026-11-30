@@ -232,15 +232,18 @@ export class FocusGameEngine {
 
   start() {
     this.running = true;
+    this.pausedAt = null;
     preloadSprites();
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('deviceorientation', this.handleOrientation);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
 
     this.onPhaseChange('tutorial1', { target: this.getCurrentTarget() });
     this.lastTime = performance.now();
@@ -260,23 +263,41 @@ export class FocusGameEngine {
       this.pendingTimers.clear();
     }
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('deviceorientation', this.handleOrientation);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
   }
 
   setPaused(paused) {
-    this.paused = Boolean(paused);
-    if (!this.paused) {
-      this.lastTime = performance.now();
+    const nextPaused = Boolean(paused);
+    const now = performance.now();
+    if (nextPaused && !this.paused) {
+      this.pausedAt = now;
+      this.pointerActive = false;
+      this.buttonDir = 0;
+      this.keys.left = false;
+      this.keys.right = false;
+    } else if (!nextPaused && this.paused) {
+      if (this.pausedAt !== null && this.activeSpecimen) {
+        this.activeSpecimen.spawnedAt += Math.max(0, now - this.pausedAt);
+      }
+      this.pausedAt = null;
+      this.lastTime = now;
     }
+    this.paused = nextPaused;
   }
 
   setLowStim(lowStim) {
     this.lowStim = Boolean(lowStim);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    this.reducedMotion = Boolean(this.lowStim || prefersReduced);
   }
 
   setTiltEnabled(enabled) {
