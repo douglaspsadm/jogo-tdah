@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v3';
+const CACHE_NAME = 'trilha-do-foco-v4';
 const ASSETS = [
   './',
   './index.html',

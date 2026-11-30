@@ -113,7 +113,8 @@ export class FocusGameEngine {
 
     this.adaptive = createAdaptiveState(this.profile);
     this.targetIndex = 0;
-    this.ruleSwitched = false;
+    this.level = 1;
+    this.nextSwitchAtPct = this.profile.enableRuleSwitch ? 0.42 : 0.72;
 
     this.phase = 'tutorial1';
     this.paused = false;
@@ -165,6 +166,26 @@ export class FocusGameEngine {
 
   getCurrentTarget() {
     return SPECIMENS[this.targetIndex];
+  }
+
+  setTargetIndex(index) {
+    if (index >= 0 && index < SPECIMENS.length) {
+      this.targetIndex = index;
+    }
+  }
+
+  advanceLevelAndSwitchTarget(reason = 'progress') {
+    this.level += 1;
+    this.targetIndex = (this.targetIndex + 1 + Math.floor(Math.random() * (SPECIMENS.length - 1))) % SPECIMENS.length;
+    this.activeSpecimen = null;
+    this.phase = 'rule_switch';
+    this.paused = true;
+    audio.playRuleSwitch();
+    this.onPhaseChange('rule_switch', {
+      target: this.getCurrentTarget(),
+      level: this.level,
+      reason,
+    });
   }
 
   start() {
@@ -321,6 +342,11 @@ export class FocusGameEngine {
       });
       if (bossCapturedNow) {
         this.triggerBossCaptureFx();
+        setTimeout(() => {
+          if (this.running && this.phase === 'mission') {
+            this.advanceLevelAndSwitchTarget('boss');
+          }
+        }, 850);
       } else {
         this.feedbackBanner = {
           text: this.adaptive.bossLockOn ? 'TURBO! Feixe carregando!' : 'Foco certeiro!',
@@ -378,6 +404,11 @@ export class FocusGameEngine {
       this.adaptive.bossProximity = 0.25;
       this.adaptive.bossLockOn = false;
       this.triggerBossCaptureFx();
+      setTimeout(() => {
+        if (this.running && this.phase === 'mission') {
+          this.advanceLevelAndSwitchTarget('boss');
+        }
+      }, 850);
     }
 
     const effSpeed = getEffectiveSpeed(this.adaptive);
@@ -462,23 +493,16 @@ export class FocusGameEngine {
         phase: 'mission',
         pct,
         pace,
+        level: this.level,
         bossProximity: this.adaptive.bossProximity,
         bossLockOn: this.adaptive.bossLockOn,
         bossCharge: this.adaptive.bossCharge,
       });
 
-      if (
-        this.profile.enableRuleSwitch &&
-        !this.ruleSwitched &&
-        this.missionElapsedMs >= this.missionDurationMs * 0.5
-      ) {
-        this.ruleSwitched = true;
-        this.targetIndex = (this.targetIndex + 1) % SPECIMENS.length;
-        this.activeSpecimen = null;
-        this.phase = 'rule_switch';
-        this.paused = true;
-        audio.playRuleSwitch();
-        this.onPhaseChange('rule_switch', { target: this.getCurrentTarget() });
+      // Flexibilidade cognitiva progressiva em níveis mais altos ao longo da fase
+      if (this.missionElapsedMs >= this.missionDurationMs * this.nextSwitchAtPct) {
+        this.nextSwitchAtPct = this.nextSwitchAtPct < 0.7 ? 0.76 : 1.5;
+        this.advanceLevelAndSwitchTarget('progress');
         return;
       }
 

@@ -196,15 +196,21 @@ function renderHudTarget(specimen) {
   el.hudTargetName.textContent = specimen.name;
 }
 
-function showRuleOverlay(title, subtitle, targetSpecimen) {
+function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
   el.ruleTitle.textContent = title;
   el.ruleSubtitle.textContent = subtitle;
   el.ruleSpecimens.innerHTML = '';
 
-  SPECIMENS.forEach((spec) => {
+  SPECIMENS.forEach((spec, idx) => {
     const isTarget = spec.id === targetSpecimen.id;
-    const item = document.createElement('div');
-    item.className = `specimen-item${isTarget ? ' specimen-item--target' : ''}`;
+    const item = document.createElement(selectable ? 'button' : 'div');
+    if (selectable) {
+      item.type = 'button';
+      item.setAttribute('aria-pressed', String(isTarget));
+    }
+    item.className = `specimen-item${isTarget ? ' specimen-item--target' : ''}${
+      selectable ? ' specimen-item--selectable' : ''
+    }`;
 
     const cvs = document.createElement('canvas');
     cvs.width = 92;
@@ -217,6 +223,18 @@ function showRuleOverlay(title, subtitle, targetSpecimen) {
 
     item.appendChild(cvs);
     item.appendChild(lbl);
+
+    if (selectable) {
+      item.addEventListener('click', () => {
+        if (engine) {
+          engine.setTargetIndex(idx);
+          audio.playZoneHit();
+          renderHudTarget(spec);
+          showRuleOverlay(title, subtitle, spec, true);
+        }
+      });
+    }
+
     el.ruleSpecimens.appendChild(item);
   });
 
@@ -257,9 +275,10 @@ function startMission() {
         el.tutorialBanner.hidden = true;
         renderHudTarget(payload.target);
         showRuleOverlay(
-          'Nova etapa: Atenção Seletiva',
-          currentProfile.copy.step2,
-          payload.target
+          'Escolha em qual símbolo você quer focar:',
+          `${currentProfile.copy.step2} Toque em qualquer símbolo abaixo para escolher seu foco inicial.`,
+          payload.target,
+          true
         );
       } else if (phase === 'mission') {
         el.overlayRule.hidden = true;
@@ -270,19 +289,26 @@ function startMission() {
         renderHudTarget(payload.target);
       } else if (phase === 'rule_switch') {
         renderHudTarget(payload.target);
+        const lvl = payload.level || 2;
+        const reasonText =
+          payload.reason === 'boss'
+            ? `Você alcançou o Guardião e subiu para o Nível ${lvl}! Agora seu foco muda para:`
+            : `Nível ${lvl} — Flexibilidade de foco! A partir de agora, o alvo é:`;
         showRuleOverlay(
-          'Troca de Foco!',
-          currentProfile.copy.ruleSwitch,
-          payload.target
+          `Nível ${lvl} · Novo Foco!`,
+          reasonText,
+          payload.target,
+          false
         );
       }
     },
-    onProgress: ({ pct, pace, bossLockOn }) => {
+    onProgress: ({ pct, pace, bossLockOn, level }) => {
       el.hudProgressFill.style.width = `${pct.toFixed(1)}%`;
       if (pace) {
+        const lvlTag = level ? `Nv.${level} · ` : '';
         el.hudPacePill.textContent = bossLockOn
-          ? `⚡ TURBO ${pace.ratio.toFixed(1)}x`
-          : `${pace.ratio.toFixed(1)}x`;
+          ? `⚡ TURBO ${lvlTag}${pace.ratio.toFixed(1)}x`
+          : `${lvlTag}${pace.ratio.toFixed(1)}x`;
         el.hudPacePill.classList.toggle('pace-pill--turbo', Boolean(bossLockOn));
       }
     },
