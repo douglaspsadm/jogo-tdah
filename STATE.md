@@ -3,19 +3,21 @@
 Última atualização: 2026-11-30
 
 ## Estado Atual
-- **Fase:** Tripulação Local Multi-Perfil (`crew.js`) + Seletor Rápido de Nave no Mapa + Guardião nos 50% Finais (após calibração 0%–48%).
+- **Fase:** Upgrade Visual 2D Animado (Nave em 3 camadas + Pilotos + Guardiões por Mundo + Paralaxe COGA) mantendo 100% de conformidade com `AGENTS.md` e `guardiao-padrao-ouro`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (privado).
-- **Arquivos criados:**
-  - `index.html`, `manifest.webmanifest`, `sw.js` (`v8`), `src/styles.css` (paleta clara calma `#FAF8F4` / `#FFFFFF` / `#1E293B`), `src/main.js`
+- **Arquivos criados/atualizados:**
+  - `index.html`, `manifest.webmanifest`, `sw.js` (`v9`, cacheando os 9 PNGs e `sprites.js`), `src/styles.css` (paleta clara calma `#FAF8F4` / `#FFFFFF` / `#1E293B`), `src/main.js`
+  - `src/assets/`: 9 PNGs transparentes padronizados (`nave-casco.png`, `nave-cupula.png`, `nave-fogo.png`, `piloto-raposa.png`, `piloto-golfinho.png`, `piloto-coruja.png`, `boss-vagalume.png`, `boss-manta.png`, `boss-prisma.png`)
   - `src/config/profiles.js`, `src/data/curiosities.js`, `src/engine/tts.js` (leitura PT-BR local `🔊 Ouvir`)
-  - `src/engine/crew.js` (até 6 tripulantes locais independentes, sem cadastro, com migração automática v1→v2)
-  - `src/engine/worldmap.js`, `src/engine/campaign.js`, `src/engine/adaptive.js` (calibração 0%–48% sem Boss → perseguição gradual 48%–100%), `src/engine/game.js`, `src/engine/memory.js`, `src/engine/progress.js`, `src/engine/audio.js`, `src/engine/storage.js`
-  - `scripts/serve.mjs`, `tests/adaptive.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`
+  - `src/engine/sprites.js` (pré-carregador assíncrono, cache em canvas offscreen, fallback sem DOM, mapeamento de piloto e `Nave Limpa`)
+  - `src/engine/crew.js` (até 6 tripulantes locais independentes com vínculo automático de piloto e opção `Nave Limpa` para `adults`)
+  - `src/engine/worldmap.js`, `src/engine/campaign.js` (`CRAFT_SKINS` com filtros offscreen e skins infinitas Fase 10+), `src/engine/adaptive.js`, `src/engine/game.js`, `src/engine/memory.js`, `src/engine/progress.js`, `src/engine/audio.js`, `src/engine/storage.js`
+  - `scripts/serve.mjs`, `tests/adaptive.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/sprites.test.mjs`, `tests/smoke.test.mjs`
   - `.agents/agents/guardiao-padrao-ouro.md` e `.agents/skills/auditoria-padrao-ouro/SKILL.md`
   - `docs/GDD-trilha-do-foco.md`, `docs/analise-pesquisas-e-jogo.md` e `docs/pesquisas/01..05`
 
 ## Validações Executadas
-- `npm test` (16 testes unitários e de estrutura passando).
+- `npm test` (19 testes unitários e de estrutura passando).
 
 ## Próximos Passos
 1. Validação visual responsiva (Mobile + Desktop) e polimento fino pós-teste do usuário.

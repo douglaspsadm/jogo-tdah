@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v8';
+const CACHE_NAME = 'trilha-do-foco-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -14,9 +14,19 @@ const ASSETS = [
   './src/engine/game.js',
   './src/engine/memory.js',
   './src/engine/progress.js',
+  './src/engine/sprites.js',
   './src/engine/storage.js',
   './src/engine/tts.js',
   './src/engine/worldmap.js',
+  './src/assets/nave-casco.png',
+  './src/assets/nave-cupula.png',
+  './src/assets/nave-fogo.png',
+  './src/assets/piloto-raposa.png',
+  './src/assets/piloto-golfinho.png',
+  './src/assets/piloto-coruja.png',
+  './src/assets/boss-vagalume.png',
+  './src/assets/boss-manta.png',
+  './src/assets/boss-prisma.png',
 ];
 
 self.addEventListener('install', (event) => {

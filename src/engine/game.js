@@ -10,6 +10,12 @@ import {
   tickAdaptiveTimers,
 } from './adaptive.js';
 import { audio } from './audio.js';
+import {
+  getBossSpriteConfig,
+  getPilotSpriteKey,
+  getSpriteDrawable,
+  preloadSprites,
+} from './sprites.js';
 
 /**
  * Desenha um símbolo com dupla codificação (forma geométrica distinta + cor + detalhe interno)
@@ -122,6 +128,22 @@ export class FocusGameEngine {
     this.adaptive = createAdaptiveState(scaledProfile);
     this.targetIndex = 0;
     this.stage = this.stageConfig.stage;
+    this.worldNumber =
+      options.worldNumber || Math.floor((Math.max(1, this.stage) - 1) / 5) + 1;
+    this.pilotKey =
+      options.pilotKey !== undefined
+        ? options.pilotKey
+        : getPilotSpriteKey({
+            avatar: options.avatar,
+            pilotId: options.pilotId,
+            ageId: this.profile?.id,
+          });
+    this.bossConfig = getBossSpriteConfig(this.worldNumber);
+    this.reducedMotion = Boolean(
+      this.lowStim ||
+        (typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
+    );
     this.switchesRemaining = this.stageConfig.ruleSwitches || 0;
     this.switchesDone = 0;
     // Distribui marcos de troca igualmente ao longo da fase (somente se ruleSwitches > 0)
@@ -142,9 +164,12 @@ export class FocusGameEngine {
     this.missionDurationMs = this.durationSec * 1000;
     this.autosaveAccMs = 0;
 
-    // Estado do jogador
+    // Estado do jogador + animação 2D
     this.playerX = 0;
     this.targetPlayerX = 0;
+    this.playerBankAngle = 0;
+    this.pilotLagX = 0;
+    this.animTime = 0;
     this.keys = { left: false, right: false };
     this.buttonDir = 0;
     this.playerGlow = 0;
@@ -207,6 +232,7 @@ export class FocusGameEngine {
 
   start() {
     this.running = true;
+    preloadSprites();
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
@@ -437,14 +463,23 @@ export class FocusGameEngine {
       this.lowStim || this.adaptive.bossLockOn || this.adaptive.focusShiftActive ? 1 : 0;
     this.greyscaleBlend += (targetGrey - this.greyscaleBlend) * Math.min(1, dtSec * 4.2);
 
-    // Movimento do jogador
+    // Movimento do jogador + inclinação lateral (banking ±14°) e follow-through do piloto
+    this.animTime += dtSec;
     const steerInput =
       (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0) + this.buttonDir;
     if (steerInput !== 0) {
       this.targetPlayerX = Math.max(-0.82, Math.min(0.82, this.targetPlayerX + steerInput * dtSec * 1.65));
     }
-    this.playerX += (this.targetPlayerX - this.playerX) * Math.min(1, dtSec * 12);
+    const lateralDelta = this.targetPlayerX - this.playerX;
+    this.playerX += lateralDelta * Math.min(1, dtSec * 12);
     this.playerGlow = Math.max(0, this.playerGlow - dtSec * 2.2);
+
+    const maxBankRad = (14 * Math.PI) / 180;
+    const targetBank = Math.max(-1, Math.min(1, lateralDelta * 2.6)) * maxBankRad;
+    this.playerBankAngle += (targetBank - this.playerBankAngle) * Math.min(1, dtSec * 10);
+
+    const targetPilotLag = Math.max(-4, Math.min(4, -lateralDelta * 12));
+    this.pilotLagX += (targetPilotLag - this.pilotLagX) * Math.min(1, dtSec * 6.5);
 
     // Movimento do Guardião (balança à frente na pista)
     this.bossSwayTime += dtSec * (1.2 + effSpeed * 0.7);
@@ -736,6 +771,11 @@ export class FocusGameEngine {
     ctx.lineTo(this.projectTrackX(1, 1.05), h);
     ctx.stroke();
 
+    // Detalhes sutis de paralaxe nas margens/horizonte (fora da pista, baixo contraste, desativados no lowStim)
+    if (!this.lowStim) {
+      this.renderBiomeBackdrop(ctx, w, h, horizonY);
+    }
+
     // Linhas de fluxo no rio acelerando com a velocidade
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1.6;
@@ -879,7 +919,106 @@ export class FocusGameEngine {
     }
   }
 
+  renderBiomeBackdrop(ctx, w, h, horizonY) {
+    const id = this.biome.id;
+    const isCalm = this.reducedMotion;
+    const t = isCalm ? 0 : this.animTime;
+
+    ctx.save();
+    if (id === 'river') {
+      // Silhuetas suaves de pinheiros distantes no horizonte (fora da pista central)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+      const treePositions = [0.06, 0.14, 0.23, 0.77, 0.86, 0.94];
+      for (const rx of treePositions) {
+        const tx = w * rx;
+        const th = 22 + (rx * 100) % 14;
+        ctx.beginPath();
+        ctx.moveTo(tx, horizonY - th);
+        ctx.lineTo(tx + 12, horizonY + 2);
+        ctx.lineTo(tx - 12, horizonY + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Vagalumes suaves nas margens externas (nunca na pista)
+      for (let i = 0; i < 6; i += 1) {
+        const z = ((i / 6) + this.scrollOffset * 0.5) % 1;
+        const side = i % 2 === 0 ? -1 : 1;
+        const normX = side * (1.28 + (i % 3) * 0.22);
+        const fx = this.projectTrackX(normX, z) + Math.sin(t * 1.8 + i) * 6;
+        const fy = this.projectTrackY(z) - 8;
+        ctx.globalAlpha = 0.22 + (isCalm ? 0 : Math.sin(t * 2.5 + i * 1.7) * 0.1);
+        ctx.fillStyle = '#99F6E4';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.2 + z * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (id === 'clouds') {
+      // Camadas de nuvens suaves no horizonte e nas bordas externas
+      ctx.fillStyle = 'rgba(224, 231, 255, 0.16)';
+      const clouds = [
+        { x: 0.14, y: 0.16, r: 28 },
+        { x: 0.84, y: 0.19, r: 34 },
+        { x: 0.08, y: 0.27, r: 22 },
+        { x: 0.91, y: 0.28, r: 24 },
+      ];
+      for (let i = 0; i < clouds.length; i += 1) {
+        const c = clouds[i];
+        const drift = isCalm ? 0 : Math.sin(t * 0.25 + i) * 8;
+        const cx = w * c.x + drift;
+        const cy = h * c.y;
+        ctx.beginPath();
+        ctx.arc(cx, cy, c.r, 0, Math.PI * 2);
+        ctx.arc(cx + c.r * 0.7, cy + 4, c.r * 0.72, 0, Math.PI * 2);
+        ctx.arc(cx - c.r * 0.65, cy + 5, c.r * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (id === 'forest') {
+      // Copas de árvores estilizadas rolando nas margens externas da pista
+      ctx.fillStyle = 'rgba(6, 78, 59, 0.45)';
+      for (let i = 0; i < 6; i += 1) {
+        const z = ((i / 6) + this.scrollOffset * 0.75) % 1;
+        const side = i % 2 === 0 ? -1 : 1;
+        const tx = this.projectTrackX(side * 1.32, z);
+        const ty = this.projectTrackY(z);
+        const size = 10 + z * 28;
+        ctx.globalAlpha = 0.26 + z * 0.14;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - size * 1.4);
+        ctx.lineTo(tx + size * 0.65, ty + size * 0.2);
+        ctx.lineTo(tx - size * 0.65, ty + size * 0.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (id === 'nebula') {
+      // Estrelas distantes e planeta sutil nos cantos superiores
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.26)';
+      const stars = [
+        [0.09, 0.10], [0.18, 0.22], [0.29, 0.09],
+        [0.72, 0.12], [0.85, 0.08], [0.92, 0.24],
+      ];
+      for (const [sx, sy] of stars) {
+        ctx.beginPath();
+        ctx.arc(w * sx, h * sy, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#F472B6';
+      ctx.beginPath();
+      ctx.arc(w * 0.87, h * 0.15, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.32)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(w * 0.87, h * 0.15, 28, 7, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   renderBoss(ctx, x, y, scale) {
+    const isCalm = this.lowStim || this.reducedMotion;
+    const bossTilt = isCalm ? 0 : Math.cos(this.bossSwayTime) * 0.14;
+
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
@@ -887,47 +1026,67 @@ export class FocusGameEngine {
     // Aura de energia quando em Lock-On
     if (this.adaptive.bossLockOn) {
       ctx.beginPath();
-      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
       ctx.lineWidth = 3;
       ctx.stroke();
 
       // Arco de carga de captura ao redor do Guardião
       ctx.beginPath();
-      ctx.arc(0, 0, 41, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.adaptive.bossCharge);
+      ctx.arc(0, 0, 45, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.adaptive.bossCharge);
       ctx.strokeStyle = '#34D399';
       ctx.lineWidth = 5;
       ctx.stroke();
     }
 
-    // Asas estilizadas da Nave-Guardiã (geometria original)
-    ctx.fillStyle = '#4C1D95';
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, 14);
-    ctx.lineTo(30, -10);
-    ctx.lineTo(14, -18);
-    ctx.lineTo(-14, -18);
-    ctx.lineTo(-30, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.rotate(bossTilt);
 
-    // Núcleo luminoso central
-    ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : '#38BDF8';
-    ctx.beginPath();
-    ctx.arc(0, -4, 9, 0, Math.PI * 2);
-    ctx.fill();
+    const bossDrawable = getSpriteDrawable(
+      this.bossConfig.key,
+      this.bossConfig.filter,
+      this.bossConfig.tintKey
+    );
+
+    if (bossDrawable) {
+      const size = 84;
+      ctx.drawImage(bossDrawable, -size / 2, -size / 2, size, size);
+    } else {
+      // Fallback procedural enquanto o PNG carrega ou sem DOM
+      ctx.fillStyle = '#4C1D95';
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(30, -10);
+      ctx.lineTo(14, -18);
+      ctx.lineTo(-14, -18);
+      ctx.lineTo(-30, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : '#38BDF8';
+      ctx.beginPath();
+      ctx.arc(0, -4, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
 
   renderPlayer(ctx, x, y, effSpeed) {
-    ctx.save();
-    ctx.translate(x, y);
+    const isCalm = this.lowStim || this.reducedMotion;
+    const floatY = isCalm ? 0 : Math.sin(this.animTime * 3.1) * 3.5;
+    const glowSquash = isCalm ? 0 : this.playerGlow * 0.08;
+    const scaleX = 1 + glowSquash;
+    const scaleY = 1 - glowSquash * 0.65;
 
-    // Rastros duplos nos propulsores (crescem com a velocidade, como no vídeo!)
+    ctx.save();
+    ctx.translate(x, y + floatY);
+    ctx.rotate(this.playerBankAngle);
+    ctx.scale(scaleX, scaleY);
+
+    // 1A. Rastros duplos nos propulsores (crescem com a velocidade!)
     const trailLen = Math.max(14, (effSpeed - 0.25) * 65);
     ctx.strokeStyle = this.adaptive.bossLockOn
       ? 'rgba(253, 224, 71, 0.85)'
@@ -943,32 +1102,77 @@ export class FocusGameEngine {
     if (this.playerGlow > 0.05 || this.adaptive.bossLockOn) {
       const alpha = this.adaptive.bossLockOn ? 0.65 : this.playerGlow * 0.85;
       ctx.beginPath();
-      ctx.ellipse(0, 8, 44 + this.playerGlow * 14, 17 + this.playerGlow * 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 8, 46 + this.playerGlow * 14, 19 + this.playerGlow * 6, 0, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(192, 132, 252, ${alpha})`;
       ctx.lineWidth = 4;
       ctx.stroke();
     }
 
-    // Base do hovercraft (usa a skin desbloqueada selecionada!)
-    ctx.fillStyle = this.craftSkin.hull;
-    ctx.strokeStyle = this.adaptive.bossLockOn ? '#FDE047' : this.craftSkin.trim;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 6, 30, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const hullFilter = this.craftSkin.hullFilter || 'none';
+    const hullTag = this.craftSkin.id || 'classic';
+    const flameFilter = this.adaptive.bossLockOn
+      ? 'hue-rotate(-25deg) saturate(1.6) brightness(1.28)'
+      : this.craftSkin.flameFilter || 'none';
+    const flameTag = this.adaptive.bossLockOn ? 'lockon' : hullTag;
 
-    // Cabine
-    ctx.fillStyle = this.craftSkin.trim;
-    ctx.beginPath();
-    ctx.arc(0, -6, 12, 0, Math.PI * 2);
-    ctx.fill();
+    const hullDrawable = getSpriteDrawable('nave-casco', hullFilter, hullTag);
+    const canopyDrawable = getSpriteDrawable('nave-cupula', 'none', 'base');
+    const flameDrawable = getSpriteDrawable('nave-fogo', flameFilter, flameTag);
+    const pilotDrawable = this.pilotKey
+      ? getSpriteDrawable(this.pilotKey, 'none', 'base')
+      : null;
 
-    // Propulsor central
-    ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : this.craftSkin.trail;
-    ctx.beginPath();
-    ctx.ellipse(0, 17, 11, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (hullDrawable && canopyDrawable) {
+      const shipSize = 104;
+      const half = shipSize / 2;
+
+      // 1B. Chamas dos 3 propulsores (pulsando conforme effSpeed; estável em lowStim)
+      if (flameDrawable) {
+        const pulse = isCalm
+          ? 1
+          : 0.94 + Math.sin(this.animTime * 22) * 0.08;
+        const speedStretch = Math.min(1.36, 0.85 + effSpeed * 0.34) * pulse;
+        ctx.save();
+        ctx.translate(0, 8);
+        ctx.scale(0.95 + (speedStretch - 1) * 0.25, speedStretch);
+        ctx.drawImage(flameDrawable, -half, -half - 8, shipSize, shipSize);
+        ctx.restore();
+      }
+
+      // 2. Piloto com leve follow-through (2–4 px + leve inclinação nas curvas)
+      if (pilotDrawable) {
+        ctx.save();
+        ctx.translate(this.pilotLagX, 0);
+        ctx.rotate(this.playerBankAngle * 0.32);
+        ctx.drawImage(pilotDrawable, -half, -half, shipSize, shipSize);
+        ctx.restore();
+      }
+
+      // 3. Casco metálico (cobre naturalmente a base dos ombros do piloto)
+      ctx.drawImage(hullDrawable, -half, -half, shipSize, shipSize);
+
+      // 4. Cúpula translúcida com brilho por cima do piloto
+      ctx.drawImage(canopyDrawable, -half, -half, shipSize, shipSize);
+    } else {
+      // Fallback procedural enquanto os PNGs carregam ou sem DOM
+      ctx.fillStyle = this.craftSkin.hull;
+      ctx.strokeStyle = this.adaptive.bossLockOn ? '#FDE047' : this.craftSkin.trim;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 30, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = this.craftSkin.trim;
+      ctx.beginPath();
+      ctx.arc(0, -6, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = this.adaptive.bossLockOn ? '#FDE047' : this.craftSkin.trail;
+      ctx.beginPath();
+      ctx.ellipse(0, 17, 11, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }

@@ -23,6 +23,12 @@ import {
   recordCompletedSession,
   saveRegistry,
 } from './engine/storage.js';
+import {
+  PILOT_OPTIONS,
+  getPilotIdForAvatar,
+  getPilotOption,
+  preloadSprites,
+} from './engine/sprites.js';
 import { isTtsSupported, speakPtBr, stopSpeaking } from './engine/tts.js';
 import {
   canSelectStage,
@@ -31,6 +37,8 @@ import {
   getWorldNumberForStage,
 } from './engine/worldmap.js';
 
+preloadSprites();
+
 let registry = loadRegistry();
 let store = getActiveData(registry);
 let activeCrew = getActiveCrewMember(registry);
@@ -38,6 +46,8 @@ let currentProfile = activeCrew ? AGE_PROFILES[activeCrew.data.ageId] : null;
 let selectedEnergy = 'calm';
 let selectedStage = store.currentStage;
 let viewedWorld = getWorldNumberForStage(store.currentStage);
+let selectedHomePilotId = 'raposa';
+let homePilotTouched = false;
 let lastMapCuriosityText = '';
 let lastSummaryCuriosityText = '';
 let engine = null;
@@ -63,6 +73,7 @@ const el = {
   crewExistingWrap: document.getElementById('crew-existing-wrap'),
   crewListHome: document.getElementById('crew-list-home'),
   inputCrewAlias: document.getElementById('input-crew-alias'),
+  pilotPickerHome: document.getElementById('pilot-picker-home'),
   ageGrid: document.getElementById('age-grid'),
   prepAgeBadge: document.getElementById('prep-age-badge'),
   worldTitle: document.getElementById('world-title'),
@@ -75,6 +86,7 @@ const el = {
   stageTitle: document.getElementById('stage-title'),
   stageUnlockPreview: document.getElementById('stage-unlock-preview'),
   stageDesc: document.getElementById('stage-desc'),
+  quickPilotChips: document.getElementById('quick-pilot-chips'),
   quickCraftBar: document.getElementById('quick-craft-bar'),
   quickCraftChips: document.getElementById('quick-craft-chips'),
   interestsGrid: document.getElementById('interests-grid'),
@@ -86,6 +98,7 @@ const el = {
   energyGrid: document.getElementById('energy-grid'),
   selectBiome: document.getElementById('select-biome'),
   selectCraft: document.getElementById('select-craft'),
+  selectPilot: document.getElementById('select-pilot'),
   selectDuration: document.getElementById('select-duration'),
   chkLowStim: document.getElementById('chk-low-stim'),
   chkTilt: document.getElementById('chk-tilt'),
@@ -202,8 +215,27 @@ function renderCrewLists() {
   });
 }
 
+function renderPilotPickerHome() {
+  if (!el.pilotPickerHome) return;
+  el.pilotPickerHome.innerHTML = '';
+  PILOT_OPTIONS.forEach((opt) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'craft-chip';
+    btn.setAttribute('aria-pressed', String(opt.id === selectedHomePilotId));
+    btn.textContent = `${opt.avatar} ${opt.id === 'none' ? 'Nave Limpa' : opt.label}`;
+    btn.addEventListener('click', () => {
+      selectedHomePilotId = opt.id;
+      homePilotTouched = true;
+      renderPilotPickerHome();
+    });
+    el.pilotPickerHome.appendChild(btn);
+  });
+}
+
 function renderAgeSelector() {
   renderCrewLists();
+  renderPilotPickerHome();
   el.ageGrid.innerHTML = '';
   Object.values(AGE_PROFILES).forEach((profile) => {
     const btn = document.createElement('button');
@@ -288,6 +320,22 @@ function renderInterests() {
   });
 }
 
+function getActivePilotId() {
+  if (store.preferences.pilotId) return store.preferences.pilotId;
+  return getPilotIdForAvatar(activeCrew?.avatar, currentProfile?.id || 'kids');
+}
+
+function applyPilotSelection(pilotId) {
+  store.preferences.pilotId = pilotId;
+  const opt = getPilotOption(pilotId);
+  if (activeCrew) {
+    activeCrew.avatar = opt.avatar;
+    el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
+  }
+  if (el.selectPilot) el.selectPilot.value = pilotId;
+  saveStore();
+}
+
 function renderWorldMap() {
   const maxStage = store.currentStage;
   const maxWorld = getWorldNumberForStage(maxStage);
@@ -351,6 +399,7 @@ function renderWorldMap() {
     el.worldMapNodes.appendChild(btn);
   });
 
+  el.worldMapAvatar.textContent = getPilotOption(getActivePilotId()).avatar;
   el.worldMapAvatar.style.left = `${avatarTarget.x}%`;
   el.worldMapAvatar.style.top = `${avatarTarget.y}%`;
   el.worldMapAvatar.hidden = !nodes.some((n) => n.stage === selectedStage);
@@ -403,6 +452,35 @@ function renderStagePrep() {
   const savedSkin = store.preferences.craftSkinId || 'classic';
   const activeSkinId = unlockedCrafts.some((u) => u.id === savedSkin) ? savedSkin : 'classic';
   el.selectCraft.value = activeSkinId;
+
+  const activePilotId = getActivePilotId();
+  if (el.selectPilot) {
+    el.selectPilot.innerHTML = '';
+    PILOT_OPTIONS.forEach((optItem) => {
+      const opt = document.createElement('option');
+      opt.value = optItem.id;
+      opt.textContent = `${optItem.avatar} ${optItem.label}`;
+      el.selectPilot.appendChild(opt);
+    });
+    el.selectPilot.value = activePilotId;
+  }
+
+  if (el.quickPilotChips) {
+    el.quickPilotChips.innerHTML = '';
+    PILOT_OPTIONS.forEach((optItem) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'craft-chip';
+      btn.setAttribute('aria-pressed', String(optItem.id === activePilotId));
+      btn.textContent = `${optItem.avatar} ${optItem.id === 'none' ? 'Nave Limpa' : optItem.label}`;
+      btn.addEventListener('click', () => {
+        applyPilotSelection(optItem.id);
+        audio.playZoneHit();
+        renderStagePrep();
+      });
+      el.quickPilotChips.appendChild(btn);
+    });
+  }
 
   // Seletor rápido de nave direto no mapa quando há > 1 nave desbloqueada!
   if (unlockedCrafts.length > 1) {
@@ -459,13 +537,15 @@ function syncActiveCrewToUI() {
 
 function createAndEnterCrew(ageId) {
   const alias = el.inputCrewAlias ? el.inputCrewAlias.value : '';
-  const res = addCrewMember(registry, { alias, ageId });
+  const pilotId = ageId === 'adults' && !homePilotTouched ? 'none' : selectedHomePilotId;
+  const res = addCrewMember(registry, { alias, ageId, pilotId });
   if (!res.ok) {
     alert(res.reason);
     return;
   }
   registry = res.registry;
   if (el.inputCrewAlias) el.inputCrewAlias.value = '';
+  homePilotTouched = false;
   saveStore();
   syncActiveCrewToUI();
 }
@@ -520,8 +600,12 @@ el.btnCloseSettings.addEventListener('click', () => {
   store.preferences.tiltEnabled = el.chkTilt.checked;
   store.preferences.biomeIndex = Number(el.selectBiome.value) || 0;
   store.preferences.craftSkinId = el.selectCraft.value || 'classic';
+  if (el.selectPilot && el.selectPilot.value) {
+    applyPilotSelection(el.selectPilot.value);
+  }
   store.preferences.durationSec = Number(el.selectDuration.value) || 180;
   saveStore(store);
+  renderStagePrep();
   el.modalSettings.hidden = true;
 });
 
@@ -642,6 +726,9 @@ function startMission() {
     profile: currentProfile,
     stageConfig,
     craftSkin,
+    pilotId: getActivePilotId(),
+    avatar: activeCrew?.avatar,
+    worldNumber: getWorldNumberForStage(selectedStage),
     biomeIndex: store.preferences.biomeIndex,
     durationSec: store.preferences.durationSec,
     lowStim: store.preferences.lowStim,

@@ -89,3 +89,17 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
   - Mini-modo opcional de **Memória de Trabalho** (recordar 2–3 símbolos em sequência entre trechos).
 - **Fase 3 — Co-Design e Validação:**
   - Testes em celulares Android de entrada e tablets (portrait e landscape) + validação de usabilidade com pessoas com TDAH (crianças, famílias e adultos).
+
+---
+
+## 5. Upgrade Visual 2D Animado (Conformidade `guardiao-padrao-ouro` + W3C COGA)
+- **Nave em 3 camadas + Pilotos (`src/engine/sprites.js` + `src/assets/`):**
+  - Ordem exata de renderização em `renderPlayer()`: rastros + `nave-fogo.png` (pulsando com `effSpeed` e brilho dourado no `bossLockOn`) → `piloto-*.png` (Raposa `🦊`, Golfinho `🐬`, Coruja `🦉` com *follow-through* nas curvas) → `nave-casco.png` → `nave-cupula.png`.
+  - Inclinação lateral (*banking* até `±14°`), flutuação senoidal suave e *squash & stretch* ao cruzar Zonas de Fluxo.
+  - **Variação de cor via canvas offscreen** (`CRAFT_SKINS`: `classic`, `comet`, `aurora`, `emerald`, `solar`, `sapphire`) gerada uma única vez por skin para manter 60fps em Android de entrada.
+  - **Guardrail Adultos (15+):** opção **"Nave Limpa (sem mascote)"** disponível no seletor de piloto, Ajustes e como padrão limpo para adultos.
+- **Guardiões / Bosses por Mundo:**
+  - Mundo 1 (`boss-vagalume.png`), Mundo 2 (`boss-manta.png`), Mundo 3 (`boss-prisma.png`) e Mundos 4+ ciclando os 3 modelos com variação de cor offscreen distinta por Mundo/Constelação.
+- **Cenário Paralaxe Suave (`BIOMES`) & Baixo Estímulo:**
+  - Detalhes ambientais apenas nas margens externas e horizonte (baixo contraste, dessaturados no `greyscaleBlend`).
+  - Quando `lowStim` ou `prefers-reduced-motion` está ativo, a flutuação é reduzida, chamas ficam estáveis e detalhes decorativos de cenário são ocultados. Alvos `SPECIMENS` mantêm formas geométricas puras com dupla codificação.

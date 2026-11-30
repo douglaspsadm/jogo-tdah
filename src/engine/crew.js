@@ -1,4 +1,5 @@
 import { AGE_PROFILES } from '../config/profiles.js';
+import { getPilotIdForAvatar, getPilotOption } from './sprites.js';
 
 /**
  * Tripulação Local Sem Cadastro (inspirado no Multi-Caderno do Lume).
@@ -15,7 +16,7 @@ export function sanitizeAlias(raw, fallback = 'Tripulante') {
   return cleaned || fallback;
 }
 
-export function createCrewMemberData(ageId = 'kids') {
+export function createCrewMemberData(ageId = 'kids', pilotId = 'raposa') {
   const profile = AGE_PROFILES[ageId] || AGE_PROFILES.kids;
   return {
     ageId: profile.id,
@@ -29,6 +30,7 @@ export function createCrewMemberData(ageId = 'kids') {
       tiltEnabled: false,
       biomeIndex: 0,
       craftSkinId: 'classic',
+      pilotId,
       durationSec: profile.defaultDurationSec,
     },
     dailySeconds: {},
@@ -43,7 +45,7 @@ export function createCrewRegistry() {
   };
 }
 
-export function addCrewMember(registry, { alias, avatar, ageId = 'kids' }) {
+export function addCrewMember(registry, { alias, avatar, ageId = 'kids', pilotId } = {}) {
   const list = Array.isArray(registry?.list) ? [...registry.list] : [];
   if (list.length >= MAX_CREW) {
     return {
@@ -53,15 +55,23 @@ export function addCrewMember(registry, { alias, avatar, ageId = 'kids' }) {
     };
   }
   const profile = AGE_PROFILES[ageId] || AGE_PROFILES.kids;
-  const safeAvatar = CREW_AVATARS.includes(avatar)
-    ? avatar
-    : CREW_AVATARS[list.length % CREW_AVATARS.length];
+  let safeAvatar;
+  if (avatar && (CREW_AVATARS.includes(avatar) || avatar === '🛸')) {
+    safeAvatar = avatar;
+  } else if (pilotId) {
+    safeAvatar = getPilotOption(pilotId).avatar;
+  } else if (profile.id === 'adults') {
+    safeAvatar = '🚀';
+  } else {
+    safeAvatar = CREW_AVATARS[list.length % CREW_AVATARS.length];
+  }
+  const resolvedPilotId = pilotId || getPilotIdForAvatar(safeAvatar, profile.id);
   const id = `crew-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const entry = {
     id,
     alias: sanitizeAlias(alias, `${profile.badge} ${list.length + 1}`),
     avatar: safeAvatar,
-    data: createCrewMemberData(profile.id),
+    data: createCrewMemberData(profile.id, resolvedPilotId),
   };
   list.push(entry);
   return {

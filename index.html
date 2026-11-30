@@ -46,6 +46,7 @@
 
         <div class="crew-name-row">
           <input id="input-crew-alias" class="text-input" type="text" maxlength="22" placeholder="Apelido curto (opcional, ex.: Lucas)" aria-label="Apelido do tripulante (opcional)" />
+          <div id="pilot-picker-home" class="pilot-picker" role="group" aria-label="Escolher piloto da nave"></div>
         </div>
 
         <div id="age-grid" class="age-grid" role="group" aria-label="Seletor de idade">
@@ -94,13 +95,18 @@
           </div>
         </div>
 
-        <!-- CARTÃO DA FASE ATUAL + SELETOR RÁPIDO DE NAVE + BOTÃO PRINCIPAL -->
+        <!-- CARTÃO DA FASE ATUAL + SELETOR RÁPIDO DE NAVE/PILOTO + BOTÃO PRINCIPAL -->
         <div id="stage-card" class="stage-card" aria-live="polite">
           <div class="stage-card__head">
             <strong id="stage-title">Fase 1 · Primeiro Voo</strong>
             <span id="stage-unlock-preview" class="stage-card__unlock">🎁 Desbloqueia: Nave Cometa</span>
           </div>
           <p id="stage-desc" class="stage-card__desc"></p>
+        </div>
+
+        <div id="quick-pilot-bar" class="quick-craft-bar" aria-label="Escolher piloto da nave">
+          <span class="quick-craft-label">🧑‍🚀 Piloto:</span>
+          <div id="quick-pilot-chips" class="quick-craft-chips"></div>
         </div>
 
         <div id="quick-craft-bar" class="quick-craft-bar" hidden aria-label="Escolher nave desbloqueada">
@@ -322,6 +328,10 @@
         <div class="option-block">
           <label for="select-craft" class="option-label">Nave desbloqueada</label>
           <select id="select-craft" class="select-input"></select>
+        </div>
+        <div class="option-block">
+          <label for="select-pilot" class="option-label">Piloto da nave</label>
+          <select id="select-pilot" class="select-input"></select>
         </div>
         <div class="option-block">
           <label for="select-duration" class="option-label">Duração</label>
