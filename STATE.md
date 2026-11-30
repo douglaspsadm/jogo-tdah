@@ -3,56 +3,47 @@
 Última atualização: 2026-11-30
 
 ## Estado Atual
-- **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `main` protegida).
-- **Marco atual:** **Todas as Etapas 0 a 9 concluídas e validadas** em `feat/desenvolvimento`, prontas para revisão do usuário (push e merge na `main` aguardam autorização explícita).
+- **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
+- **Marco atual:** **Etapas 0 a 9 + Auditoria Técnica de Estabilidade, Acessibilidade WCAG/COGA e PWA concluídas e validadas** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v15` (100% dos 35 arquivos de `src/` + raiz em precache, 0 caminhos quebrados, limpeza de caches antigos no `activate`).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v16` (100% dos arquivos de `src/` + ícones PWA em precache, estratégia network-first para código/HTML e stale-while-revalidate para assets, limpeza de caches antigos no `activate`).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte (toda a arte em produção é original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **56/56 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`, `tests/stage8_customization.test.mjs`, `tests/stage9_validation.test.mjs`).
-- **Validação responsiva em Google Chrome headless (Playwright contra `scripts/serve.mjs`):** Desktop `1280×800`, Mobile Retrato `390×844` e Mobile Paisagem `844×390` — fluxo completo (tripulação → energia → mapa → gameplay → baixo estímulo → teclado `ArrowRight` + `Escape` Pausa Segura) com `0` erros de página e `0` overflow horizontal.
+- `npm run lint`: **0 erros** (`eslint.config.mjs` com `no-undef: error` em `src/`, `sw.js` e `scripts/`).
+- `npm test`: **65/65 testes passando** (56 anteriores + 9 novos em `tests/audit_fixes.test.mjs`).
+- **Smoke Test E2E em Google Chrome headless (Playwright contra `scripts/serve.mjs` em `390×844`):** criação de tripulante em 2 passos → check-in de energia preservando `lowStim` → duração `240s` → `Escape` fechando modal → reload retomando último perfil ativo → gameplay + Pausa Segura → celebração → botão Voltar ao mapa (zero `ReferenceError`) → importação de backup com `currentStage: 12` → **0 erros de página**.
 
-## Etapas Concluídas (0 a 9)
-- [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
-- [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
-  - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
-  - DOM API segura (`textContent`) em tripulação, histórico, resumo e KPIs (`src/main.js`) + sanitização profunda em `parseBackupJson()` (`src/engine/progress.js`).
-  - Métricas nulas preservadas (`adaptive.js`, `progress.js`), omissão de `null` em `buildProgressSvg()` (nunca plota `0%` falso) e exibição de contagem `n de N` + contexto de `d'` e Tempo de Reação no resumo.
-- [x] **Etapa 2 — Sistema de celebrações e encerramentos:**
-  - Fluxo `GAMEPLAY → CELEBRAÇÃO → RESUMO → ESCOLHA` (`src/engine/celebration.js`, `screen-celebration` com foco acessível, `sw.js` `v10+`).
-  - Tipos A (Missão), B (Mundo/5ª fase), C (Voluntário sem som de vitória/desbloqueio e resumo coerente) e D (Adulto minimalista).
-  - Mapeamento corrigido de sprites e nomes dos Guardiões por mundo (sem fallback forçado nem `undefined`).
-- [x] **Etapa 3 — Progressão dos mundos e fases:**
-  - Campanha reestruturada em 4 mundos × 5 fases (`FIXED_STAGES` 1..20) + Constelações Infinitas (`21+`) em `src/engine/campaign.js`.
-  - Metadados completos (`worldNumber`, `stageInWorld`, `worldName`, `originalBiome`, `guardianKey`, `narrativeGoal`, `gameplayGoal`, `ruleSwitches`, `speedScale`, `unlock`).
-  - `speedScale` contido (`1.00`–`1.22`, reiniciando suavemente na entrada de cada mundo) para preservar a calibração da escada adaptativa 75%–85%.
-- [x] **Etapa 4 — Identidade Adolescente e Adulta:**
-  - 4 faixas etárias em `src/config/profiles.js` (`kids` 7–10, `teens` 11–14, `teens_plus` 15–17, `adults` 18+ **Foco & Clareza**) mantendo o mesmo núcleo adaptativo sem aumentar velocidade para adultos.
-  - Confirmação voluntária e não destrutiva para perfis `adults` legados (`confirmLegacyAgeProfile()` em `src/engine/crew.js`, `ageConfirmed` em `src/engine/storage.js`, banner `#legacy-age-banner`).
-  - Tema CSS minimalista `[data-age-profile="adults"]`, Nave Limpa padrão para 15–17 e 18+, suporte em `curiosities.js`/`celebration.js` e `tests/stage4_profiles_migration.test.mjs`.
-- [x] **Etapa 5 — Novo Painel de Evolução e Métricas + Modularização & Ergonomia Mobile:**
-  - Separação explícita **A. Progresso da Expedição** vs. **B. Registro de Sessões** (`src/engine/progress.js`, `src/ui/progress-panel.js`, `index.html`, `src/styles.css`).
-  - Registro com contagens `n/N`, duração, fase, bioma, TR±variabilidade e `d'` educacional; gráfico acessível com 3 séries (atenção seletiva, rejeição de distratores e navegação) explicando 75%–85% como calibração adaptativa.
-  - Reflexão opcional pós-sessão (`saveSessionReflection()` em `src/engine/storage.js`) estritamente restrita a adultos (`18+`), voluntária e 100% local (`tests/stage5_progress_panel.test.mjs`).
-  - Ergonomia mobile: `safe-area-inset-*`, layout landscape, `touch-action: none`, Auto-Pausa Segura em `visibilitychange`/`blur`, compensação de `spawnedAt` na pausa e `setLowStim()` atualizando `reducedMotion` em tempo real (`tests/ergonomics.test.mjs`).
-- [x] **Etapa 6 — Evolução Visual dos Quatro Biomas:**
-  - 4 cenários 16:9 originais em WebP otimizado (`src/assets/biomes/biome-{river,clouds,forest,nebula}-bg.webp`, 30–81 KB cada) com centro limpo e detalhes nas margens, sem pista/nave/Guardião/UI/texto.
-  - Refatoração de `FocusGameEngine.render()` (`src/engine/game.js`) com fundo WebP proporcional (`drawBiomeCover`) sem encobrimento opaco, fallback procedural seguro e modo baixo estímulo preservando a paisagem estática sem partículas/`speedLines`.
-  - Pré-carregamento em `src/engine/sprites.js`, precache em `sw.js` (`v13`), inventário em `docs/guia-de-assets-visuais.md` e `tests/stage6_biomes.test.mjs`.
-- [x] **Etapa 7 — Nova Identidade dos Guardiões:**
-  - 4 Guardiões distintos para os 4 Mundos: `boss-vagalume` (Vale dos Vagalumes), `boss-manta` (Ilhas das Nuvens), `boss-forest` (novo sprite 512×512 RGBA para Bosque dos Ventos) e `boss-prisma` (Nebulosa Calma), preservando nomes legados e chave `bossCaptures`.
-  - 4 retratos dedicados 512×512 RGBA (`src/assets/guardians/guardian-{vagalume,manta,forest,prism}-portrait.png`) integrados em `sprites.js`, `celebration.js` e precache `sw.js` (`v14`).
-  - Linguagem de encontro/conexão/sintonia e efeitos suaves em `triggerBossCaptureFx()`, `renderBoss()` e feixe harmônico em `game.js` (zero partículas/flash em `lowStim`/`reducedMotion`), validados em `tests/stage7_guardians.test.mjs`.
-- [x] **Etapa 8 — Sistema de Personalização Desacoplado:**
-  - `resolveMissionCustomization()` (`src/engine/campaign.js`) e `FocusGameEngine` (`src/engine/game.js`) desacoplam explicitamente `originalBiome`, `selectedBiome`, `selectedCraft` e `worldGuardian` (preservando o Guardião do mundo mesmo ao trocar o cenário).
-  - Seletor rápido de bioma (`#quick-biome-bar`) e nave antes de qualquer fase disponível, botão **"Restaurar bioma original do mundo"** (`#btn-restore-original-biome` e `#btn-settings-restore-biome`), persistência local sem alterar progresso (`setCustomBiome`, `restoreOriginalBiome`, `setCustomCraft` em `storage.js`) e `tests/stage8_customization.test.mjs`.
-- [x] **Etapa 9 — Validação Final e Documentação Completa:**
-  - `docs/plano-de-validacao.md`, `docs/guia-de-assets-visuais.md`, `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md` revisados e sincronizados.
-  - Auditoria automatizada de 100% do `sw.js` (`tests/stage9_validation.test.mjs`) e validação responsiva em Google Chrome headless (Desktop, Mobile Retrato e Mobile Paisagem).
+## Etapas Concluídas (0 a 10)
+- [x] **Etapas 0 a 9:** auditoria científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e documentação consolidada.
+- [x] **Etapa 10 — Correções da Auditoria Técnica, Acessibilidade, Safari/iOS e PWA:**
+  - **Runtime, dados e motor adaptativo:** `renderStagePrep()` no botão de voltar ao mapa da celebração; roundtrip completo e sanitizado em `parseBackupJson()` + `revokeObjectURL` adiado; check-in de energia só ativa `lowStim` (nunca desliga preferência salva); duração `240s` no `<select>`; contadores acumulados `totals` além do corte de 40 sessões e exclusão de sessões sem estímulos; escada Go/No-Go 75–85% como única controladora da velocidade; histerese `0.72`/`0.62` + rampa contínua no lock-on do Guardião; `computeDPrime()` retorna `null` se faltar alvo ou distrator; timer de captura do Guardião pausável (`pendingBossSwitchMs`); `playMemorySequence()` cancelável + tratamento de `'idle'`; `e.repeat` ignorado nas teclas de ação.
+  - **Acessibilidade WCAG/COGA e LGPD:** removida trava `user-scalable=no` do viewport (WCAG 1.4.4); suporte a `click` (leitores de tela/switch) nos controles do HUD; `showRuleOverlay()` atualiza DOM in-place sem perder foco; gerenciamento de foco + `Escape` nos modais e bloqueio de vazamento de setas em modais/`<select>`; confirmação em 2 passos para criar tripulante + exclusão local de tripulante (`removeCrewMember`, LGPD); teto diário configurável (`#select-daily-limit`); retomada automática do último perfil ativo ao carregar.
+  - **Safari/iOS, Canvas e PWA/Infra:** tint de naves e biomas em escala de cinza pré-renderizados via `ImageData` offscreen (sem `ctx.filter` por frame); `DeviceOrientationEvent.requestPermission()` no iOS; banner do canvas com quebra de linha + anúncio via `#hud-live-region`; ícones PWA (`icon.svg`, `icon-192.png`, `icon-512.png`), `favicon`, `apple-touch-icon` e `manifest.webmanifest`; `sw.js` `v16` network-first para código/HTML; aviso gentil em erro de cota no `saveRegistry()`; `serve.mjs` com MIME `.webp`/`.ico` e guarda `ROOT + path.sep`; fonte única de desbloqueios derivada de `FIXED_STAGES` e `STAGES_PER_WORLD = 5`; `eslint.config.mjs` (`no-undef`) + `tests/audit_fixes.test.mjs`.
 
-## Próximos Passos (Aguardando Autorização do Usuário)
-1. Revisar os commits locais em `feat/desenvolvimento` e autorizar `git push origin feat/desenvolvimento` (e eventual PR/merge para `main`).
-2. Realizar testes presenciais em celulares reais (toque, inclinação, PWA offline em modo avião) e sessões de usabilidade com participantes das 4 faixas etárias.
-3. Opcional: adicionar `favicon.ico` / ícone SVG para eliminar o 404 automático de favicon no console do navegador.
+## Próximo Passo — Avaliação da Progressão por Faixa Etária (`kids`, `teens`, `teens_plus`, `adults`)
+
+> **Regra de governança:** Antes de implementar qualquer item marcado `[NOVA MECÂNICA]`, aplicar o protocolo `guardiao-padrao-ouro` (`AGENTS.md §1.1`) e registrar o veredito em `docs/decisoes-de-design.md`. Itens `[AJUSTE]` são correções de coerência e não exigem veredito.
+
+### Achados priorizados para a próxima rodada
+- **P1 `[AJUSTE]` Texto das fases não se adapta à idade:** `getStageConfig(stage)` não recebe o perfil; `stageCfg.description` exibe jargão ("controle inibitório", "flexibilidade cognitiva") para crianças 7–10 anos (contrariando COGA) e títulos infantis para `18+`. Criar variantes de `description`/`narrativeGoal` por faixa e resolver por perfil.
+- **P1 `[AJUSTE]` Campos de perfil e campanha não usados:** `enableRuleSwitch`, `showDPrime`, `guideName` (Luma/Vega), `welcomeTitle`, `copy.ruleSwitch`, `gameplayGoal`/`narrativeGoal` não chegam à UI (hoje `kids` recebe trocas de foco a partir da fase 3 mesmo com `enableRuleSwitch: false`). Decidir ligar ou remover cada campo e registrar em `docs/decisoes-de-design.md`.
+- **P1 `[AJUSTE]` Documentação diverge do código:** sincronizar `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` e `docs/plano-de-validacao.md` com as 4 faixas reais, velocidades (`0.42 / 0.52 / 0.60 / 0.60`) e regras de troca de foco.
+- **P2 `[AJUSTE]` `teens_plus` e `adults` com parâmetros numéricos idênticos:** confirmar e documentar a intenção (incluindo por que 15–17 tem o mesmo teto de velocidade que 18+).
+- **P2 `[AJUSTE]` Ritmo de progressão idêntico e curto (~4 dias para 20 fases):** avaliar ritmo por faixa (ex.: mais ambientação para `kids`) e documentar duração esperada da campanha por perfil.
+- **P2 `[AJUSTE]` Recompensas e insígnias invisíveis:** cosméticos acabam na fase 13 e `store.badges` não é exibido em nenhuma tela. Exibir insígnias no Painel de Evolução (seção A) sem streaks/FOMO.
+- **P2 `[AJUSTE]` Progressão por tempo e não por participação:** missão com 0 estímulos respondidos não deve liberar a próxima fase (sem punição: manter fase disponível com mensagem gentil) + avaliar pausa gentil por inatividade.
+- **P2 `[NOVA MECÂNICA]` Check-in de energia ajustando a sessão:** no estado "cansado"/"agitado", sugerir (nunca impor) duração mais curta (1–3 min) e ritmo inicial mais suave (requer `guardiao-padrao-ouro`).
+- **P3 `[NOVA MECÂNICA]` Lacunas em funções executivas e regulação emocional:** integrar modo Memória ao histórico/progresso, explorar planejamento/percepção de tempo, check-in emocional antes/depois e ampliar `dailyTip` contextual (requer `guardiao-padrao-ouro`).
+- **P3 `[AJUSTE]` Dosagem diária por faixa:** revisar oferta de 5 min no seletor de duração para crianças de 7–10 anos (acima da micro-missão padrão de 3 min).
+
+### Critérios de aceite da próxima rodada
+1. Nenhum texto de fase exibido a 7–10 anos contém jargão ("controle inibitório", "flexibilidade cognitiva").
+2. Todo campo de perfil e de campanha restante é usado na interface ou foi removido.
+3. GDD, `decisoes-de-design.md` e `plano-de-validacao.md` descrevem exatamente as 4 faixas e os valores do código.
+4. Insígnias visíveis no Painel de Evolução.
+5. Missão com 0 estímulos respondidos não libera a próxima fase.
+6. `npm test` passando, com testes novos cobrindo resolução de texto por faixa e regra de 0 estímulos.
+7. Entrega no formato do `AGENTS.md §3` (8 itens).
+

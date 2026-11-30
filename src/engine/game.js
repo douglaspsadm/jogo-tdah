@@ -1,4 +1,5 @@
 import { BIOMES, SPECIMENS } from '../config/profiles.js';
+import { STAGES_PER_WORLD } from './campaign.js';
 import {
   activateBossChase,
   createAdaptiveState,
@@ -138,7 +139,7 @@ export class FocusGameEngine {
     this.targetIndex = 0;
     this.stage = this.stageConfig.stage;
     this.worldNumber =
-      options.worldNumber || Math.floor((Math.max(1, this.stage) - 1) / 5) + 1;
+      options.worldNumber || Math.floor((Math.max(1, this.stage) - 1) / STAGES_PER_WORLD) + 1;
     this.pilotKey =
       options.pilotKey !== undefined
         ? options.pilotKey
@@ -277,15 +278,17 @@ export class FocusGameEngine {
       }
       this.pendingTimers.clear();
     }
-    window.removeEventListener('resize', this.handleResize);
-    window.removeEventListener('orientationchange', this.handleResize);
-    window.removeEventListener('keydown', this.handleKeyDown);
-    window.removeEventListener('keyup', this.handleKeyUp);
-    window.removeEventListener('deviceorientation', this.handleOrientation);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.handleResize);
+      window.removeEventListener('orientationchange', this.handleResize);
+      window.removeEventListener('keydown', this.handleKeyDown);
+      window.removeEventListener('keyup', this.handleKeyUp);
+      window.removeEventListener('deviceorientation', this.handleOrientation);
+      window.removeEventListener('pointermove', this.handlePointerMove);
+      window.removeEventListener('pointerup', this.handlePointerUp);
+      window.removeEventListener('pointercancel', this.handlePointerUp);
+    }
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
-    window.removeEventListener('pointermove', this.handlePointerMove);
-    window.removeEventListener('pointerup', this.handlePointerUp);
-    window.removeEventListener('pointercancel', this.handlePointerUp);
   }
 
   setPaused(paused) {

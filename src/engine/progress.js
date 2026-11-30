@@ -1,4 +1,9 @@
-import { getStageConfig, getUnlockedBiomeIds, getUnlockedCraftSkins } from './campaign.js';
+import {
+  getStageConfig,
+  getUnlockedBiomeIds,
+  getUnlockedCraftSkins,
+  STAGES_PER_WORLD,
+} from './campaign.js';
 import { getWorldNumberForStage } from './worldmap.js';
 
 /**
@@ -22,7 +27,7 @@ export function buildExpeditionProgress(storeData = {}) {
   const currentStage = Math.max(1, Number(storeData.currentStage) || 1);
   const completedStages = Math.max(0, currentStage - 1);
   const worldsExplored = getWorldNumberForStage(currentStage);
-  const worldsCompleted = Math.floor(completedStages / 5);
+  const worldsCompleted = Math.floor(completedStages / STAGES_PER_WORLD);
   const nextCfg = getStageConfig(currentStage);
   const sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
 

@@ -6,6 +6,7 @@
   "description": "Jogo digital neuroafirmativo e baseado em evidências para apoio ao foco, funções executivas e regulação emocional no TDAH.",
   "scripts": {
     "dev": "node scripts/serve.mjs",
+    "lint": "eslint src sw.js scripts",
     "test": "node --test tests/*.test.mjs"
   }
 }

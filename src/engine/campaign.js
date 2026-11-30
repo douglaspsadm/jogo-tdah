@@ -8,7 +8,9 @@
  * Fase 4+: 2 a 3 trocas progressivas + aumento gradual de ritmo + desbloqueios infinitos.
  */
 
-export const CRAFT_SKINS = [
+export const STAGES_PER_WORLD = 5;
+
+const CRAFT_SKIN_BASE = [
   {
     id: 'classic',
     name: 'Nave Padrão',
@@ -365,15 +367,31 @@ export const BIOME_ID_TO_INDEX = Object.freeze({
   nebula: 3,
 });
 
+// Fonte única de verdade para desbloqueios: derivada diretamente de FIXED_STAGES.unlock
+const CRAFT_UNLOCK_STAGE_BY_ID = { classic: 1 };
+const BIOME_UNLOCK_STAGE_BY_ID = { river: 1 };
+for (const [stageKey, stg] of Object.entries(FIXED_STAGES)) {
+  const unlockStage = Number(stageKey) + 1;
+  if (stg.unlock?.type === 'craft' && stg.unlock.id && !CRAFT_UNLOCK_STAGE_BY_ID[stg.unlock.id]) {
+    CRAFT_UNLOCK_STAGE_BY_ID[stg.unlock.id] = unlockStage;
+  }
+  if (stg.unlock?.type === 'biome' && stg.unlock.id && !BIOME_UNLOCK_STAGE_BY_ID[stg.unlock.id]) {
+    BIOME_UNLOCK_STAGE_BY_ID[stg.unlock.id] = unlockStage;
+  }
+}
+
+export const CRAFT_SKINS = CRAFT_SKIN_BASE.map((skin) => ({
+  ...skin,
+  unlockedAtStage: CRAFT_UNLOCK_STAGE_BY_ID[skin.id] ?? skin.unlockedAtStage ?? 1,
+}));
+
 /**
- * Retorna os IDs de biomas desbloqueados até a fase atual.
+ * Retorna os IDs de biomas desbloqueados até a fase atual (derivado de FIXED_STAGES).
  */
 export function getUnlockedBiomeIds(currentStage = 1) {
-  const unlocked = ['river'];
-  if (currentStage >= 3) unlocked.push('clouds');
-  if (currentStage >= 4) unlocked.push('forest');
-  if (currentStage >= 6) unlocked.push('nebula');
-  return unlocked;
+  return Object.keys(BIOME_ID_TO_INDEX).filter(
+    (biomeId) => currentStage >= (BIOME_UNLOCK_STAGE_BY_ID[biomeId] ?? 1)
+  );
 }
 
 /**
