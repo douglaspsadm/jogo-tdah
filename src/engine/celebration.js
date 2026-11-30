@@ -62,14 +62,21 @@ export function buildCelebrationViewModel({
 
   // Tipo B — Mundo concluído (5ª fase do mundo)
   if (isWorldComplete) {
+    const isTeenPlus = profileId === 'teens_plus';
     return {
       kind: 'world',
-      pill: `Mundo ${worldNumber} concluído`,
-      title: `${worldInfo.name} voltou a brilhar!`,
-      subtitle: `Você completou as 5 fases deste capítulo e alcançou ${bossConfig.name}.`,
+      pill: isTeenPlus ? `Capítulo ${worldNumber} concluído` : `Mundo ${worldNumber} concluído`,
+      title: isTeenPlus
+        ? `${worldInfo.name} concluído!`
+        : `${worldInfo.name} voltou a brilhar!`,
+      subtitle: isTeenPlus
+        ? `Você concluiu as 5 etapas de ${worldInfo.name} e alcançou ${bossConfig.name}.`
+        : `Você completou as 5 fases deste capítulo e alcançou ${bossConfig.name}.`,
       meta: `Capítulo ${worldNumber} · ${worldInfo.name}`,
       unlockText: unlockedItem ? `Recompensa da expedição: ${unlockedItem.label}` : null,
-      nextDestination: `Uma nova expedição aguarda em ${nextWorldInfo.name}.`,
+      nextDestination: isTeenPlus
+        ? `Próximo destino disponível: ${nextWorldInfo.name}.`
+        : `Uma nova expedição aguarda em ${nextWorldInfo.name}.`,
       guardianSrc,
       guardianAlt: bossConfig.name,
       primaryActionLabel: 'Ver resumo da sessão',
@@ -77,11 +84,14 @@ export function buildCelebrationViewModel({
   }
 
   // Tipo A — Missão concluída
+  const isTeenPlus = profileId === 'teens_plus';
   return {
     kind: 'mission',
-    pill: 'Missão concluída',
-    title: 'Você conseguiu!',
-    subtitle: `Guardião alcançado! Mais uma etapa da sua expedição em ${worldInfo.name} concluída.`,
+    pill: isTeenPlus ? 'Etapa concluída' : 'Missão concluída',
+    title: isTeenPlus ? 'Etapa concluída!' : 'Você conseguiu!',
+    subtitle: isTeenPlus
+      ? `Guardião alcançado em ${worldInfo.name}. Próxima etapa disponível no mapa.`
+      : `Guardião alcançado! Mais uma etapa da sua expedição em ${worldInfo.name} concluída.`,
     meta: `Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
     unlockText: unlockedItem ? `Desbloqueado: ${unlockedItem.label}` : null,
     nextDestination: null,

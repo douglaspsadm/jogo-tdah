@@ -249,7 +249,7 @@ A documentação deve descrever o produto que realmente existe, não apenas a in
 
 ## 7. Status Consolidado de Auditoria e Execução (30/11/2026 — `feat/desenvolvimento`)
 
-Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 32/32 passando):
+Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 35/35 passando):
 
 | Etapa | Escopo | Parecer Padrão Ouro | Estado Real |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real veri
 | **Etapa 1** | Ciclo de vida do motor (`game.js`), segurança HTML (`main.js`, `progress.js`), preservação de `null` (incluindo omissão em `buildProgressSvg`), contagem `n de N` e contexto não clínico | **✅ APROVADA** | **Implementada e corrigida** (`tests/stage1_security_lifecycle.test.mjs`) |
 | **Etapa 2** | Fluxo `GAMEPLAY → CELEBRAÇÃO → RESUMO → ESCOLHA`, 4 tipos de encerramento (A, B, C, D), foco acessível, Guardiões corretos por mundo e cache offline (`sw.js` `v10`) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada e corrigida** (`tests/stage2_celebration.test.mjs`) |
 | **Etapa 3** | Campanha 4 mundos × 5 fases (`FIXED_STAGES` 1..20) + infinito coerente (`21+`), metadados completos (`worldNumber`, `stageInWorld`, `originalBiome`, `guardianKey`, `narrativeGoal`, `gameplayGoal`) e `speedScale` contido (`1.00`–`1.22`) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada e corrigida** (`tests/stage3_campaign.test.mjs`) |
-| **Etapa 4** | Identidade adolescente (15–17) e adulta (18+ "Foco & Clareza") + confirmação não destrutiva de `adults` legados | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |
+| **Etapa 4** | Identidade adolescente (15–17) e adulta (18+ "Foco & Clareza") + confirmação não destrutiva de `adults` legados | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage4_profiles_migration.test.mjs`, `sw.js` `v11`) |
 | **Etapa 5** | Novo painel de evolução (Expedição vs. Sessões, gráfico adulto 3 séries, reflexão opcional restrita a 18+ local) | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |
 | **Etapa 6** | Evolução visual híbrida dos 4 biomas (WebP + refatoração de camadas em `game.js` + baixo estímulo estático) | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |
 | **Etapa 7** | Evolução visual e narrativa dos 4 Guardiões (incluindo Bosque + retratos de celebração + conexão suave) | **⚠️ APROVADA COM GUARDRAILS** | **Aprovada — pendente** |

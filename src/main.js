@@ -9,6 +9,7 @@ import {
 } from './engine/campaign.js';
 import {
   addCrewMember,
+  confirmLegacyAgeProfile,
   getActiveCrewMember,
   switchCrewMember,
 } from './engine/crew.js';
@@ -99,6 +100,9 @@ const el = {
   stageTitle: document.getElementById('stage-title'),
   stageUnlockPreview: document.getElementById('stage-unlock-preview'),
   stageDesc: document.getElementById('stage-desc'),
+  legacyAgeBanner: document.getElementById('legacy-age-banner'),
+  btnConfirmAdult: document.getElementById('btn-confirm-adult'),
+  btnSwitchTeenPlus: document.getElementById('btn-switch-teen-plus'),
   quickPilotChips: document.getElementById('quick-pilot-chips'),
   quickCraftBar: document.getElementById('quick-craft-bar'),
   quickCraftChips: document.getElementById('quick-craft-chips'),
@@ -532,6 +536,29 @@ function renderStagePrep() {
   }
 }
 
+function applyAgeProfileTheme() {
+  const id = currentProfile ? currentProfile.id : 'kids';
+  document.body.dataset.ageProfile = id;
+  if (el.legacyAgeBanner) {
+    el.legacyAgeBanner.hidden = !(store && store.ageId === 'adults' && store.ageConfirmed === false);
+  }
+}
+
+function handleLegacyAgeConfirmation(chosenAgeId) {
+  if (!activeCrew) return;
+  activeCrew.data = confirmLegacyAgeProfile(activeCrew.data, chosenAgeId);
+  store = activeCrew.data;
+  currentProfile = AGE_PROFILES[store.ageId] || AGE_PROFILES.adults;
+  saveStore();
+  applyAgeProfileTheme();
+  el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
+  renderCrewLists();
+  renderStagePrep();
+}
+
+el.btnConfirmAdult?.addEventListener('click', () => handleLegacyAgeConfirmation('adults'));
+el.btnSwitchTeenPlus?.addEventListener('click', () => handleLegacyAgeConfirmation('teens_plus'));
+
 function syncActiveCrewToUI() {
   activeCrew = getActiveCrewMember(registry);
   store = getActiveData(registry);
@@ -556,6 +583,7 @@ function syncActiveCrewToUI() {
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
 
+  applyAgeProfileTheme();
   renderCrewLists();
   renderEnergyChoices();
   showScreen('energy');
@@ -563,7 +591,10 @@ function syncActiveCrewToUI() {
 
 function createAndEnterCrew(ageId) {
   const alias = el.inputCrewAlias ? el.inputCrewAlias.value : '';
-  const pilotId = ageId === 'adults' && !homePilotTouched ? 'none' : selectedHomePilotId;
+  const pilotId =
+    (ageId === 'adults' || ageId === 'teens_plus') && !homePilotTouched
+      ? 'none'
+      : selectedHomePilotId;
   const res = addCrewMember(registry, { alias, ageId, pilotId });
   if (!res.ok) {
     alert(res.reason);
@@ -1213,6 +1244,11 @@ const PRINT_PROMPTS = {
     'Em qual momento você sentiu mais facilidade para manter o ritmo sem se distrair?',
     'Como você lidou com a troca de símbolo-alvo na metade da missão?',
     'Ponte prática: qual tarefa escolar ou pessoal pode ser dividida em 1 passo de 5 minutos hoje?',
+  ],
+  teens_plus: [
+    'Em quais trechos você manteve maior estabilidade entre atenção seletiva e controle de impulso?',
+    'O que ajudou a retomar o ritmo após uma troca anunciada de foco?',
+    'Ponte prática: defina 1 bloco curto de 10 minutos para iniciar uma tarefa prioritária hoje.',
   ],
   adults: [
     'Qual padrão você percebeu entre sua energia inicial e sua consistência (d\' / controle do impulso)?',

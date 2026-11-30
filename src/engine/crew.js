@@ -20,6 +20,7 @@ export function createCrewMemberData(ageId = 'kids', pilotId = 'raposa') {
   const profile = AGE_PROFILES[ageId] || AGE_PROFILES.kids;
   return {
     ageId: profile.id,
+    ageConfirmed: true,
     currentStage: 1,
     badges: [],
     interests: ['space', 'animals'],
@@ -35,6 +36,24 @@ export function createCrewMemberData(ageId = 'kids', pilotId = 'raposa') {
     },
     dailySeconds: {},
     sessions: [],
+  };
+}
+
+/**
+ * Confirma ou ajusta de forma não destrutiva um perfil legado 'adults' (anteriormente 15+)
+ * entre 'adults' (18+ Foco & Clareza) e 'teens_plus' (15-17 Adolescente), preservando 100% do progresso.
+ */
+export function confirmLegacyAgeProfile(memberData, chosenAgeId) {
+  if (!memberData || typeof memberData !== 'object') return memberData;
+  const targetId =
+    chosenAgeId === 'teens_plus' || chosenAgeId === 'adults'
+      ? chosenAgeId
+      : memberData.ageId || 'adults';
+  const profile = AGE_PROFILES[targetId] || AGE_PROFILES.adults;
+  return {
+    ...memberData,
+    ageId: profile.id,
+    ageConfirmed: true,
   };
 }
 
@@ -60,7 +79,7 @@ export function addCrewMember(registry, { alias, avatar, ageId = 'kids', pilotId
     safeAvatar = avatar;
   } else if (pilotId) {
     safeAvatar = getPilotOption(pilotId).avatar;
-  } else if (profile.id === 'adults') {
+  } else if (profile.id === 'adults' || profile.id === 'teens_plus') {
     safeAvatar = '🚀';
   } else {
     safeAvatar = CREW_AVATARS[list.length % CREW_AVATARS.length];

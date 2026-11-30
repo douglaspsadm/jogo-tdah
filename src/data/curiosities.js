@@ -133,11 +133,16 @@ export function pickCuriosity({ interests = [], profileId = 'kids', seenIds = []
   const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
   const topicMeta = INTEREST_TOPICS.find((t) => t.id === chosen.topic) || INTEREST_TOPICS[0];
 
+  const text =
+    profileId === 'teens_plus'
+      ? chosen.teens_plus || chosen.teens || chosen.adults || chosen.kids
+      : chosen[profileId] || chosen.kids;
+
   return {
     id: chosen.id,
     topicId: chosen.topic,
     topicLabel: topicMeta.label,
     topicIcon: topicMeta.icon,
-    text: chosen[profileId] || chosen.kids,
+    text,
   };
 }

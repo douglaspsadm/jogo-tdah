@@ -1374,3 +1374,55 @@ input:focus-visible {
     animation: none;
   }
 }
+
+/* === ETAPA 4: CONFIRMAÇÃO LEGADA + IDENTIDADE ADOLESCENTE E ADULTA (FOCO & CLAREZA) === */
+.legacy-age-banner {
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1E293B;
+}
+
+.legacy-age-banner__text {
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.legacy-age-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Tema Foco & Clareza (18+): paleta sóbria, tipografia limpa e visual minimalista */
+body[data-age-profile='adults'] {
+  --bg: #F8FAFC;
+  --surface: #FFFFFF;
+  --surface-2: #F1F5F9;
+  --primary: #1D4ED8;
+  --primary-hover: #1E40AF;
+  --accent: #0F766E;
+  --border: #CBD5E1;
+}
+
+body[data-age-profile='adults'] .card {
+  border-radius: 16px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+}
+
+body[data-age-profile='adults'] .celebration-guardian img {
+  width: 112px;
+  height: 112px;
+  animation: none;
+  filter: none;
+}
+
+/* Tema Adolescente (15-17): limpo e com identidade própria */
+body[data-age-profile='teens_plus'] {
+  --primary: #0F766E;
+  --primary-hover: #115E59;
+}
+

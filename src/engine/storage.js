@@ -33,26 +33,36 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
       if (parsed && Array.isArray(parsed.list)) {
         return {
           activeId: parsed.activeId || (parsed.list[0] && parsed.list[0].id) || null,
-          list: parsed.list.map((m) => ({
-            ...m,
-            data: {
-              ...createCrewMemberData(m.data?.ageId || 'kids'),
-              ...(m.data || {}),
-              currentStage: Math.max(1, Number(m.data?.currentStage) || 1),
-              badges: Array.isArray(m.data?.badges) ? m.data.badges : [],
-              interests:
-                Array.isArray(m.data?.interests) && m.data.interests.length > 0
-                  ? m.data.interests
-                  : ['space', 'animals'],
-              seenCuriosities: Array.isArray(m.data?.seenCuriosities) ? m.data.seenCuriosities : [],
-              preferences: {
-                ...createCrewMemberData(m.data?.ageId || 'kids').preferences,
-                ...(m.data?.preferences || {}),
+          list: parsed.list.map((m) => {
+            const rawAgeId = m.data?.ageId || 'kids';
+            // Perfis 'adults' anteriores à separação 15-17 / 18+ pedem confirmação voluntária sem migração automática
+            const ageConfirmed =
+              typeof m.data?.ageConfirmed === 'boolean'
+                ? m.data.ageConfirmed
+                : rawAgeId !== 'adults';
+            return {
+              ...m,
+              data: {
+                ...createCrewMemberData(rawAgeId),
+                ...(m.data || {}),
+                ageId: rawAgeId,
+                ageConfirmed,
+                currentStage: Math.max(1, Number(m.data?.currentStage) || 1),
+                badges: Array.isArray(m.data?.badges) ? m.data.badges : [],
+                interests:
+                  Array.isArray(m.data?.interests) && m.data.interests.length > 0
+                    ? m.data.interests
+                    : ['space', 'animals'],
+                seenCuriosities: Array.isArray(m.data?.seenCuriosities) ? m.data.seenCuriosities : [],
+                preferences: {
+                  ...createCrewMemberData(rawAgeId).preferences,
+                  ...(m.data?.preferences || {}),
+                },
+                dailySeconds: m.data?.dailySeconds || {},
+                sessions: Array.isArray(m.data?.sessions) ? m.data.sessions : [],
               },
-              dailySeconds: m.data?.dailySeconds || {},
-              sessions: Array.isArray(m.data?.sessions) ? m.data.sessions : [],
-            },
-          })),
+            };
+          }),
         };
       }
     }
@@ -72,6 +82,7 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
           ...res.entry.data,
           ...legacy,
           ageId,
+          ageConfirmed: ageId !== 'adults',
           currentStage: Math.max(1, Number(legacy.currentStage) || 1),
         };
         saveRegistry(res.registry, storage);

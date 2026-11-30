@@ -4,45 +4,39 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa; `git push origin feat/desenvolvimento` permitido; `main` protegida).
-- **Marco atual:** **Etapas 0, 1, 2 e 3 concluídas, auditadas e corrigidas.** Pronto para iniciar a **Etapa 4** quando autorizado.
+- **Marco atual:** **Etapas 0 a 4 concluídas e validadas.** Pronto para iniciar a **Etapa 5** (Novo Painel de Evolução e Métricas).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v10` (incluindo `./src/engine/celebration.js` e todos os 9 PNGs atuais).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v11` (incluindo `./src/engine/celebration.js` e todos os 9 PNGs atuais).
 - **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
-- `npm test`: **32/32 testes passando** (`tests/adaptive.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`).
+- `npm test`: **35/35 testes passando** (`tests/adaptive.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`).
 
-## Etapas Concluídas (0 a 3)
+## Etapas Concluídas (0 a 4)
 - [x] **Etapa 0 — Auditoria científica, funcional e arquitetural:** registrada em `docs/decisoes-de-design.md` (propostas A–H sob os 6 pilares do `guardiao-padrao-ouro`, separando evidência científica de hipótese de UX).
 - [x] **Etapa 1 — Correções técnicas, segurança e ciclo de vida:**
   - `FocusGameEngine` (`src/engine/game.js`) encerra `rAF`, listeners e `pendingTimers` em `destroy()`/`completeMission()` sem callbacks duplicados.
   - DOM API segura (`textContent`) em tripulação, histórico, resumo e KPIs (`src/main.js`) + sanitização profunda em `parseBackupJson()` (`src/engine/progress.js`).
   - Métricas nulas preservadas (`adaptive.js`, `progress.js`), omissão de `null` em `buildProgressSvg()` (nunca plota `0%` falso) e exibição de contagem `n de N` + contexto de `d'` e Tempo de Reação no resumo.
 - [x] **Etapa 2 — Sistema de celebrações e encerramentos:**
-  - Fluxo `GAMEPLAY → CELEBRAÇÃO → RESUMO → ESCOLHA` (`src/engine/celebration.js`, `screen-celebration` com foco acessível, `sw.js` `v10`).
+  - Fluxo `GAMEPLAY → CELEBRAÇÃO → RESUMO → ESCOLHA` (`src/engine/celebration.js`, `screen-celebration` com foco acessível, `sw.js` `v10+`).
   - Tipos A (Missão), B (Mundo/5ª fase), C (Voluntário sem som de vitória/desbloqueio e resumo coerente) e D (Adulto minimalista).
   - Mapeamento corrigido de sprites e nomes dos Guardiões por mundo (sem fallback forçado nem `undefined`).
 - [x] **Etapa 3 — Progressão dos mundos e fases:**
   - Campanha reestruturada em 4 mundos × 5 fases (`FIXED_STAGES` 1..20) + Constelações Infinitas (`21+`) em `src/engine/campaign.js`.
   - Metadados completos (`worldNumber`, `stageInWorld`, `worldName`, `originalBiome`, `guardianKey`, `narrativeGoal`, `gameplayGoal`, `ruleSwitches`, `speedScale`, `unlock`).
   - `speedScale` contido (`1.00`–`1.22`, reiniciando suavemente na entrada de cada mundo) para preservar a calibração da escada adaptativa 75%–85%.
+- [x] **Etapa 4 — Identidade Adolescente e Adulta:**
+  - 4 faixas etárias em `src/config/profiles.js` (`kids` 7–10, `teens` 11–14, `teens_plus` 15–17, `adults` 18+ **Foco & Clareza**) mantendo o mesmo núcleo adaptativo sem aumentar velocidade para adultos.
+  - Confirmação voluntária e não destrutiva para perfis `adults` legados (`confirmLegacyAgeProfile()` em `src/engine/crew.js`, `ageConfirmed` em `src/engine/storage.js`, banner `#legacy-age-banner`).
+  - Tema CSS minimalista `[data-age-profile="adults"]`, Nave Limpa padrão para 15–17 e 18+, suporte em `curiosities.js`/`celebration.js` e `tests/stage4_profiles_migration.test.mjs`.
 
 ---
 
-## Checklist Obrigatório das Etapas Subsequentes (4 a 9)
+## Checklist Obrigatório das Etapas Subsequentes (5 a 9)
 
 > **Regra para qualquer agente:** execute **uma etapa por vez**, nesta ordem exata. Antes de marcar uma etapa como concluída: (1) rode `npm test`, (2) atualize `sw.js` sempre que adicionar arquivos/assets novos, (3) atualize `docs/decisoes-de-design.md`, `docs/GDD-trilha-do-foco.md` e `STATE.md`, e (4) crie commits pequenos e descritivos apenas em `feat/desenvolvimento`. **Nunca** inicie a etapa seguinte se houver falha na anterior.
-
-### [ ] Etapa 4 — Identidade Adolescente e Adulta (`profiles.js`, `crew.js`, `storage.js`, `main.js`, `styles.css`, `index.html`)
-- [ ] Avaliar e implementar 4 faixas etárias mantendo o **mesmo núcleo adaptativo** (sem aumentar velocidade automaticamente para adultos):
-  - `kids` (7–10 · Explorador)
-  - `teens` (11–14 · Navegador)
-  - `teens_plus` (15–17 · Adolescente — menos mascotes, maior autonomia, narrativa mais madura)
-  - `adults` (18+ · **Foco & Clareza** — interface minimalista, Nave Limpa como padrão, tipografia limpa, sem infantilização)
-- [ ] **Migração segura (CRÍTICO):** não migrar perfis `adults` legados automaticamente para uma faixa presumida; manter dados intactos e oferecer confirmação voluntária não destrutiva no perfil/início.
-- [ ] Garantir zero promessa clínica e zero protocolo de prescrição do EndeavorOTC.
-- [ ] Criar testes em `tests/stage4_profiles_migration.test.mjs` cobrindo as 4 faixas, retrocompatibilidade de perfis `adults` legados e preservação de progresso.
 
 ### [ ] Etapa 5 — Novo Painel de Evolução e Métricas (`progress.js`, `adaptive.js`, `storage.js`, `main.js`, `index.html`, `styles.css`)
 - [ ] Separar explicitamente **A. Progresso da Expedição** (mundos explorados, fases concluídas, Guardiões alcançados, naves/biomas desbloqueados, próximo destino) de **B. Registro de Sessões**.

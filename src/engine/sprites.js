@@ -33,7 +33,7 @@ export function getPilotIdForAvatar(avatar, ageId = 'kids') {
   if (avatar && AVATAR_TO_PILOT_ID[avatar]) {
     return AVATAR_TO_PILOT_ID[avatar];
   }
-  return ageId === 'adults' ? 'none' : 'raposa';
+  return ageId === 'adults' || ageId === 'teens_plus' ? 'none' : 'raposa';
 }
 
 export function getPilotSpriteKey({ avatar, pilotId, ageId = 'kids' } = {}) {

@@ -118,4 +118,7 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 - **Campanha 4 Mundos × 5 Fases + Infinito Coerente (Etapa 3):**
   - `src/engine/campaign.js` alinhado a `STAGES_PER_WORLD = 5` (Fases 1–20 + Constelações 21+) com metadados completos (`worldNumber`, `stageInWorld`, `worldName`, `originalBiome`, `guardianKey`, `narrativeGoal`, `gameplayGoal`, `ruleSwitches`, `speedScale`, `unlock`).
   - `speedScale` contido (`1.00` a `1.22`, reiniciando suavemente na entrada de cada novo mundo) para que a dificuldade real continue calibrada individualmente pela escada adaptativa 75%–85%.
+- **Identidade Adolescente (15–17) e Adulta (18+ "Foco & Clareza") (Etapa 4):**
+  - Quatro faixas em `src/config/profiles.js` (`kids` 7–10, `teens` 11–14, `teens_plus` 15–17, `adults` 18+) compartilhando o mesmo motor adaptativo (sem aumentar velocidade automaticamente para adultos).
+  - Tema CSS minimalista `[data-age-profile="adults"]`, Nave Limpa padrão para 15–17 e 18+, e confirmação voluntária não destrutiva para perfis `adults` legados (`confirmLegacyAgeProfile()` em `src/engine/crew.js` + banner `#legacy-age-banner`).
 
