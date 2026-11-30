@@ -17,6 +17,8 @@ export function getDefaultStore() {
     selectedAge: null,
     currentStage: 1,
     badges: [],
+    interests: ['space', 'animals'],
+    seenCuriosities: [],
     preferences: {
       lowStim: false,
       muted: false,
@@ -41,6 +43,10 @@ export function loadStore(storage = typeof localStorage !== 'undefined' ? localS
       ...parsed,
       currentStage: Math.max(1, Number(parsed.currentStage) || 1),
       badges: Array.isArray(parsed.badges) ? parsed.badges : [],
+      interests: Array.isArray(parsed.interests) && parsed.interests.length > 0
+        ? parsed.interests
+        : ['space', 'animals'],
+      seenCuriosities: Array.isArray(parsed.seenCuriosities) ? parsed.seenCuriosities : [],
       preferences: {
         ...getDefaultStore().preferences,
         ...(parsed.preferences || {}),

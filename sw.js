@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v5';
+const CACHE_NAME = 'trilha-do-foco-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './src/styles.css',
   './src/main.js',
   './src/config/profiles.js',
+  './src/data/curiosities.js',
   './src/engine/adaptive.js',
   './src/engine/audio.js',
   './src/engine/campaign.js',
@@ -13,6 +14,7 @@ const ASSETS = [
   './src/engine/memory.js',
   './src/engine/progress.js',
   './src/engine/storage.js',
+  './src/engine/worldmap.js',
 ];
 
 self.addEventListener('install', (event) => {

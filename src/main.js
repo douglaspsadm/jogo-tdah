@@ -1,4 +1,5 @@
 import { AGE_PROFILES, BIOMES, ENERGY_STATES, SPECIMENS } from './config/profiles.js';
+import { INTEREST_TOPICS, pickCuriosity } from './data/curiosities.js';
 import { audio } from './engine/audio.js';
 import {
   CRAFT_SKINS,
@@ -16,10 +17,18 @@ import {
   recordCompletedSession,
   saveStore,
 } from './engine/storage.js';
+import {
+  canSelectStage,
+  getWorldMeta,
+  getWorldNodes,
+  getWorldNumberForStage,
+} from './engine/worldmap.js';
 
 const store = loadStore();
 let currentProfile = store.selectedAge ? AGE_PROFILES[store.selectedAge] : null;
 let selectedEnergy = 'calm';
+let selectedStage = store.currentStage;
+let viewedWorld = getWorldNumberForStage(store.currentStage);
 let engine = null;
 let breathTimer = null;
 
@@ -36,9 +45,19 @@ const screens = {
 const el = {
   ageGrid: document.getElementById('age-grid'),
   prepAgeBadge: document.getElementById('prep-age-badge'),
+  worldTitle: document.getElementById('world-title'),
+  btnWorldPrev: document.getElementById('btn-world-prev'),
+  btnWorldNext: document.getElementById('btn-world-next'),
+  worldMapBoard: document.getElementById('world-map-board'),
+  worldMapSvg: document.getElementById('world-map-svg'),
+  worldMapNodes: document.getElementById('world-map-nodes'),
+  worldMapAvatar: document.getElementById('world-map-avatar'),
   stageTitle: document.getElementById('stage-title'),
   stageUnlockPreview: document.getElementById('stage-unlock-preview'),
   stageDesc: document.getElementById('stage-desc'),
+  interestsGrid: document.getElementById('interests-grid'),
+  btnPeekCuriosity: document.getElementById('btn-peek-curiosity'),
+  mapCuriosityBox: document.getElementById('map-curiosity-box'),
   energyGrid: document.getElementById('energy-grid'),
   selectBiome: document.getElementById('select-biome'),
   selectCraft: document.getElementById('select-craft'),
@@ -80,6 +99,7 @@ const el = {
   summaryTitle: document.getElementById('summary-title'),
   summarySubtitle: document.getElementById('summary-subtitle'),
   summaryUnlock: document.getElementById('summary-unlock'),
+  summaryCuriosity: document.getElementById('summary-curiosity'),
   summaryMetrics: document.getElementById('summary-metrics'),
   summaryTip: document.getElementById('summary-tip'),
   summaryDosage: document.getElementById('summary-dosage'),
@@ -133,13 +153,144 @@ function renderAgeSelector() {
   });
 }
 
-function renderStagePrep() {
-  const stageCfg = getStageConfig(store.currentStage);
-  el.stageTitle.textContent = stageCfg.title;
-  el.stageUnlockPreview.textContent = `🎁 Desbloqueia: ${stageCfg.unlock.label}`;
-  el.stageDesc.textContent = stageCfg.description;
+function renderCuriosityInto(targetBox, curiosity) {
+  if (!curiosity) {
+    targetBox.hidden = true;
+    return;
+  }
+  targetBox.hidden = false;
+  targetBox.innerHTML = `
+    <strong>${curiosity.topicIcon} Descoberta · ${curiosity.topicLabel}</strong>
+    <span>${curiosity.text}</span>
+  `;
+}
 
-  // Biomas desbloqueados até a fase atual
+function showFreshCuriosity(targetBox) {
+  const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
+  const item = pickCuriosity({
+    interests: store.interests,
+    profileId,
+    seenIds: store.seenCuriosities,
+  });
+  if (!store.seenCuriosities.includes(item.id)) {
+    store.seenCuriosities.push(item.id);
+    if (store.seenCuriosities.length > 30) store.seenCuriosities.shift();
+    saveStore(store);
+  }
+  renderCuriosityInto(targetBox, item);
+}
+
+function renderInterests() {
+  el.interestsGrid.innerHTML = '';
+  INTEREST_TOPICS.forEach((topic) => {
+    const active = store.interests.includes(topic.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'interest-chip';
+    btn.setAttribute('aria-pressed', String(active));
+    btn.textContent = `${topic.icon} ${topic.label}`;
+    btn.addEventListener('click', () => {
+      const idx = store.interests.indexOf(topic.id);
+      if (idx >= 0) {
+        if (store.interests.length > 1) {
+          store.interests.splice(idx, 1);
+        }
+      } else {
+        if (store.interests.length >= 3) {
+          store.interests.shift();
+        }
+        store.interests.push(topic.id);
+      }
+      saveStore(store);
+      renderInterests();
+    });
+    el.interestsGrid.appendChild(btn);
+  });
+}
+
+function renderWorldMap() {
+  const maxStage = store.currentStage;
+  const maxWorld = getWorldNumberForStage(maxStage);
+  viewedWorld = Math.max(1, Math.min(maxWorld, viewedWorld));
+  if (!canSelectStage(selectedStage, maxStage)) {
+    selectedStage = maxStage;
+  }
+
+  const worldMeta = getWorldMeta(viewedWorld);
+  const nodes = getWorldNodes(viewedWorld, maxStage);
+
+  el.worldTitle.textContent = `Mundo ${worldMeta.worldNumber} · ${worldMeta.name}`;
+  el.worldMapBoard.style.background = worldMeta.bg;
+  el.btnWorldPrev.disabled = viewedWorld <= 1;
+  el.btnWorldNext.disabled = viewedWorld >= maxWorld;
+
+  // Trilha sinuosa SVG conectando os 5 nós (sólida nos desbloqueados, tracejada nos bloqueados)
+  const segments = [];
+  for (let i = 0; i < nodes.length - 1; i += 1) {
+    const a = nodes[i];
+    const b = nodes[i + 1];
+    const unlockedEdge = b.status !== 'locked';
+    segments.push(
+      `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${
+        unlockedEdge ? worldMeta.accent : 'rgba(148, 163, 184, 0.4)'
+      }" stroke-width="${unlockedEdge ? '3.2' : '2.2'}" stroke-dasharray="${
+        unlockedEdge ? '0' : '4 3'
+      }" stroke-linecap="round" />`
+    );
+  }
+  el.worldMapSvg.innerHTML = segments.join('');
+
+  // Nós clicáveis do mapa
+  el.worldMapNodes.innerHTML = '';
+  let avatarTarget = nodes.find((n) => n.stage === selectedStage) || nodes[0];
+
+  nodes.forEach((node) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isSelected = node.stage === selectedStage;
+    btn.className = `map-node map-node--${node.status}${isSelected ? ' map-node--selected' : ''}`;
+    btn.style.left = `${node.x}%`;
+    btn.style.top = `${node.y}%`;
+    btn.disabled = node.status === 'locked';
+    btn.setAttribute(
+      'aria-label',
+      `Fase ${node.stage}${node.status === 'locked' ? ' (bloqueada)' : ''}`
+    );
+    btn.textContent =
+      node.status === 'locked'
+        ? '🔒'
+        : node.isBossMilestone
+          ? `★${node.stage}`
+          : String(node.stage);
+
+    if (node.status !== 'locked') {
+      btn.addEventListener('click', () => {
+        selectedStage = node.stage;
+        audio.playZoneHit();
+        renderStagePrep();
+      });
+    }
+    el.worldMapNodes.appendChild(btn);
+  });
+
+  // Posiciona avatar da nave deslizando até o nó selecionado
+  el.worldMapAvatar.style.left = `${avatarTarget.x}%`;
+  el.worldMapAvatar.style.top = `${avatarTarget.y}%`;
+  el.worldMapAvatar.hidden = !nodes.some((n) => n.stage === selectedStage);
+}
+
+function renderStagePrep() {
+  renderWorldMap();
+  const stageCfg = getStageConfig(selectedStage);
+  const isReplay = selectedStage < store.currentStage;
+  el.stageTitle.textContent = stageCfg.title;
+  el.stageUnlockPreview.textContent = isReplay
+    ? '✅ Fase já concluída (pode rejogar!)'
+    : `🎁 Desbloqueia: ${stageCfg.unlock.label}`;
+  el.stageDesc.textContent = stageCfg.description;
+  el.btnStartMission.textContent = `▶ Jogar Fase ${stageCfg.stage} →`;
+
+  // Biomas desbloqueados até a fase máxima alcançada
   const unlockedBiomes = getUnlockedBiomeIds(store.currentStage);
   el.selectBiome.innerHTML = '';
   BIOMES.forEach((b, idx) => {
@@ -176,6 +327,9 @@ function selectAgeProfile(ageId) {
   store.preferences.durationSec = currentProfile.defaultDurationSec;
   saveStore(store);
 
+  selectedStage = store.currentStage;
+  viewedWorld = getWorldNumberForStage(store.currentStage);
+
   el.prepAgeBadge.textContent = `${currentProfile.label} · ${currentProfile.badge}`;
   el.selectDuration.value = String(
     [60, 180, 300].includes(currentProfile.defaultDurationSec)
@@ -188,13 +342,13 @@ function selectAgeProfile(ageId) {
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
 
+  renderInterests();
   renderStagePrep();
   updateDosageBanner(el.dailyDosageBanner);
   showScreen('prep');
 }
 
 function renderPrepControls() {
-  // Check-in de energia
   el.energyGrid.innerHTML = '';
   ENERGY_STATES.forEach((st) => {
     const btn = document.createElement('button');
@@ -213,8 +367,29 @@ function renderPrepControls() {
     });
     el.energyGrid.appendChild(btn);
   });
+  renderInterests();
   renderStagePrep();
 }
+
+el.btnWorldPrev.addEventListener('click', () => {
+  if (viewedWorld > 1) {
+    viewedWorld -= 1;
+    renderWorldMap();
+  }
+});
+
+el.btnWorldNext.addEventListener('click', () => {
+  const maxWorld = getWorldNumberForStage(store.currentStage);
+  if (viewedWorld < maxWorld) {
+    viewedWorld += 1;
+    renderWorldMap();
+  }
+});
+
+el.btnPeekCuriosity.addEventListener('click', () => {
+  audio.playZoneHit();
+  showFreshCuriosity(el.mapCuriosityBox);
+});
 
 function updateDosageBanner(targetNode) {
   if (!currentProfile) return;
@@ -291,7 +466,7 @@ function startMission() {
   store.preferences.durationSec = Number(el.selectDuration.value) || 180;
   saveStore(store);
 
-  const stageConfig = getStageConfig(store.currentStage);
+  const stageConfig = getStageConfig(selectedStage);
   const craftSkin =
     CRAFT_SKINS.find((s) => s.id === store.preferences.craftSkinId) || CRAFT_SKINS[0];
 
@@ -360,9 +535,11 @@ function startMission() {
     },
     onComplete: (result) => {
       let unlockedItem = null;
-      if (result.completedFully) {
+      if (result.completedFully && stageConfig.stage === store.currentStage) {
         unlockedItem = stageConfig.unlock;
         store.currentStage = stageConfig.stage + 1;
+        selectedStage = store.currentStage;
+        viewedWorld = getWorldNumberForStage(store.currentStage);
         if (unlockedItem.type === 'badge' && !store.badges.includes(unlockedItem.label)) {
           store.badges.push(unlockedItem.label);
         }
@@ -385,10 +562,13 @@ function renderSummary(result, unlockedItem = null) {
 
   if (unlockedItem) {
     el.summaryUnlock.hidden = false;
-    el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${store.currentStage}.`;
+    el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${store.currentStage} no Mapa.`;
   } else {
     el.summaryUnlock.hidden = true;
   }
+
+  // Mostra uma Descoberta/Curiosidade curada ligada aos interesses do jogador!
+  showFreshCuriosity(el.summaryCuriosity);
 
   const cards = [
     { val: `${s.navigationAccuracy}%`, label: 'Fluxo na Trilha' },
@@ -489,6 +669,19 @@ el.btnTarget.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (screens.prep.classList.contains('screen--active')) {
+    if (e.key === 'ArrowRight' && canSelectStage(selectedStage + 1, store.currentStage)) {
+      selectedStage += 1;
+      viewedWorld = getWorldNumberForStage(selectedStage);
+      audio.playZoneHit();
+      renderStagePrep();
+    } else if (e.key === 'ArrowLeft' && canSelectStage(selectedStage - 1, store.currentStage)) {
+      selectedStage -= 1;
+      viewedWorld = getWorldNumberForStage(selectedStage);
+      audio.playZoneHit();
+      renderStagePrep();
+    }
+  }
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
     if (screens.game.classList.contains('screen--active') && el.overlayRule.hidden) {
       if (el.overlayPause.hidden) openSafePause();

@@ -42,12 +42,35 @@
           </div>
         </div>
 
+        <!-- MAPA DE TRILHA ESTILO OVERWORLD (5 FASES POR MUNDO, INFINITO) -->
+        <div class="world-map-wrap">
+          <div class="world-map-header">
+            <button id="btn-world-prev" class="btn btn--ghost btn--sm" type="button" aria-label="Mundo anterior">◀</button>
+            <strong id="world-title" class="world-title">Mundo 1 · Vale dos Vagalumes</strong>
+            <button id="btn-world-next" class="btn btn--ghost btn--sm" type="button" aria-label="Próximo mundo">▶</button>
+          </div>
+          <div id="world-map-board" class="world-map-board" role="group" aria-label="Mapa de fases">
+            <svg id="world-map-svg" class="world-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="world-map-nodes" class="world-map-nodes"></div>
+            <div id="world-map-avatar" class="world-map-avatar" aria-hidden="true">🛸</div>
+          </div>
+        </div>
+
         <div id="stage-card" class="stage-card" aria-live="polite">
           <div class="stage-card__head">
             <strong id="stage-title">Fase 1 · Primeiro Voo</strong>
             <span id="stage-unlock-preview" class="stage-card__unlock">🎁 Desbloqueia: Nave Cometa</span>
           </div>
           <p id="stage-desc" class="stage-card__desc"></p>
+        </div>
+
+        <div class="interests-block">
+          <div class="interests-head">
+            <span class="option-label">Seus interesses (para descobertas na trilha · 1 a 3 temas)</span>
+            <button id="btn-peek-curiosity" class="btn btn--ghost btn--sm" type="button">✨ Ver curiosidade</button>
+          </div>
+          <div id="interests-grid" class="interests-grid" role="group" aria-label="Temas de interesse"></div>
+          <div id="map-curiosity-box" class="curiosity-box" hidden aria-live="polite"></div>
         </div>
 
         <h2 id="title-prep" class="heading-lg">Como está sua energia agora?</h2>
@@ -193,6 +216,8 @@
         <p id="summary-subtitle" class="lead"></p>
 
         <div id="summary-unlock" class="unlock-banner" hidden aria-live="polite"></div>
+
+        <div id="summary-curiosity" class="curiosity-box" hidden aria-live="polite"></div>
 
         <div id="summary-metrics" class="metrics-grid"></div>
 
