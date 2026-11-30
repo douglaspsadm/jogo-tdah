@@ -7,7 +7,8 @@
 - **Marco atual:** **Etapas 0, 1, 2 e 3 concluídas, auditadas e corrigidas.** Pronto para iniciar a **Etapa 4** quando autorizado.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v10` (incluindo `./src/engine/celebration.js` e todos os 9 PNGs atuais).
-- **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
+- **Documentação ativa:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
+- **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte para consulta nas Etapas 6 e 7 (produzir sempre arte original conforme `docs/guia-de-assets-visuais.md`).
 
 ## Validações Executadas
 - `npm test`: **32/32 testes passando** (`tests/adaptive.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`).

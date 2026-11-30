@@ -1,0 +1,324 @@
+# Guia de Assets Visuais — Trilha do Foco
+
+> **Status do documento:** catálogo inicial e especificação de produção  
+> **Última atualização:** 30/11/2026  
+> **Objetivo:** manter consistência visual, técnica, legal e de acessibilidade dos recursos gráficos do jogo.
+
+Este guia define como criar, nomear, armazenar, integrar e validar imagens e outros recursos visuais do **Trilha do Foco**. Ele diferencia referências visuais de assets prontos para produção. Uma imagem encontrada na internet ou enviada como referência não passa a ser automaticamente autorizada para uso no jogo.
+
+---
+
+## 1. Princípios gerais
+
+1. **Referência não é asset de produção.** Moodboards, capturas de tela e imagens de inspiração servem para orientar forma, paleta, composição e linguagem. Não devem ser copiadas para o produto sem verificação de autoria e licença.
+2. **Preferir arte original.** Para conteúdo final, utilizar arte criada para o projeto, encomendada com cessão/licença compatível ou obtida em fonte cuja licença permita claramente o uso pretendido.
+3. **Registrar procedência.** Todo arquivo final deve ter autor/origem, licença, data de inclusão e status documentados.
+4. **Separar imagem e interface.** Texto, botões, menus, controles, indicadores e informações essenciais devem ser elementos reais de interface, não parte achatada de uma imagem.
+5. **Não comprometer a tarefa.** Cenários e efeitos são subordinados à legibilidade da pista, dos alvos e das instruções.
+6. **Pensar em telas pequenas e dispositivos modestos.** Otimizar peso, dimensões, formato e número de arquivos carregados.
+7. **Acessibilidade visual.** Não comunicar informação apenas por cor; evitar flashes, tremores e animação indispensável; oferecer alternativa com movimento reduzido quando aplicável.
+
+## 2. Estrutura sugerida de pastas
+
+A estrutura abaixo é uma referência. Antes de criar ou mover arquivos, o agente deve conferir a organização real do repositório e respeitar os imports existentes.
+
+```text
+src/
+  assets/
+    biomes/
+      biome-river-bg.webp
+      biome-clouds-bg.webp
+      biome-forest-bg.webp
+      biome-nebula-bg.webp
+    guardians/
+      gameplay/
+        boss-vagalume.png
+        boss-manta.png
+        boss-prisma.png
+      portraits/
+        guardian-vagalume-portrait.png
+        guardian-manta-portrait.png
+        guardian-floresta-portrait.png
+        guardian-prisma-portrait.png
+    ships/
+      nave-casco.png
+      nave-cupula.png
+      nave-fogo.png
+    pilots/
+      piloto-raposa.png
+      piloto-golfinho.png
+      piloto-coruja.png
+    ui/
+    effects/
+```
+
+> Observação: nomes e caminhos são sugestões de organização, não autorização para renomear arquivos existentes. O caminho real deve ser compatibilizado com `src/engine/sprites.js`, imports, testes e cache do service worker.
+
+Referências recebidas durante a criação podem ficar fora da pasta de produção, por exemplo:
+
+```text
+docs/
+  referencias-visuais/
+    biomas/
+    naves/
+    pilotos/
+    guardioes/
+    interfaces/
+```
+
+A pasta de referências deve conter apenas material que possa ser mantido legalmente no repositório. Caso a licença não permita redistribuição, registrar a referência por URL, autor e descrição, sem copiar o arquivo para o Git.
+
+## 3. Padrão de nomes
+
+Usar nomes descritivos, estáveis e em minúsculas, com hífens. Evitar nomes vagos como `final2.png`, `novo.png`, `imagem-certa.webp` ou nomes dependentes de uma pessoa.
+
+| Tipo | Padrão | Exemplo |
+|---|---|---|
+| Fundo de bioma | `biome-{id}-bg.webp` | `biome-river-bg.webp` |
+| Sprite de guardião | `boss-{id}.png` ou padrão legado mantido | `boss-manta.png` |
+| Retrato de guardião | `guardian-{id}-portrait.png` | `guardian-manta-portrait.png` |
+| Parte de nave | `nave-{parte}.png` | `nave-casco.png` |
+| Piloto | `piloto-{animal}.png` | `piloto-coruja.png` |
+| Ícone de interface | `ui-{conceito}.svg` ou `.png` | `ui-pausa.svg` |
+| Efeito | `fx-{conceito}.{ext}` | `fx-sincronizacao.webp` |
+
+Não renomear um asset já referenciado sem atualizar todas as referências, testes, documentação e lista de precache. Quando um nome legado precisar permanecer por compatibilidade, documentar o nome público e o identificador interno.
+
+## 4. Especificações dos biomas
+
+### 4.1 Formato e dimensões de referência
+
+- **Formato preferencial:** WebP para fundos estáticos.
+- **Dimensão de referência:** 1920×1080 px, proporção 16:9.
+- **Composição:** paisagem horizontal, horizonte ajustável, leitura clara em recortes menores.
+- **Centro:** reservar aproximadamente 55% da largura central com detalhe baixo ou moderado. A pista e os elementos jogáveis devem continuar dominantes.
+- **Laterais:** concentrar estruturas ambientais, vegetação, rochas, plataformas e outros detalhes decorativos.
+- **Conteúdo proibido no fundo:** pista, alvos, nave do jogador, guardião, HUD, texto, botão, contador ou instrução.
+- **Contraste:** evitar pontos muito brilhantes exatamente atrás dos alvos ou de informações essenciais.
+
+As dimensões acima são especificações iniciais de arte, não exigência de que todos os dispositivos renderizem a imagem integralmente. O sistema deve adaptar enquadramento e escala sem distorcer a proporção.
+
+### 4.2 Direção de arte por bioma
+
+#### Rio — `river`
+
+**Identidade:** Vale dos Vagalumes. Ambiente natural, acolhedor e luminoso, com água tranquila, margens orgânicas, vegetação e pontos de luz âmbar.
+
+**Elementos sugeridos:** rio ao fundo, pedras e plantas nas margens, reflexos suaves e pequenos vagalumes. Manter partículas discretas e preferencialmente estáticas no fundo principal.
+
+**Evitar:** reflexos muito contrastantes no centro, muitas partículas piscando e movimento contínuo da água que concorra com os alvos.
+
+#### Nuvens — `clouds`
+
+**Identidade:** Ilhas das Nuvens. Ambiente amplo, leve e com sensação de altura e descoberta.
+
+**Elementos sugeridos:** ilhas suspensas, plataformas distantes, nuvens volumétricas e horizonte com profundidade.
+
+**Evitar:** excesso de nuvens pequenas, detalhes de alto contraste atrás da pista ou sensação de queda/perigo exagerada.
+
+#### Floresta — `forest`
+
+**Identidade:** Bosque dos Ventos. Ambiente orgânico, com árvores estilizadas, folhas e profundidade de mata.
+
+**Elementos sugeridos:** troncos e copas nas laterais, clareira central, folhas ocasionais e luz atravessando a vegetação.
+
+**Evitar:** galhos que se confundam com obstáculos, folhas em movimento rápido ou excesso de pequenos elementos contrastantes.
+
+#### Nebulosa — `nebula`
+
+**Identidade:** Nebulosa Calma. Ambiente cósmico, contemplativo e estilizado.
+
+**Elementos sugeridos:** nuvens de nebulosa, estruturas distantes, estrelas espaçadas e gradientes suaves.
+
+**Evitar:** flashes, cintilação acelerada, ruído pontilhado, fundos excessivamente escuros que prejudiquem contraste ou efeitos de profundidade que simulem velocidade adicional.
+
+## 5. Naves, pilotos e composição de sprites
+
+O projeto possui uma composição de nave em partes separadas. A lista de arquivos atualmente documentada é:
+
+- `nave-casco.png`
+- `nave-cupula.png`
+- `nave-fogo.png`
+
+Pilotos documentados:
+
+- `piloto-raposa.png`
+- `piloto-golfinho.png`
+- `piloto-coruja.png`
+
+Diretrizes:
+
+- manter transparência real ao redor do sprite;
+- preservar pivô, escala e alinhamento entre as partes da nave;
+- não incorporar fundo aos sprites;
+- manter proporções consistentes entre pilotos;
+- garantir que a silhueta permaneça reconhecível em tamanho reduzido;
+- não depender apenas de cor para distinguir personagens;
+- verificar se a composição continua correta em proporções de tela diferentes.
+
+O catálogo deve ser conferido com o conteúdo real de `src/engine/sprites.js` e com a implementação de renderização. Os nomes acima refletem o inventário documentado até esta atualização, não substituem a inspeção dos arquivos.
+
+## 6. Guardiões: sprite de jogo e retrato de celebração
+
+Os guardiões têm dois usos distintos:
+
+1. **Sprite de gameplay:** pequeno, econômico e otimizado para aparecer durante a fase.
+2. **Retrato de celebração:** ilustração maior, com detalhe suficiente para uma tela de marco narrativo.
+
+Não ampliar artificialmente um sprite pequeno para produzir o retrato. Criar uma ilustração própria de retrato, preservando identidade, paleta e silhueta do sprite de jogo.
+
+### Direção visual proposta
+
+| Guardião | Identidade | Elementos visuais |
+|---|---|---|
+| Vagalume | Luz e acolhimento | Núcleo dourado, asas translúcidas, tons âmbar e teal. |
+| Manta | Elegância e fluidez | Asas largas e curvas, simetria, branco-prateado e azul-índigo com linhas ciano/magenta. |
+| Floresta | Natureza e estabilidade | Silhueta orgânica, folhas, raízes e núcleo verde. |
+| Prisma | Descoberta e síntese | Facetas translúcidas, formas geométricas, violeta/ciano/magenta. |
+
+### Especificação sugerida para retratos
+
+- PNG com transparência.
+- Prancheta de referência: 512×512 px.
+- Personagem totalmente dentro da área segura, sem corte de asas, pontas ou elementos importantes.
+- Silhueta legível em escala menor.
+- Sem texto, moldura, botão ou fundo de interface.
+- Iluminação suave; evitar flashes e brilhos estourados.
+
+Antes de associar um novo retrato a um estágio, conferir o mapeamento real em `getBossSpriteConfig` e a lógica de campanha. Não alterar chaves persistidas, como `bossCaptures`, somente por uma decisão de nomenclatura visual.
+
+## 7. Ilustrações de interface
+
+Ilustrações para telas de missão concluída, fim de mundo, encerramento antecipado, resumo ou seleção de bioma devem ser assets separados. A interface deve ser montada em HTML/CSS.
+
+**Não entregar uma imagem única contendo a tela inteira.** Textos devem permanecer como texto real; botões devem ser controles operáveis por teclado e toque; elementos informativos devem continuar legíveis em zoom e telas pequenas.
+
+Uma ilustração de celebração pode ocupar parte da composição, mas não deve transmitir que encerrar a sessão antes do fim é fracasso. Para o encerramento antecipado, utilizar imagem neutra ou acolhedora, sem troféu de vitória nem sinal de derrota.
+
+## 8. Formatos e otimização
+
+| Uso | Formato recomendado | Observações |
+|---|---|---|
+| Fundos fotográficos/ilustrados sem transparência | WebP | Ajustar qualidade e dimensões ao uso real. |
+| Sprites com transparência | PNG ou WebP com alpha, conforme suporte validado | Conferir bordas e transparência em fundos claros e escuros. |
+| Ícones simples | SVG ou PNG | SVG deve ser controlado e seguro; PNG para pipeline já existente. |
+| Animações | Spritesheet ou sequência otimizada | Não criar animação obrigatória para compreender a tarefa. |
+
+Não estabelecer um limite de bytes universal sem medir o conjunto real. Como regra operacional, registrar o tamanho final de cada asset e verificar o impacto no primeiro carregamento, no armazenamento de cache e em dispositivos modestos. Evitar duplicação de imagens em resoluções quase iguais sem benefício demonstrado.
+
+## 9. Acessibilidade e estímulos
+
+Todo asset deve ser revisado considerando:
+
+- contraste suficiente entre alvos, pista e cenário;
+- formas e ícones além da cor para identificar elementos;
+- ausência de texto essencial embutido em imagem;
+- inexistência de flashes intensos ou alternância rápida de luminância;
+- movimento ambiental reduzido ou desativável quando aplicável;
+- possibilidade de distinguir personagens e objetos em escala pequena;
+- modo de baixa estimulação sem perda de informação essencial.
+
+A arte não pode introduzir novos obstáculos visuais que pareçam alvos válidos, nem criar semelhança acidental entre elementos do cenário e os estímulos da tarefa.
+
+## 10. Carregamento, cache e funcionamento offline
+
+Ao adicionar, renomear ou remover assets:
+
+1. conferir o mecanismo de preload em `src/engine/sprites.js`;
+2. conferir caminhos usados pelo renderizador e pela interface;
+3. revisar `sw.js` e a lista de arquivos em precache;
+4. atualizar a versão do cache quando necessário, sem apagar dados locais do usuário;
+5. testar primeira carga, recarga offline e atualização de versão;
+6. lidar com falha de carregamento sem travar o jogo ou deixar a interface inutilizável.
+
+Se um fundo falhar, o jogo deve manter um fallback visual procedural ou uma cor de fundo segura. Um asset decorativo não pode bloquear o início da sessão.
+
+## 11. Direitos autorais e procedência
+
+Antes de integrar um asset final, registrar:
+
+- nome do arquivo;
+- autor ou criador;
+- origem (criado para o projeto, encomendado, biblioteca, URL etc.);
+- licença ou autorização específica;
+- restrições de uso e redistribuição;
+- data de obtenção;
+- modificações realizadas;
+- status de aprovação para uso no repositório público.
+
+Não considerar uma imagem livre para uso apenas porque pode ser visualizada, baixada ou foi retornada em uma busca. Não remover marca d'água. Não incluir imagens cuja licença seja desconhecida. Quando não for possível confirmar autorização, manter somente a descrição textual da referência ou substituí-la por arte original.
+
+## 12. Catálogo de assets
+
+Manter a tabela abaixo atualizada. Um arquivo só deve receber status `PRODUÇÃO` quando sua origem/licença, integração e validação estiverem concluídas.
+
+| Arquivo | Categoria | Dimensões | Origem/autor | Licença/autorização | Status | Observações |
+|---|---|---:|---|---|---|---|
+| `biome-river-bg.webp` | Fundo do bioma rio | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Sem pista ou UI. |
+| `biome-clouds-bg.webp` | Fundo do bioma nuvens | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Centro com baixa complexidade. |
+| `biome-forest-bg.webp` | Fundo do bioma floresta | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Vegetação nas laterais. |
+| `biome-nebula-bg.webp` | Fundo do bioma nebulosa | 1920×1080 (referência) | A definir | A verificar | `PLANEJADO` | Sem cintilação intensa. |
+| `nave-casco.png` | Nave | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Parte da nave. |
+| `nave-cupula.png` | Nave | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Parte da nave. |
+| `nave-fogo.png` | Nave | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Efeito/parte da nave. |
+| `piloto-raposa.png` | Piloto | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Sprite de piloto. |
+| `piloto-golfinho.png` | Piloto | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Sprite de piloto. |
+| `piloto-coruja.png` | Piloto | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Sprite de piloto. |
+| `boss-vagalume.png` | Guardião/gameplay | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Conferir mapeamento. |
+| `boss-manta.png` | Guardião/gameplay | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Conferir mapeamento. |
+| `boss-prisma.png` | Guardião/gameplay | Conferir arquivo | Projeto existente | Conferir registro | `EXISTENTE — VALIDAR` | Conferir mapeamento. |
+| `guardian-vagalume-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Separado do sprite de gameplay. |
+| `guardian-manta-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Separado do sprite de gameplay. |
+| `guardian-floresta-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Confirmar se há guardião próprio. |
+| `guardian-prisma-portrait.png` | Retrato de celebração | 512×512 (referência) | A definir | A verificar | `PLANEJADO` | Separado do sprite de gameplay. |
+
+### Status permitidos para o catálogo
+
+- `PLANEJADO`: ainda não criado.
+- `REFERÊNCIA`: inspiração, não integrar como asset final.
+- `EM CRIAÇÃO`: produção em andamento.
+- `AGUARDANDO LICENÇA`: origem ou direito de uso não confirmado.
+- `VALIDAÇÃO TÉCNICA`: arquivo criado, aguardando integração/testes.
+- `PRODUÇÃO`: direitos e validações concluídos.
+- `LEGADO`: mantido por compatibilidade, sem uso novo.
+- `REMOVIDO`: retirado do produto; manter histórico quando necessário.
+
+## 13. Checklist para adicionar um asset
+
+- [ ] O arquivo tem nome descritivo e está na pasta adequada.
+- [ ] A origem, autoria e licença estão registradas.
+- [ ] O arquivo é original ou há autorização de uso e redistribuição.
+- [ ] Dimensões, formato, transparência e peso foram verificados.
+- [ ] A imagem não contém texto ou controles que deveriam ser interface.
+- [ ] O asset não prejudica contraste ou leitura dos alvos.
+- [ ] O modo de baixa estimulação foi considerado.
+- [ ] O carregamento tem tratamento de falha/fallback.
+- [ ] O precache offline foi atualizado, quando necessário.
+- [ ] O render foi verificado em telas pequenas e grandes.
+- [ ] `npm test` foi executado.
+- [ ] `STATE.md` e este catálogo foram atualizados.
+
+## 14. Modelo de registro de asset
+
+```markdown
+### nome-do-arquivo.ext
+
+- **Categoria:**
+- **Uso no jogo:**
+- **Dimensões:**
+- **Formato e transparência:**
+- **Tamanho final:**
+- **Autor/criador:**
+- **Origem/URL:**
+- **Licença/autorização:**
+- **Modificações:**
+- **Caminho no repositório:**
+- **Referências no código:**
+- **Incluído no precache:** sim/não/não aplicável
+- **Fallback:**
+- **Validação visual:**
+- **Validação de acessibilidade:**
+- **Status:**
+- **Data:**
+```
+
