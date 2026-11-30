@@ -50,6 +50,11 @@ export function getPilotOption(pilotId = 'raposa') {
 }
 
 const BOSS_MODELS = ['boss-vagalume', 'boss-manta', 'boss-prisma'];
+const BOSS_NAMES = Object.freeze({
+  'boss-vagalume': 'Guardião dos Vagalumes',
+  'boss-manta': 'Guardião das Nuvens',
+  'boss-prisma': 'Guardião da Nebulosa',
+});
 // Matizes coerentes com WORLD_THEMES (Vale dos Vagalumes, Ilhas das Nuvens, Bosque dos Ventos, Nebulosa Calma)
 const WORLD_THEME_HUES = [0, 48, 130, 275];
 
@@ -60,11 +65,13 @@ const WORLD_THEME_HUES = [0, 48, 130, 275];
 export function getBossSpriteConfig(worldNumber = 1) {
   const w = Math.max(1, Math.floor(Number(worldNumber) || 1));
   const key = BOSS_MODELS[(w - 1) % BOSS_MODELS.length];
+  const name = BOSS_NAMES[key] || 'Guardião da Trilha';
 
   if (w <= BOSS_MODELS.length) {
     return {
       worldNumber: w,
       key,
+      name,
       hue: 0,
       filter: 'none',
       tintKey: 'base',
@@ -81,6 +88,7 @@ export function getBossSpriteConfig(worldNumber = 1) {
   return {
     worldNumber: w,
     key,
+    name,
     hue,
     filter,
     tintKey: `w${w}`,

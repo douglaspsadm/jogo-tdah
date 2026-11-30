@@ -59,7 +59,8 @@ test('carregador de sprites tem fallback seguro em ambiente sem DOM e todos os 9
   assert.equal(getSpriteDrawable('boss-vagalume', 'hue-rotate(90deg)', 'w4'), null);
 
   const swContent = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(swContent.includes("'trilha-do-foco-v9'"), 'sw.js deve usar cache v9');
+  const cacheMatch = swContent.match(/'trilha-do-foco-v(\d+)'/);
+  assert.ok(cacheMatch && Number(cacheMatch[1]) >= 10, 'sw.js deve usar cache v10 ou superior');
 
   const keys = Object.keys(SPRITE_PATHS);
   assert.equal(keys.length, 9);

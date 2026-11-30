@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import fs from 'node:fs';
 import { buildCelebrationViewModel } from '../src/engine/celebration.js';
 
 test('buildCelebrationViewModel gera encerramento A (missão concluída) com Guardião', () => {
@@ -17,10 +18,11 @@ test('buildCelebrationViewModel gera encerramento A (missão concluída) com Gua
   assert.match(vm.subtitle, /Guardião alcançado/);
   assert.match(vm.unlockText, /Nave Cometa/);
   assert.ok(vm.guardianSrc.endsWith('boss-vagalume.png'));
+  assert.equal(vm.guardianAlt, 'Guardião dos Vagalumes');
   assert.equal(vm.nextDestination, null);
 });
 
-test('buildCelebrationViewModel gera encerramento B (mundo concluído na 5ª fase) com próximo destino', () => {
+test('buildCelebrationViewModel gera encerramento B (mundo concluído na 5ª fase) com próximo destino e sem undefined', () => {
   const vm = buildCelebrationViewModel({
     profileId: 'kids',
     stage: 5,
@@ -31,8 +33,24 @@ test('buildCelebrationViewModel gera encerramento B (mundo concluído na 5ª fas
 
   assert.equal(vm.kind, 'world');
   assert.match(vm.title, /Vale dos Vagalumes voltou a brilhar/);
+  assert.match(vm.subtitle, /Guardião dos Vagalumes/);
+  assert.ok(!vm.subtitle.includes('undefined'));
   assert.match(vm.nextDestination, /Ilhas das Nuvens/);
   assert.ok(vm.guardianSrc.endsWith('boss-vagalume.png'));
+});
+
+test('buildCelebrationViewModel seleciona o Guardião correto nos Mundos 1, 2 e 3', () => {
+  const w1 = buildCelebrationViewModel({ profileId: 'kids', stage: 1, completedFully: true });
+  const w2 = buildCelebrationViewModel({ profileId: 'kids', stage: 10, completedFully: true });
+  const w3 = buildCelebrationViewModel({ profileId: 'kids', stage: 15, completedFully: true });
+
+  assert.ok(w1.guardianSrc.endsWith('boss-vagalume.png'));
+  assert.ok(w2.guardianSrc.endsWith('boss-manta.png'));
+  assert.ok(w3.guardianSrc.endsWith('boss-prisma.png'));
+  assert.equal(w2.guardianAlt, 'Guardião das Nuvens');
+  assert.equal(w3.guardianAlt, 'Guardião da Nebulosa');
+  assert.ok(!w2.subtitle.includes('undefined'));
+  assert.ok(!w3.subtitle.includes('undefined'));
 });
 
 test('buildCelebrationViewModel gera encerramento C (voluntário) sem desbloqueio nem som/ilustração de vitória', () => {
@@ -61,4 +79,9 @@ test('buildCelebrationViewModel gera encerramento D (adulto) sem linguagem infan
   assert.equal(vm.kind, 'adult');
   assert.equal(vm.title, 'Sessão finalizada.');
   assert.equal(vm.primaryActionLabel, 'Ver registro da sessão');
+});
+
+test('Service Worker (sw.js) inclui celebration.js no cache offline', () => {
+  const swContent = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(swContent.includes('./src/engine/celebration.js'));
 });

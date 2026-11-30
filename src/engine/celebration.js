@@ -1,11 +1,5 @@
-import { getBossSpriteConfig } from './sprites.js';
+import { getBossSpriteConfig, SPRITE_PATHS } from './sprites.js';
 import { getWorldMeta, getWorldNumberForStage, STAGES_PER_WORLD } from './worldmap.js';
-
-const BOSS_SPRITE_PATHS = {
-  bossVagalume: './src/assets/boss-vagalume.png',
-  bossManta: './src/assets/boss-manta.png',
-  bossPrisma: './src/assets/boss-prisma.png',
-};
 
 /**
  * Resolve os dados da tela de celebração/encerramento conforme:
@@ -27,7 +21,7 @@ export function buildCelebrationViewModel({
   const worldInfo = getWorldMeta(worldNumber);
   const nextWorldInfo = getWorldMeta(worldNumber + 1);
   const bossConfig = getBossSpriteConfig(worldNumber);
-  const guardianSrc = BOSS_SPRITE_PATHS[bossConfig.key] || BOSS_SPRITE_PATHS.bossVagalume;
+  const guardianSrc = SPRITE_PATHS[bossConfig.key] || SPRITE_PATHS['boss-vagalume'];
 
   // Tipo C — Sessão encerrada voluntariamente (sempre respeitoso, nunca fracasso)
   if (!completedFully) {
