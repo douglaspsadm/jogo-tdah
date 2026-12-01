@@ -4,18 +4,18 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 + Blocos 1 a 8 da auditoria técnica concluídos e validados** em `feat/desenvolvimento`.
+- **Marco atual:** **Etapas 0 a 14 + Ciclo Completo da Auditoria Técnica (Blocos 1 a 9) concluídos e validados** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v19` (precache atômico de 100% de `src/` + ícones/assets antes de `skipWaiting()`, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html`).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte.
 
 ## Validações Executadas
-- `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
-- `npm test`: **105/105 testes passando** (zero falhas).
-- `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (pacote npm `playwright` não instalado nesta VM; saída limpa documentada em `docs/plano-de-validacao.md §18`).
+- `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`; `alert` e `confirm` removidos dos globals).
+- `npm test`: **105/105 testes passando** em 23 arquivos (zero falhas).
+- `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` + plano modular `E2E-01`..`E2E-06` e protocolo de benchmark em dispositivo real documentados em `docs/plano-de-validacao.md §19`.
 
-## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–8)
+## Etapas Concluídas (0 a 14 + Auditoria Técnica Blocos 1–9)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
 - [x] **Etapa 11 — Correções de Bugs Técnicos (17 itens consolidados):**
   - `store.preferences` como fonte única em `startMission()` + `syncPreferencesToDom()` (`data-low-stim`, `audio.setMuted`, `dailyLimitMin` normalizado, recálculo de `totals` na importação).
@@ -50,8 +50,9 @@
   - `window.confirm()` substituído por `openConfirmModal()`, `setLowStimPreference()` centralizado, camada semântica throttled (`announceEvent`) no Canvas, soft limit gentil explícito, `getSpriteLoadStatus()` com retry em `sprites.js`, e `URL.revokeObjectURL` em `try/finally`.
 - [x] **Auditoria Técnica — Bloco 8 (`[A-05]`, `[N-A01]`, `[N-C02]`):**
   - `sw.js v19` (precache atômico anti-*version-skew*, `isCacheableResponse` bloqueando 4xx/5xx/opacas) e CSP estrita em `scripts/serve.mjs` e `<meta http-equiv="Content-Security-Policy">` em `index.html`.
+- [x] **Auditoria Técnica — Bloco 9 (`[A-06]`, `[D-06]`, `[D-07]`, `[D-08]`, `[M-11]`, `[M-12]`, `[N-A06]`, `[N-M05]`):**
+  - `eslint.config.mjs` sem `alert`/`confirm` nos globals; `README.md` e `docs/GDD-trilha-do-foco.md` alinhados ao enquadramento regulatório (ANVISA RDC 657/2022, CFP Res. 31/2022, LGPD Art. 14, ECA Digital) e às 4 faixas etárias vigentes; `docs/plano-de-validacao.md` atualizado com cenários `E2E-01`..`E2E-06` e protocolo de benchmark em hardware físico.
 
 ## Próximos Passos
-- Executar o **Bloco 9 (bloco final do ciclo)** da auditoria técnica em `feat/desenvolvimento`, publicar via `git push origin feat/desenvolvimento` e espelhar na pasta `Jogo Atual` do Google Drive.
-- Executar `npm run test:e2e` em ambiente com pacote `playwright` instalado para revalidar visualmente as interações nos 3 viewports (`1280×800`, `390×844`, `844×390`).
+- Executar a suíte E2E (`E2E-01`..`E2E-06`) em ambiente com `playwright` instalado e o benchmark em hardware físico (Android de entrada + Safari iOS) conforme `docs/plano-de-validacao.md §19`.
 - Quando o usuário autorizar explicitamente, integrar `feat/desenvolvimento` na `main` (`AGENTS.md §3.1`).

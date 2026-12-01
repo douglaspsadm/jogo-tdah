@@ -401,8 +401,36 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 
 ---
 
-## 18. Registro de Execução — Etapas 11 a 14 (01/12/2026)
+## 18. Registro de Execução — Etapas 11 a 14 e Auditoria Técnica (Blocos 1–9 · 01/12/2026)
 
-1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
-2. **Suíte unitária (`npm test`):** **87/87 testes passando** (incluindo `tests/stage11_bugs.test.mjs`, `tests/stage12_perf_sec_a11y.test.mjs`, `tests/audio_tts.test.mjs`, `tests/progress_panel_ui.test.mjs`, `tests/serve.test.mjs`, `tests/integrity_assets_docs.test.mjs` e `tests/stage14_progression.test.mjs`).
+1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`; `alert` e `confirm` removidos dos globals).
+2. **Suíte unitária e de contratos (`npm test`):** **105/105 testes passando** em 23 arquivos (`node --test`). Esta suíte valida lógica determinística, segurança, persistência, invariantes matemáticos e integridade de arquivos — **não** substitui validação E2E em navegador real nem benchmark em hardware físico.
 3. **Smoke E2E (`npm run test:e2e` / `scripts/smoke-e2e.mjs`):** script versionado com suporte a `1280×800`, `390×844` e `844×390`. *Limitação do ambiente atual (§14.8):* o pacote npm `playwright` não está instalado nesta VM; o script trata a ausência com saída limpa e instruções claras para execução em ambiente com Playwright.
+
+---
+
+## 19. Plano Modular de Validação E2E (`E2E-01`..`E2E-06`) e Benchmark em Dispositivo Real
+
+### 19.1 Cenários E2E em Navegador Real (Playwright / Chromium + WebKit)
+
+| ID | Fluxo Validado | Critérios de Aceite Observáveis |
+|---|---|---|
+| **E2E-01** | Onboarding e tripulação | Criar tripulante em cada uma das 4 faixas (`kids`, `teens`, `teens_plus`, `adults`), confirmar criação em 2 passos, verificar tema adulto e `Nave Limpa` padrão em `15–17`/`18+`, e excluir tripulante via modal acessível `openConfirmModal` (`role="alertdialog"`, sem `window.confirm`). |
+| **E2E-02** | Ciclo completo de missão, pausa e troca de foco | Iniciar missão, atravessar aquecimento (`tutorial1`), escolher símbolo-alvo (`intro2`), responder Go/No-Go, acionar Pausa Segura (`P`/`Esc`/botão), retomar sem duplicação de `rAF`, atravessar troca de foco (`rule_switch`) e concluir em `celebration → summary`. |
+| **E2E-03** | Persistência após reload e resiliência de storage | Recarregar a página após concluir fase e alterar preferências (`lowStim`, bioma, nave, limite diário); confirmar restauração integral via `localStorage` e recuperação automática via `_bak` + quarentena `_corrupt` quando `trilha_do_foco_crew_v2` é corrompido. |
+| **E2E-04** | Exportação e importação de backup JSON | Exportar `.json`, limpar storage ou criar novo perfil, importar o backup e confirmar restauração de fase, insígnias, sessões, Memória de Trabalho e totais; testar rejeição segura de JSON inválido e payload > 512 KB. |
+| **E2E-05** | Acessibilidade, teclado e zoom 200% | Navegar por teclado (`Tab`/`Shift+Tab`/`Enter`/`Esc`) verificando Focus Trap e `inert` em modais, alvos táteis `>= 44×44 px` em retrato/paisagem, reflow sem scroll horizontal sob zoom 200%, `prefers-reduced-motion` dinâmico e pré-visualização `@media print` A4. |
+| **E2E-06** | Offline real e atualização de Service Worker | Carregar online, registrar `sw.js v19`, ativar modo offline no navegador, recarregar a página e completar uma missão + abrir Painel de Evolução; simular atualização de versão de cache verificando limpeza de caches antigos sem perda de dados locais. |
+
+### 19.2 Protocolo Objetivo de Benchmark em Dispositivo Real (Hardware Físico)
+
+> **Nota metodológica:** os resultados de `npm test` (unitários/estáticos em Node.js) **não** medem fluidez térmica, alocação de GPU ou comportamento real de Safari iOS/Android. O benchmark abaixo deve ser executado em aparelhos físicos antes de declarações de desempenho móvel:
+
+- **Dispositivos-alvo mínimos:**
+  1. **Android de entrada** (ex.: 3–4 GB RAM, Chrome Mobile atualizado, tela 60 Hz).
+  2. **iPhone com Safari iOS** (WebKit real, modo retrato e paisagem com *notch* / `safe-area-inset`).
+- **Métricas obrigatórias e coleta:**
+  1. **Frame time p95 (ms):** medir durante 2 minutos de gameplay contínuo com Guardião ativo (`bossLockOn`), registrando p50/p95 via DevTools Performance / Web Inspector (meta prática: p95 ≤ 20 ms em 60 Hz, sem quedas sustentadas abaixo de 45 fps).
+  2. **Memória em rotação de tela:** alternar retrato ↔ paisagem 10 vezes consecutivas durante gameplay e pausa, verificando estabilização do heap JS e ausência de vazamento de canvas offscreen (`tintedCache` limitado a 16 entradas).
+  3. **Retomada de `AudioContext` e TTS após background:** enviar o navegador para segundo plano por 30 s, bloquear/desbloquear a tela, retornar à aba, confirmar Auto-Pausa Segura e validar retomada limpa de som procedural (`GentleAudio`) e leitura PT-BR (`speakPtBr`) sem travar a fila.
+  4. **Consumo de CPU/bateria em pausa:** deixar a tela na **Pausa Segura** por 5 minutos confirmando `0` chamadas de `requestAnimationFrame` ativas e queda imediata do uso de CPU/GPU.

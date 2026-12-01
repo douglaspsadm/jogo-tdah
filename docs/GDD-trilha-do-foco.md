@@ -1,8 +1,8 @@
 # Game Design Document (GDD) — Trilha do Foco
 
-> **Versão:** 1.0 (Integrando as 5 pesquisas científicas + análise da gravação de tela)  
+> **Versão:** 1.2 (Sincronizada com Etapas 0–14 e Auditoria Técnica Blocos 1–9)  
 > **Escopo:** Jogo digital **educacional, lúdico e de bem-estar** (offline-first, PWA, PT-BR) para apoiar atenção sustentada/seletiva, funções executivas e regulação emocional no TDAH.  
-> **Aviso Regulatório:** Não é dispositivo médico (fora de SaMD na ANVISA RDC nº 657/2022), não aplica testes psicológicos privativos (CFP Res. nº 31/2022) e não substitui acompanhamento médico, medicação ou psicoterapia.
+> **Aviso Regulatório:** Projetado como ferramenta estritamente educacional, lúdica e de bem-estar, sem finalidade diagnóstica, curativa ou terapêutica; o enquadramento regulatório frente à **ANVISA RDC nº 657/2022** deve ser confirmado conforme a finalidade pretendida e as funcionalidades disponibilizadas. Não constitui nem substitui avaliação psicológica (**CFP Res. nº 31/2022**), acompanhamento médico, medicação ou psicoterapia, e opera 100% localmente sem nuvem (**LGPD, incluindo Art. 14**, e **ECA Digital — Lei nº 15.211/2025**).
 
 ---
 
@@ -22,73 +22,75 @@ O design do **Trilha do Foco** traduz diretamente cinco mecanismos consolidados 
 
 ## 2. Jornada Completa do Jogador (Tela por Tela)
 
-### Tela 1 — Seletor de Idade (Entrada Única e Limpa — W3C COGA)
-Ao abrir o jogo, a tela exibe **apenas 3 cartões grandes** (sem cadastro, sem anúncios, sem poluição visual):
-1. **7 a 10 anos (`Explorador`):**
-   - Tom lúdico com personagem-guia (*Luma*), frases curtas, velocidade inicial mais calma (`0.32`), sem troca abrupta de regra na primeira missão, teto diário saudável de **15 min/dia**.
-2. **11 a 14 anos (`Navegador`):**
-   - Tom de aventura equilibrado (*Vega*), velocidade intermediária (`0.42`), **troca anunciada de regra** na metade da missão (flexibilidade cognitiva), teto diário de **20 min/dia**.
-3. **15+ anos / Adultos (`Foco & Clareza`):**
-   - Visual limpo e adulto (sem estética infantilizada), velocidade inicial `0.48`, troca de regra ativa, exibição de **Tempo de Reação (ms)** e **Índice de Discriminação ($d'$)** no resumo, teto diário de **25 min/dia**.
+### Tela 1 — Tripulação Local & Seletor de Idade (Entrada Única e Limpa — W3C COGA)
+Ao abrir o jogo, a tela exibe **4 faixas etárias** (sem cadastro, sem anúncios, sem poluição visual) e permite até **6 tripulantes independentes** no mesmo aparelho:
+1. **`kids` — 7 a 10 anos (`Explorador`):**
+   - Tom lúdico com personagem-guia (*Luma*), frases curtas e zero jargão clínico, velocidade inicial calma (`0.42`), `0` trocas de foco no Mundo 1, durações `60/180/240s` (sem oferta de 5 min), meta diária recomendada (soft limit) de **15 min/dia**.
+2. **`teens` — 11 a 14 anos (`Navegador`):**
+   - Tom de aventura equilibrado (*Vega*), velocidade inicial (`0.52`), **troca anunciada de foco**, durações `60/180/240/300s`, exibição de **Tempo de Reação (ms)**, meta diária recomendada de **20 min/dia**.
+3. **`teens_plus` — 15 a 17 anos (`Adolescente`):**
+   - Linguagem direta e maior autonomia (*Vega*), **Nave Limpa** como padrão, velocidade inicial `0.60`, troca anunciada de foco, durações `60/180/240/300s`, exibição de **Tempo de Reação (ms)** (sem texto aberto pós-sessão, conforme ECA Digital), meta diária recomendada de **25 min/dia**.
+4. **`adults` — 18+ anos (`Foco & Clareza`):**
+   - Visual limpo e adulto (`[data-age-profile="adults"]`), **Nave Limpa** padrão, mesma velocidade inicial de `teens_plus` (`0.60`, sem penalização por idade), troca de foco ativa, exibição de **Tempo de Reação (ms)**, **Índice de Discriminação ($d'$)** com contexto educacional e reflexão voluntária estritamente local (18+), meta diária recomendada de **25 min/dia**.
 
 ### Tela 2 — Preparação, Check-in de Energia & Higiene do Sono
 Antes de jogar (leva menos de 10 segundos):
-- **Check-in de Energia e Conforto:** *Calmo e pronto*, *Agitado / acelerado* ou *Cansado / sem energia*. Se o jogador escolher *Agitado* ou *Cansado*, o jogo sugere automaticamente ativar o **Modo Baixo Estímulo**.
-- **Alerta de Higiene do Sono (Automático após 21h):** seguindo a IFU e a Sociedade Brasileira de Pediatria (SBP), se o relógio local passar das 21h, aparece um aviso gentil recomendando evitar telas 1–2h antes de dormir.
+- **Check-in de Energia e Conforto (`D-013`):** *Calmo e pronto*, *Agitado / acelerado* ou *Cansado / sem energia*. Se o jogador escolher *Agitado* ou *Cansado*, o jogo ativa o **Modo Baixo Estímulo** e oferece opcionalmente uma sessão mais calma (`1 min`, ritmo `0.9x`).
+- **Alerta de Higiene do Sono (Automático após 21h):** seguindo a IFU e a Sociedade Brasileira de Pediatria (SBP), entre 21h e 5h aparece um aviso gentil recomendando evitar telas 1–2h antes de dormir.
 - **Dica Ambiental (1 linha):** *"Sente-se confortável, silencie notificações e use fones se puder."*
-- **Escolha do Bioma (antimonotonia):** *Rio dos Vagalumes*, *Trilha das Nuvens* ou *Bosque dos Ventos* (evita a fadiga de cenário único relatada após 2 semanas no EndeavorRx).
-- **Duração da Micro-Missão:** `1 min` (teste rápido), `3 min` (micro-missão padrão) ou `5 min` (completa).
-- **Controles Acessíveis:** Toque/Arrastar, Botões `◀ ▶` e Teclado ativos por padrão; **Inclinar aparelho (acelerômetro)** disponível apenas como **opção voluntária** (eliminando náusea vestibular e atendendo limitações motoras).
+- **4 Mundos / Biomas (fonte única `src/config/worlds.js`) + Constelações Infinitas:** *Vale dos Vagalumes* (`river`), *Ilhas das Nuvens* (`clouds`), *Bosque dos Ventos* (`forest`) e *Nebulosa Calma* (`nebula`), evitando fadiga de cenário único.
+- **Duração da Micro-Missão:** `1 min`, `3 min`, `4 min` (para todas as faixas) e `5 min` (apenas `11+`).
+- **Controles Acessíveis:** Toque/Arrastar, Botões `◀ ▶` (≥ 44×44 px) e Teclado ativos por padrão; **Inclinar aparelho (acelerômetro)** disponível apenas como **opção voluntária** (eliminando náusea vestibular e atendendo limitações motoras).
 
 ### Tela 3 — Gameplay 2.5D (Onboarding Escalonado + Dupla Tarefa)
 O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
-1. **Aquecimento de Navegação (14 segundos):** o jogador apenas conduz a nave pelas **Zonas de Fluxo roxas** na pista em perspectiva 2.5D, sem estímulos distrativos.
+1. **Aquecimento de Navegação (`12s` na Fase 1 longa; `6s` em fases 2+ ou missões de 1 min):** o jogador apenas conduz a nave pelas **Zonas de Fluxo roxas** na pista em perspectiva 2.5D, sem estímulos distrativos.
 2. **Pausa Explicativa da Regra *Go/No-Go*:** o cenário escurece e mostra os **3 símbolos com dupla codificação** (Forma + Cor + Padrão interno, 100% acessível para daltonismo):
    - **Estrela Dourada** (5 pontas + ponto central)
    - **Losango Azul** (losango + losango interno)
    - **Hexágono Coral** (6 lados + anel interno)
-   - O símbolo-alvo aparece destacado por um anel verde brilhante.
+   - O símbolo-alvo aparece destacado por um anel verde brilhante (e pode ser escolhido pelo jogador na entrada da missão).
 3. **Missão Adaptativa em Ciclo Fechado:**
-   - O jogador mantém a nave passando pelas Zonas de Fluxo enquanto símbolos surgem em perspectiva acima da pista.
+   - O jogador mantém a nave passando pelas Zonas de Fluxo enquanto símbolos surgem em perspectiva acima da pista (proporção Go/No-Go progressiva `D-016`: 50% no Mundo 1, até 60% para `kids` e 65% para `11+` no Mundo 3+).
    - Deve acionar **`ALVO`** (botão grande no canto inferior direito ou tecla `Espaço`) **apenas** quando aparecer o símbolo-alvo, inibindo o clique nos distratores.
-   - **Escada Psicofísica (75%–85%):**
+   - **Escada Psicofísica (75%–85% em blocos de 4 estímulos):**
      - Acurácia recente `> 85%` → aumenta suavemente velocidade e frequência.
-     - Acurácia entre `75% e 85%` → mantém na zona ótima de neuroplasticidade.
-     - Acurácia `< 75%` ou 2 cliques impulsivos seguidos → desacelera suavemente e ativa o **Modo Foco (*Greyscale Shift*)**: o cenário de fundo fica dessaturado (preto e branco suave), deixando em cor viva apenas o alvo, a trilha e a nave!
-   - **Troca de Regra Anunciada (11–14 e 15+):** na metade da missão, um aviso pausa a pista e anuncia o novo símbolo-alvo, exercitando flexibilidade cognitiva sem surpresa punitiva.
+     - Acurácia entre `75% e 85%` → mantém na zona ótima de calibração.
+     - Acurácia `< 75%` ou 2 cliques impulsivos seguidos → desacelera suavemente e ativa o **Modo Foco (*Greyscale Shift*)**: o cenário de fundo fica dessaturado (versão pré-renderizada sem `ctx.filter`), deixando em cor viva apenas o alvo, a trilha e a nave!
+   - **Troca de Foco Anunciada:** nas fases que habilitam troca de foco, um aviso pausa a pista e anuncia o novo símbolo-alvo, exercitando flexibilidade cognitiva sem surpresa punitiva.
 
 ### Tela 4 — HUD Ultralimpo e Pausa Segura
 - **HUD mínimo:** apenas botão **Pausa Segura (`❚❚`)**, lembrete visual do símbolo-alvo, barra de progresso suave (sem contagem regressiva ansiosa), botão **1-toque Modo Foco (`◐`)** e **1-toque Som (`🔊/🔇`)**.
-- **Pausa Segura (sempre acessível):** abre um círculo animado de **respiração visual guiada (ritmo 4-4)**, lembrete corporal (*"alongue ombros e mãos"*) e opção de retomar ou encerrar gentilmente sem perder o progresso salvo.
+- **Pausa Segura (sempre acessível + auto-pausa em background e após 28s de inatividade):** abre um círculo animado de **respiração visual guiada (ritmo 4-4)**, lembrete corporal (*"alongue ombros e mãos"*) e opção de retomar ou encerrar gentilmente sem perder o progresso salvo.
 
 ### Tela 5 — Encerramento Gentil + Ponte para a Vida Real
 - Mensagem acolhedora (nunca "Game Over" ou nota escolar).
 - **Métricas transparentes (feedback informacional):**
-  - *Fluxo na Trilha (%)* — precisão visuomotora
-  - *Atenção Seletiva (%)* — amplificação / taxa de acertos
-  - *Controle do Impulso (%)* — supressão / rejeição correta de distratores
-  - Para 11–14 e 15+: *Tempo de Reação Médio (ms)*
-  - Para 15+: *Discriminação ($d'$)* — métrica real de Teoria de Detecção de Sinal
-- **Ponte para o Cotidiano:** 1 micro-ação concreta fora da tela (ex.: *"Escolha apenas 1 tarefa para começar pelos próximos 5 minutos"*).
-- **Contador de Dosagem Diária:** exibe minutos focados hoje frente ao teto saudável da faixa etária (prevenção de IGD e fadiga).
+  - *Fluxo na Trilha (%)* — precisão visuomotora (`n de N`)
+  - *Atenção Seletiva (%)* — amplificação / taxa de acertos (`n de N`)
+  - *Controle do Impulso (%)* — supressão / rejeição correta de distratores (`n de N`)
+  - Para `teens`, `teens_plus` e `adults`: *Tempo de Reação Médio (ms ± DP amostral)*
+  - Para `adults` (18+): *Discriminação ($d'$)* — métrica educacional de Teoria de Detecção de Sinal (`>= 4` alvos e `>= 4` distratores)
+- **Check-in Emocional 1 Toque (`D-015`) e Ponte para o Cotidiano:** 1 micro-ação concreta fora da tela (`dailyTips` curados sem repetição imediata).
+- **Contador de Dosagem Diária (soft limit gentil):** exibe minutos focados hoje frente à meta recomendada da faixa etária (`10`–`30 min/dia`), sugerindo descanso sem bloqueio punitivo.
 
 ---
 
 ## 3. O Que É Proibido no Jogo (Regras Inegociáveis)
 - **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* que punem faltas, sem perda de vidas, sem cronômetro regressivo estressante, sem anúncios, sem *FOMO*.
 - **Zero *chatbot* aberto de IA** conversando com crianças ou adolescentes (diretrizes APA e American Psychiatric Association, 2025–2026).
-- **Zero coleta de dados na nuvem:** tudo roda 100% offline no aparelho (PWA + `localStorage` / `IndexedDB`), em conformidade com LGPD e ECA Digital (Lei nº 15.211/2025).
+- **Zero coleta de dados na nuvem:** tudo roda 100% offline no aparelho (PWA + `localStorage`), em conformidade com LGPD (Art. 14) e ECA Digital (Lei nº 15.211/2025).
 - **Zero dependência exclusiva de cor ou acelerômetro:** acessível para daltonismo e limitações motoras; sem aceleração sonora estressante ou flashes fotossensíveis.
 
 ---
 
 ## 4. Evolução Planejada (Fases 2 e 3)
-- **Fase 2 — Funções Executivas & Família:**
-  - Painel local de evolução (gráfico simples de consistência e $d'$ ao longo das semanas, sem dados na nuvem).
-  - Cartão imprimível em PDF (*"Ponte de Conversa / Rotina Primeiro → Depois"*) para pais, professores ou organização pessoal.
-  - Mini-modo opcional de **Memória de Trabalho** (recordar 2–3 símbolos em sequência entre trechos).
-- **Fase 3 — Co-Design e Validação:**
-  - Testes em celulares Android de entrada e tablets (portrait e landscape) + validação de usabilidade com pessoas com TDAH (crianças, famílias e adultos).
+- **Fase 2 — Funções Executivas & Família (Concluída):**
+  - Painel local de evolução (Expedição + Insígnias + Registro de Sessões + Memória de Trabalho separada).
+  - Cartão imprimível A4 em PDF (*"Ponte de Conversa / Rotina Primeiro → Depois"*).
+  - Mini-modo opcional de **Memória de Trabalho** (sequências curtas sem cronômetro).
+- **Fase 3 — Co-Design e Validação em Campo:**
+  - Testes em celulares Android de entrada e Safari iOS (portrait e landscape) + validação de usabilidade com pessoas com TDAH (crianças, famílias e adultos).
 
 ---
 
@@ -96,13 +98,13 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 - **Nave em 3 camadas + Pilotos (`src/engine/sprites.js` + `src/assets/`):**
   - Ordem exata de renderização em `renderPlayer()`: rastros + `nave-fogo.png` (pulsando com `effSpeed` e brilho dourado no `bossLockOn`) → `piloto-*.png` (Raposa `🦊`, Golfinho `🐬`, Coruja `🦉` com *follow-through* nas curvas) → `nave-casco.png` → `nave-cupula.png`.
   - Inclinação lateral (*banking* até `±14°`), flutuação senoidal suave e *squash & stretch* ao cruzar Zonas de Fluxo.
-  - **Variação de cor via canvas offscreen** (`CRAFT_SKINS`: `classic`, `comet`, `aurora`, `emerald`, `solar`, `sapphire`) gerada uma única vez por skin para manter 60fps em Android de entrada.
-  - **Guardrail Adultos (15+):** opção **"Nave Limpa (sem mascote)"** disponível no seletor de piloto, Ajustes e como padrão limpo para adultos.
-- **Guardiões / Bosses por Mundo:**
-  - Mundo 1 (`boss-vagalume.png`), Mundo 2 (`boss-manta.png`), Mundo 3 (`boss-prisma.png`) e Mundos 4+ ciclando os 3 modelos com variação de cor offscreen distinta por Mundo/Constelação.
+  - **Variação de cor via canvas offscreen** (`CRAFT_SKINS`: `classic`, `comet`, `aurora`, `emerald`, `solar`, `sapphire`) gerada uma única vez por skin (LRU 16) para manter 60fps em Android de entrada.
+  - **Guardrail Adolescentes/Adultos (`teens_plus` 15–17 e `adults` 18+):** opção **"Nave Limpa (sem mascote)"** disponível no seletor de piloto, Ajustes e como padrão limpo para `15–17` e `18+`.
+- **4 Guardiões Distintos por Mundo + Constelações Infinitas:**
+  - Mundo 1 (`boss-vagalume.png`), Mundo 2 (`boss-manta.png`), Mundo 3 (`boss-forest.png`), Mundo 4 (`boss-prisma.png`) e Mundos 5+ (Constelações Infinitas) ciclando os 4 modelos com variação de cor offscreen distinta por Mundo.
 - **Cenário Paralaxe Suave (`BIOMES`) & Baixo Estímulo:**
-  - Detalhes ambientais apenas nas margens externas e horizonte (baixo contraste, dessaturados no `greyscaleBlend`).
-  - Quando `lowStim` ou `prefers-reduced-motion` está ativo, a flutuação é reduzida, chamas ficam estáveis e detalhes decorativos de cenário são ocultados. Alvos `SPECIMENS` mantêm formas geométricas puras com dupla codificação.
+  - 4 cenários WebP otimizados + detalhes ambientais apenas nas margens externas e horizonte (baixo contraste, dessaturados no `greyscaleBlend`).
+  - Quando `lowStim` ou `prefers-reduced-motion` (inclusive mudança dinâmica em tempo real) está ativo, a flutuação é reduzida, chamas ficam estáveis e partículas/detalhes decorativos são ocultados. Alvos `SPECIMENS` mantêm formas geométricas puras com dupla codificação.
 
 ---
 
