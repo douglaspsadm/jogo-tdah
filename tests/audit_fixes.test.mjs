@@ -421,3 +421,79 @@ test('Auditoria Bloco 1: recordCompletedSessionWithMeta e recordMemorySession ge
   }
   assert.equal(memIds.size, 20);
 });
+
+test('Auditoria Bloco 5: createScreenController dispara hooks onExit isolados por tela e gerencia topbar/modais', async () => {
+  const { createScreenController } = await import('../src/ui/screen-controller.js');
+
+  const makeScreenNode = () => {
+    const classes = new Set();
+    return {
+      classList: {
+        toggle: (cls, force) => {
+          if (force) classes.add(cls);
+          else classes.delete(cls);
+        },
+        contains: (cls) => classes.has(cls),
+      },
+    };
+  };
+
+  const screens = {
+    age: makeScreenNode(),
+    prep: makeScreenNode(),
+    game: makeScreenNode(),
+    memory: makeScreenNode(),
+  };
+  const topbar = { hidden: true };
+  const modalA = { hidden: true };
+  const modalB = { hidden: true };
+
+  let memoryExits = 0;
+  let gameExits = 0;
+  let beforeNavCalls = 0;
+
+  const controller = createScreenController({
+    screens,
+    topbar,
+    modals: [modalA, modalB],
+    onBeforeNavigate: () => {
+      beforeNavCalls += 1;
+    },
+    onExitByScreen: {
+      memory: () => {
+        memoryExits += 1;
+      },
+      game: () => {
+        gameExits += 1;
+      },
+    },
+  });
+
+  controller.navigateTo('age');
+  assert.equal(controller.getActiveScreen(), 'age');
+  assert.equal(topbar.hidden, true);
+  assert.equal(memoryExits, 0);
+  assert.equal(gameExits, 0);
+
+  controller.navigateTo('memory');
+  assert.equal(topbar.hidden, false);
+  assert.equal(memoryExits, 0);
+  assert.equal(gameExits, 0);
+
+  // Sair de memory só dispara cleanup de memory (não de game)
+  controller.navigateTo('game');
+  assert.equal(memoryExits, 1);
+  assert.equal(gameExits, 0);
+  assert.equal(topbar.hidden, true);
+
+  // Sair de game só dispara cleanup de game (não de memory)
+  controller.navigateTo('prep');
+  assert.equal(memoryExits, 1);
+  assert.equal(gameExits, 1);
+  assert.equal(topbar.hidden, false);
+  assert.equal(beforeNavCalls, 4);
+
+  assert.equal(controller.isAnyModalOpen(), false);
+  modalA.hidden = false;
+  assert.equal(controller.isAnyModalOpen(), true);
+});

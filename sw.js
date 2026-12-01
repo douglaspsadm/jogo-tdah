@@ -8,6 +8,8 @@ const ASSETS = [
   './src/state/app-state.js',
   './src/ui/a11y-modal.js',
   './src/ui/progress-panel.js',
+  './src/ui/screen-controller.js',
+  './src/ui/mission-controller.js',
   './src/config/worlds.js',
   './src/config/profiles.js',
   './src/data/curiosities.js',

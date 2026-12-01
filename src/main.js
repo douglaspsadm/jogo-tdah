@@ -1,10 +1,9 @@
-import { AGE_PROFILES, BIOMES, ENERGY_STATES, pickDailyTip, SPECIMENS } from './config/profiles.js';
+import { AGE_PROFILES, BIOMES, ENERGY_STATES, SPECIMENS } from './config/profiles.js';
 import { INTEREST_TOPICS, pickCuriosity } from './data/curiosities.js';
 import { audio } from './engine/audio.js';
 import {
   BIOME_ID_TO_INDEX,
   CRAFT_SKINS,
-  didMeetStageCompletionCriteria,
   getStageConfig,
   getUnlockedBiomeIds,
   getUnlockedCraftSkins,
@@ -16,22 +15,18 @@ import {
   removeCrewMember,
   switchCrewMember,
 } from './engine/crew.js';
-import { drawSpecimenShape, FocusGameEngine } from './engine/game.js';
-import { buildCelebrationViewModel } from './engine/celebration.js';
+import { drawSpecimenShape } from './engine/game.js';
 import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './engine/memory.js';
 import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.js';
 import {
-  addPlayedSeconds,
   computeTotalsFromSessions,
   getTodayMinutes,
-  recordCompletedSessionWithMeta,
   recordMemorySession,
   restoreOriginalBiome,
   saveSessionMood,
   saveSessionReflection,
   setCustomBiome,
   setCustomCraft,
-  updateAdaptiveBaseline,
 } from './engine/storage.js';
 import {
   PILOT_OPTIONS,
@@ -46,9 +41,11 @@ import {
   getWorldNodes,
   getWorldNumberForStage,
 } from './engine/worldmap.js';
-import { buildMetricCardNode, renderProgressPanelView } from './ui/progress-panel.js';
+import { renderProgressPanelView } from './ui/progress-panel.js';
 import { appState, persistRegistry, refreshActiveState, setRegistry } from './state/app-state.js';
-import { closeAccessibleModal, openAccessibleModal, showToast } from './ui/a11y-modal.js';
+import { showToast } from './ui/a11y-modal.js';
+import { createMissionController } from './ui/mission-controller.js';
+import { createScreenController } from './ui/screen-controller.js';
 
 preloadSprites();
 
@@ -58,8 +55,6 @@ let homePilotTouched = false;
 let pendingAgeId = null;
 let lastMapCuriosityText = '';
 let lastSummaryCuriosityText = '';
-let engine = null;
-let breathTimer = null;
 
 // Referências DOM
 const screens = {
@@ -216,37 +211,24 @@ const el = {
   printPrompts: document.getElementById('print-prompts'),
 };
 
-function showScreen(name) {
-  stopSpeaking();
-  if (name !== 'memory') {
-    cancelMemorySequence();
-  }
-  if (name !== 'game') {
-    clearInterval(breathTimer);
-  }
-  Object.entries(screens).forEach(([key, node]) => {
-    node.classList.toggle('screen--active', key === name);
-  });
-  const showTopbar = ['prep', 'summary', 'memory', 'progress'].includes(name);
-  el.topbar.hidden = !showTopbar;
-}
+let missionController = null;
 
-function openModal(modalNode, focusTarget = null) {
-  openAccessibleModal(modalNode, focusTarget);
-}
+const screenController = createScreenController({
+  screens,
+  topbar: el.topbar,
+  modals: [el.modalSettings, el.modalCrew, el.overlayPause, el.overlayRule],
+  onBeforeNavigate: () => stopSpeaking(),
+  onExitByScreen: {
+    memory: () => cancelMemorySequence(),
+    game: () => missionController?.clearBreathTimer(),
+  },
+});
 
-function closeModal(modalNode) {
-  closeAccessibleModal(modalNode);
-}
-
-function isAnyModalOpen() {
-  return (
-    (el.modalSettings && !el.modalSettings.hidden) ||
-    (el.modalCrew && !el.modalCrew.hidden) ||
-    (el.overlayPause && !el.overlayPause.hidden) ||
-    (el.overlayRule && !el.overlayRule.hidden)
-  );
-}
+const showScreen = (name) => screenController.navigateTo(name);
+const openModal = (modalNode, focusTarget = null) =>
+  screenController.openModal(modalNode, focusTarget);
+const closeModal = (modalNode) => screenController.closeModal(modalNode);
+const isAnyModalOpen = () => screenController.isAnyModalOpen();
 
 function renderCrewLists() {
   const list = appState.registry.list || [];
@@ -730,7 +712,6 @@ function nearestSupportedDailyLimit(val, fallback) {
 }
 
 let sessionGentleOverride = null;
-let lastDailyTipIndex = -1;
 
 const DURATION_LABELS = {
   60: '1 min (teste rápido)',
@@ -1014,290 +995,30 @@ function updateDosageBanner(targetNode) {
   }
 }
 
-function renderHudTarget(specimen) {
-  const ctx = el.hudTargetIcon.getContext('2d');
-  ctx.clearRect(0, 0, 32, 32);
-  drawSpecimenShape(ctx, specimen, 16, 16, 11, false);
-  el.hudTargetName.textContent = specimen.name;
-}
-
-function updateRuleSpecimenSelection(targetId) {
-  const nodes = el.ruleSpecimens.querySelectorAll('[data-specimen-id]');
-  nodes.forEach((item, idx) => {
-    const spec = SPECIMENS[idx];
-    if (!spec) return;
-    const isTarget = spec.id === targetId;
-    if (item.tagName === 'BUTTON') {
-      item.setAttribute('aria-pressed', String(isTarget));
-    }
-    item.classList.toggle('specimen-item--target', isTarget);
-    const cvs = item.querySelector('canvas');
-    if (cvs) {
-      const ctx = cvs.getContext('2d');
-      ctx.clearRect(0, 0, cvs.width, cvs.height);
-      drawSpecimenShape(ctx, spec, 46, 46, 26, isTarget);
-    }
-    const lbl = item.querySelector('span');
-    if (lbl) {
-      lbl.textContent = isTarget ? `${spec.name} (ALVO)` : spec.name;
-    }
-  });
-}
-
-function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
-  el.ruleTitle.textContent = title;
-  el.ruleSubtitle.textContent = subtitle;
-  el.ruleSpecimens.innerHTML = '';
-
-  SPECIMENS.forEach((spec, idx) => {
-    const isTarget = spec.id === targetSpecimen.id;
-    const item = document.createElement(selectable ? 'button' : 'div');
-    item.dataset.specimenId = spec.id;
-    if (selectable) {
-      item.type = 'button';
-      item.setAttribute('aria-pressed', String(isTarget));
-    }
-    item.className = `specimen-item${isTarget ? ' specimen-item--target' : ''}${
-      selectable ? ' specimen-item--selectable' : ''
-    }`;
-
-    const cvs = document.createElement('canvas');
-    cvs.width = 92;
-    cvs.height = 92;
-    const ctx = cvs.getContext('2d');
-    drawSpecimenShape(ctx, spec, 46, 46, 26, isTarget);
-
-    const lbl = document.createElement('span');
-    lbl.textContent = isTarget ? `${spec.name} (ALVO)` : spec.name;
-
-    item.appendChild(cvs);
-    item.appendChild(lbl);
-
-    if (selectable) {
-      item.addEventListener('click', () => {
-        if (engine) {
-          engine.setTargetIndex(idx);
-          audio.playZoneHit();
-          renderHudTarget(spec);
-          updateRuleSpecimenSelection(spec.id);
-        }
-      });
-    }
-
-    el.ruleSpecimens.appendChild(item);
-  });
-
-  openModal(el.overlayRule, el.btnRuleContinue);
-}
-
-function startMission() {
-  if (!appState.currentProfile) return;
-
-  appState.store.preferences.durationSec =
-    Number(appState.store.preferences.durationSec) || appState.currentProfile.defaultDurationSec;
-  syncPreferencesToDom();
-
-  const custom = resolveMissionCustomization({
-    stage: appState.selectedStage,
-    currentStage: appState.store.currentStage,
-    selectedBiomeId: appState.store.preferences.selectedBiomeId || null,
-    selectedCraftId: appState.store.preferences.craftSkinId || 'classic',
-    profileId: appState.currentProfile.id,
-  });
-  appState.store.preferences.biomeIndex = custom.selectedBiomeIndex;
-  appState.store.preferences.craftSkinId = custom.selectedCraft.id;
-  persistRegistry();
-
-  const stageConfig = custom.stageConfig;
-  const craftSkin = custom.selectedCraft;
-  const isReplayStage = appState.selectedStage < appState.store.currentStage;
-  const effectiveDurationSec = sessionGentleOverride?.durationSec || appState.store.preferences.durationSec;
-  const speedStartMultiplier =
-    sessionGentleOverride?.speedMultiplier ||
-    appState.store.preferences.adaptiveBaselineScale ||
-    1.0;
-  sessionGentleOverride = null;
-
-  audio.setMuted(Boolean(appState.store.preferences.muted));
-  el.btnLowStimToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.lowStim)));
-  el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
-  el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
-
-  showScreen('game');
-
-  const guidePrefix =
-    (appState.currentProfile.id === 'kids' || appState.currentProfile.id === 'teens') && appState.currentProfile.guideName
-      ? `${appState.currentProfile.guideName}: `
-      : '';
-
-  if (engine) engine.destroy();
-  engine = new FocusGameEngine(el.canvas, {
-    profile: appState.currentProfile,
-    stageConfig,
-    craftSkin,
-    pilotId: getActivePilotId(),
-    avatar: appState.activeCrew?.avatar,
-    worldNumber: getWorldNumberForStage(appState.selectedStage),
-    selectedBiomeId: custom.selectedBiome,
-    biomeIndex: custom.selectedBiomeIndex,
-    durationSec: effectiveDurationSec,
-    speedStartMultiplier,
-    lowStim: appState.store.preferences.lowStim,
-    tiltEnabled: appState.store.preferences.tiltEnabled,
-    onInactivityPause: () => {
-      openSafePause();
-      showToast('Pausa segura ativada por inatividade. Retome quando quiser.', { type: 'status' });
-    },
-    onPhaseChange: (phase, payload) => {
-      if (phase === 'tutorial1') {
-        el.hudTargetPill.hidden = true;
-        el.hudPacePill.hidden = true;
-        el.btnTarget.hidden = true;
-        el.tutorialBanner.hidden = false;
-        el.tutorialBanner.textContent = `${guidePrefix}${appState.currentProfile.copy.step1}`;
-      } else if (phase === 'intro2') {
-        el.tutorialBanner.hidden = true;
-        renderHudTarget(payload.target);
-        showRuleOverlay(
-          `${stageConfig.title} · Escolha seu foco:`,
-          `${guidePrefix}${appState.currentProfile.copy.step2} Toque no símbolo que você quer focar nesta fase.`,
-          payload.target,
-          true
-        );
-      } else if (phase === 'mission') {
-        el.overlayRule.hidden = true;
-        el.tutorialBanner.hidden = true;
-        el.hudTargetPill.hidden = false;
-        el.hudPacePill.hidden = false;
-        el.btnTarget.hidden = false;
-        renderHudTarget(payload.target);
-      } else if (phase === 'rule_switch') {
-        renderHudTarget(payload.target);
-        const switchTitle =
-          payload.reason === 'boss'
-            ? `Guardião sincronizado · Novo Foco!`
-            : `${stageConfig.title} · Troca de Foco!`;
-        const switchText =
-          payload.reason === 'boss'
-            ? `Sintonia concluída! ${appState.currentProfile.copy.ruleSwitch}`
-            : appState.currentProfile.copy.ruleSwitch;
-        showRuleOverlay(switchTitle, switchText, payload.target, false);
-      }
-    },
-    onProgress: ({ pct, pace, bossLockOn, stage }) => {
-      el.hudProgressFill.style.width = `${pct.toFixed(1)}%`;
-      if (pace) {
-        const stgTag = stage ? `F${stage} · ` : '';
-        el.hudPacePill.textContent = bossLockOn
-          ? `✨ SINTONIA ${stgTag}${pace.ratio.toFixed(1)}x`
-          : `${stgTag}${pace.ratio.toFixed(1)}x`;
-        el.hudPacePill.classList.toggle('pace-pill--turbo', Boolean(bossLockOn));
-      }
-    },
-    onAutosave: (deltaSec) => {
-      addPlayedSeconds(appState.store, deltaSec);
-      persistRegistry();
-    },
-    onBanner: (text) => {
-      if (el.hudLiveRegion && text) {
-        el.hudLiveRegion.textContent = text;
-      }
-    },
-    onComplete: (result) => {
-      engine = null;
-      const metCriteria = didMeetStageCompletionCriteria(result.summary, result.completedFully);
-      let unlockedItem = null;
-      if (metCriteria && stageConfig.stage === appState.store.currentStage) {
-        const prevWorld = getWorldNumberForStage(appState.store.currentStage);
-        unlockedItem = stageConfig.unlock;
-        appState.store.currentStage = stageConfig.stage + 1;
-        appState.selectedStage = appState.store.currentStage;
-        const nextWorld = getWorldNumberForStage(appState.store.currentStage);
-        appState.viewedWorld = nextWorld;
-        // Restaura bioma original ao estrear um novo Mundo pela primeira vez (não sequestrar estreia)
-        if (nextWorld > prevWorld) {
-          restoreOriginalBiome(appState.store);
-        }
-        if (unlockedItem.type === 'badge' && !appState.store.badges.includes(unlockedItem.label)) {
-          appState.store.badges.push(unlockedItem.label);
-        }
-        if (appState.activeCrew) {
-          el.prepAgeBadge.textContent = `${appState.activeCrew.avatar} ${appState.activeCrew.alias} · F${appState.store.currentStage}`;
-        }
-      }
-      updateAdaptiveBaseline(appState.store, result.summary, metCriteria);
-      const recordedMeta = recordCompletedSessionWithMeta(appState.store, result);
-      lastRecordedSessionId = recordedMeta.sessionId;
-      persistRegistry();
-      renderCelebration(result, stageConfig.title, unlockedItem, {
-        isReplay: isReplayStage,
-        metParticipationCriteria: metCriteria,
-      });
-      showScreen('celebration');
-      el.celebrationTitle?.focus();
-    },
-  });
-
-  engine.start();
-}
-
-let pendingSummaryState = null;
-let lastRecordedSessionId = null;
-
-function renderCelebration(
-  result,
-  stageTitle = '',
-  unlockedItem = null,
-  { isReplay = false, metParticipationCriteria = true } = {}
-) {
-  pendingSummaryState = { result, unlockedItem };
-  const vm = buildCelebrationViewModel({
-    profileId: result.profileId || appState.currentProfile.id,
-    stage: result.stage,
-    stageTitle,
-    completedFully: result.completedFully,
-    unlockedItem,
-    bossCaptures: result.summary?.bossCaptures ?? 0,
-    isReplay,
-    metParticipationCriteria,
-  });
-
-  el.celebrationCard.dataset.kind = vm.kind;
-  el.celebrationPill.textContent = vm.pill;
-  el.celebrationTitle.textContent = vm.title;
-  el.celebrationSubtitle.textContent = vm.subtitle;
-  el.celebrationMeta.textContent = vm.meta;
-
-  if (vm.guardianSrc) {
-    el.celebrationGuardianWrap.hidden = false;
-    el.celebrationGuardianImg.src = vm.guardianSrc;
-    el.celebrationGuardianImg.alt = vm.guardianAlt;
-  } else {
-    el.celebrationGuardianWrap.hidden = true;
-    el.celebrationGuardianImg.removeAttribute('src');
-    el.celebrationGuardianImg.alt = '';
-  }
-
-  if (vm.unlockText) {
-    el.celebrationUnlock.hidden = false;
-    el.celebrationUnlock.textContent = vm.unlockText;
-  } else {
-    el.celebrationUnlock.hidden = true;
-  }
-
-  if (vm.nextDestination) {
-    el.celebrationNext.hidden = false;
-    el.celebrationNext.textContent = vm.nextDestination;
-  } else {
-    el.celebrationNext.hidden = true;
-  }
-
-  el.btnCelebrationSummary.textContent = vm.primaryActionLabel;
-}
+missionController = createMissionController({
+  el,
+  appState,
+  audio,
+  persistRegistry,
+  syncPreferencesToDom,
+  getActivePilotId,
+  showScreen,
+  openModal,
+  closeModal,
+  showToast,
+  showFreshCuriosity,
+  updateDosageBanner,
+  consumeGentleOverride: () => {
+    const val = sessionGentleOverride;
+    sessionGentleOverride = null;
+    return val;
+  },
+});
 
 el.btnCelebrationSummary?.addEventListener('click', () => {
-  if (!pendingSummaryState) return;
-  renderSummary(pendingSummaryState.result, pendingSummaryState.unlockedItem);
+  const pending = missionController.getPendingSummaryState();
+  if (!pending) return;
+  missionController.renderSummary(pending.result, pending.unlockedItem);
   showScreen('summary');
 });
 
@@ -1306,114 +1027,14 @@ el.btnCelebrationMap?.addEventListener('click', () => {
   showScreen('prep');
 });
 
-function renderSummary(result, unlockedItem = null) {
-  const s = result.summary;
-  const isVoluntary = result.completedFully === false;
-
-  if (el.summaryPill) {
-    el.summaryPill.textContent = isVoluntary
-      ? 'Sessão encerrada'
-      : appState.currentProfile.id === 'adults'
-        ? 'Registro de atividade'
-        : 'Missão concluída';
-  }
-
-  if (isVoluntary) {
-    el.summaryTitle.textContent = 'Resumo da sessão encerrada';
-    el.summarySubtitle.textContent =
-      'Você parou no seu ritmo. Seu progresso anterior continua salvo localmente.';
-  } else {
-    el.summaryTitle.textContent = appState.currentProfile.copy.finishTitle;
-    el.summarySubtitle.textContent = appState.currentProfile.copy.finishSubtitle;
-  }
-  const pickedTip = pickDailyTip(appState.currentProfile.id, lastDailyTipIndex);
-  lastDailyTipIndex = pickedTip.index;
-  el.summaryTip.textContent = pickedTip.text;
-
-  if (el.summaryEduNote) {
-    el.summaryEduNote.hidden = !(appState.currentProfile.showDPrime || appState.currentProfile.showReactionMs);
-  }
-  if (el.summaryMoodBox) {
-    el.summaryMoodBox.hidden = !lastRecordedSessionId;
-    el.summaryMoodBox.querySelectorAll('.mood-btn').forEach((b) => {
-      b.setAttribute('aria-pressed', 'false');
-    });
-  }
-
-  if (unlockedItem && !isVoluntary) {
-    el.summaryUnlock.hidden = false;
-    el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${appState.store.currentStage} no Mapa.`;
-  } else {
-    el.summaryUnlock.hidden = true;
-  }
-
-  // Mostra uma Descoberta/Curiosidade curada ligada aos interesses do jogador!
-  showFreshCuriosity('summary');
-
-  const fmtPct = (v) => (typeof v === 'number' ? `${v}%` : 'Dados insuficientes');
-  const navSub =
-    typeof s.zonesTotal === 'number' && s.zonesTotal > 0
-      ? `${s.zonesHit ?? 0} de ${s.zonesTotal} portais`
-      : 'Sem portais observados';
-  const targetSub =
-    typeof s.targetsShown === 'number' && s.targetsShown > 0
-      ? `${s.hits ?? 0} de ${s.targetsShown} alvos`
-      : 'Sem alvos observados';
-  const impulseSub =
-    typeof s.distractorsShown === 'number' && s.distractorsShown > 0
-      ? `${s.correctRejections ?? 0} de ${s.distractorsShown} distratores`
-      : 'Sem distratores observados';
-
-  const cards = [
-    { val: fmtPct(s.navigationAccuracy), label: 'Fluxo na Trilha', sub: navSub },
-    { val: fmtPct(s.selectiveAttention), label: 'Atenção Seletiva', sub: targetSub },
-    { val: fmtPct(s.impulseControl), label: 'Controle do Impulso', sub: impulseSub },
-    { val: `${s.peakSpeedRatio.toFixed(1)}x`, label: 'Pico de Ritmo', sub: 'Ajuste adaptativo da sessão' },
-  ];
-
-  if (s.bossCaptures > 0) {
-    cards.push({ val: `${s.bossCaptures}`, label: 'Guardiões Alcançados', sub: 'Marcos concluídos na trilha' });
-  }
-  if (appState.currentProfile.showReactionMs && s.avgReactionMs !== null) {
-    const rtSub =
-      typeof s.rtVariabilityMs === 'number'
-        ? `Tempo médio ao alvo (variação ±${s.rtVariabilityMs} ms)`
-        : 'Tempo médio de resposta ao alvo';
-    cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação', sub: rtSub });
-  }
-  if (appState.currentProfile.id === 'adults' && s.dPrime !== null) {
-    cards.push({
-      val: `${s.dPrime.toFixed(2)}`,
-      label: "Discriminação (d')",
-      sub: 'Separação entre alvos e distratores (métrica educacional)',
-    });
-  }
-
-  el.summaryMetrics.innerHTML = '';
-  cards.forEach((c) => el.summaryMetrics.appendChild(buildMetricCardNode(c)));
-
-  if (el.summaryReflectionBox) {
-    const allowReflection =
-      canUsePostSessionReflection(appState.currentProfile.id) && Boolean(lastRecordedSessionId);
-    el.summaryReflectionBox.hidden = !allowReflection;
-    if (allowReflection && el.inputAdultReflection) {
-      el.inputAdultReflection.value = '';
-      if (el.reflectionStatus) {
-        el.reflectionStatus.textContent = 'Voluntário · 100% local e privado (18+)';
-      }
-    }
-  }
-
-  updateDosageBanner(el.summaryDosage);
-}
-
 el.btnSaveReflection?.addEventListener('click', () => {
-  if (!appState.currentProfile || !canUsePostSessionReflection(appState.currentProfile.id) || !lastRecordedSessionId) {
+  const lastId = missionController.getLastRecordedSessionId();
+  if (!appState.currentProfile || !canUsePostSessionReflection(appState.currentProfile.id) || !lastId) {
     return;
   }
   const res = saveSessionReflection(
     appState.store,
-    lastRecordedSessionId,
+    lastId,
     el.inputAdultReflection ? el.inputAdultReflection.value : '',
     appState.currentProfile.id
   );
@@ -1426,25 +1047,6 @@ el.btnSaveReflection?.addEventListener('click', () => {
     }
   }
 });
-
-function openSafePause() {
-  if (!engine) return;
-  engine.setPaused(true);
-  openModal(el.overlayPause, el.btnResume);
-  let inhale = true;
-  el.breathLabel.textContent = 'Inspire devagar...';
-  clearInterval(breathTimer);
-  breathTimer = setInterval(() => {
-    inhale = !inhale;
-    el.breathLabel.textContent = inhale ? 'Inspire devagar...' : 'Solte o ar suavemente...';
-  }, 4000);
-}
-
-function closeSafePause() {
-  clearInterval(breathTimer);
-  closeModal(el.overlayPause);
-  if (engine) engine.setPaused(false);
-}
 
 // Eventos
 el.btnChangeAge.addEventListener('click', () => {
@@ -1466,24 +1068,18 @@ el.btnNewCrewFromModal.addEventListener('click', () => {
   renderAgeSelector();
   showScreen('age');
 });
-el.btnStartMission.addEventListener('click', startMission);
-el.btnRuleContinue.addEventListener('click', () => {
-  closeModal(el.overlayRule);
-  if (engine) engine.continueFromOverlay();
-});
-el.btnPause.addEventListener('click', openSafePause);
-el.btnResume.addEventListener('click', closeSafePause);
-el.btnFinishEarly.addEventListener('click', () => {
-  clearInterval(breathTimer);
-  closeModal(el.overlayPause);
-  if (engine) engine.finishEarly();
-});
+el.btnStartMission.addEventListener('click', () => missionController.startMission());
+el.btnRuleContinue.addEventListener('click', () => missionController.continueFromOverlay());
+el.btnPause.addEventListener('click', () => missionController.openSafePause());
+el.btnResume.addEventListener('click', () => missionController.closeSafePause());
+el.btnFinishEarly.addEventListener('click', () => missionController.finishEarly());
 
 el.btnLowStimToggle.addEventListener('click', () => {
   appState.store.preferences.lowStim = !appState.store.preferences.lowStim;
   syncPreferencesToDom();
   persistRegistry();
-  if (engine) engine.setLowStim(appState.store.preferences.lowStim);
+  const activeEngine = missionController.getEngine();
+  if (activeEngine) activeEngine.setLowStim(appState.store.preferences.lowStim);
   if (el.hudLiveRegion) {
     el.hudLiveRegion.textContent = appState.store.preferences.lowStim
       ? 'Modo Baixo Estímulo ativado.'
@@ -1510,10 +1106,12 @@ function bindHoldButton(btn, dir) {
     e.preventDefault();
     lastPointerDownAt = performance.now();
     if (pulseTimer) clearTimeout(pulseTimer);
-    if (engine) engine.setButtonDirection(dir);
+    const activeEngine = missionController.getEngine();
+    if (activeEngine) activeEngine.setButtonDirection(dir);
   };
   const stop = () => {
-    if (engine) engine.setButtonDirection(0);
+    const activeEngine = missionController.getEngine();
+    if (activeEngine) activeEngine.setButtonDirection(0);
   };
   btn.addEventListener('pointerdown', start);
   btn.addEventListener('pointerup', stop);
@@ -1522,11 +1120,13 @@ function bindHoldButton(btn, dir) {
   // Suporte a leitores de tela e dispositivos switch (que ativam via click sem pointerdown)
   btn.addEventListener('click', () => {
     if (performance.now() - lastPointerDownAt < 350) return;
-    if (!engine) return;
-    engine.setButtonDirection(dir);
+    const activeEngine = missionController.getEngine();
+    if (!activeEngine) return;
+    activeEngine.setButtonDirection(dir);
     if (pulseTimer) clearTimeout(pulseTimer);
     pulseTimer = setTimeout(() => {
-      if (engine) engine.setButtonDirection(0);
+      const current = missionController.getEngine();
+      if (current) current.setButtonDirection(0);
     }, 180);
   });
 }
@@ -1537,11 +1137,13 @@ let lastTargetPointerDownAt = 0;
 el.btnTarget.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   lastTargetPointerDownAt = performance.now();
-  if (engine) engine.triggerTargetAction();
+  const activeEngine = missionController.getEngine();
+  if (activeEngine) activeEngine.triggerTargetAction();
 });
 el.btnTarget.addEventListener('click', () => {
   if (performance.now() - lastTargetPointerDownAt < 350) return;
-  if (engine) engine.triggerTargetAction();
+  const activeEngine = missionController.getEngine();
+  if (activeEngine) activeEngine.triggerTargetAction();
 });
 
 window.addEventListener('keydown', (e) => {
@@ -1576,8 +1178,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
     if (screens.game.classList.contains('screen--active') && el.overlayRule.hidden) {
-      if (el.overlayPause.hidden) openSafePause();
-      else closeSafePause();
+      if (el.overlayPause.hidden) missionController.openSafePause();
+      else missionController.closeSafePause();
     }
   }
 });
@@ -1585,12 +1187,12 @@ window.addEventListener('keydown', (e) => {
 // Auto-Pausa Segura ao trocar de aba/app ou receber interrupção no celular
 function handleAppBackgroundPause() {
   if (
-    engine &&
+    missionController.getEngine() &&
     screens.game.classList.contains('screen--active') &&
     el.overlayRule.hidden &&
     el.overlayPause.hidden
   ) {
-    openSafePause();
+    missionController.openSafePause();
   }
 }
 
@@ -1599,9 +1201,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('blur', handleAppBackgroundPause);
 window.addEventListener('pagehide', () => {
-  if (engine && typeof engine.flushPendingAutosave === 'function') {
-    engine.flushPendingAutosave();
-  }
+  missionController.flushPendingAutosave();
   persistRegistry();
 });
 window.addEventListener('beforeprint', () => {
@@ -1609,10 +1209,7 @@ window.addEventListener('beforeprint', () => {
 });
 
 el.btnPlayAgain.addEventListener('click', () => {
-  if (engine) {
-    engine.destroy();
-    engine = null;
-  }
+  missionController.destroyEngine();
   renderStagePrep();
   showScreen('prep');
 });
@@ -1747,9 +1344,10 @@ el.btnMemoryPlay.addEventListener('click', playMemorySequence);
 if (el.summaryMoodBox) {
   el.summaryMoodBox.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('.mood-btn');
-    if (!btn || !lastRecordedSessionId) return;
+    const lastId = missionController.getLastRecordedSessionId();
+    if (!btn || !lastId) return;
     const mood = btn.dataset.mood;
-    const res = saveSessionMood(appState.store, lastRecordedSessionId, mood);
+    const res = saveSessionMood(appState.store, lastId, mood);
     if (res.ok) {
       persistRegistry();
       el.summaryMoodBox.querySelectorAll('.mood-btn').forEach((b) => {

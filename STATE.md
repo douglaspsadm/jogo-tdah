@@ -4,7 +4,7 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 + Blocos 1 a 4 da auditoria técnica concluídos e validados** em `feat/desenvolvimento`.
+- **Marco atual:** **Etapas 0 a 14 + Blocos 1 a 5 da auditoria técnica concluídos e validados** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v18` (100% dos arquivos de `src/` + ícones PWA em precache, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html` + `Response.error()` em SWR).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
@@ -12,10 +12,10 @@
 
 ## Validações Executadas
 - `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
-- `npm test`: **100/100 testes passando** (zero falhas).
+- `npm test`: **101/101 testes passando** (zero falhas).
 - `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (pacote npm `playwright` não instalado nesta VM; saída limpa documentada em `docs/plano-de-validacao.md §18`).
 
-## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–4)
+## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–5)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
 - [x] **Etapa 11 — Correções de Bugs Técnicos (17 itens consolidados):**
   - `store.preferences` como fonte única em `startMission()` + `syncPreferencesToDom()` (`data-low-stim`, `audio.setMuted`, `dailyLimitMin` normalizado, recálculo de `totals` na importação).
@@ -41,9 +41,11 @@
 - [x] **Auditoria Técnica — Bloco 3 (`[D-01]`, `[N-A05]`, `[N-D02]`):**
   - `src/engine/adaptive.js` e `src/config/profiles.js`: `computeDPrime` blindado contra extremos/NaN, filtro de RTs outliers `[150, 10000]ms`, invariantes explícitos de velocidade/mastery/peakSpeed, proteção `initialSpeed <= 0` e injeção determinística de `rng` em `pickDailyTip()`.
 - [x] **Auditoria Técnica — Bloco 4 (`[A-01]`):**
-  - `src/state/app-state.js` consolidado como SSOT único em memória (`setRegistry`, `refreshActiveState`, `persistRegistry` com alertas para `quota_exceeded` e `security_error`); estado global paralelo e `saveStore()` removidos de `src/main.js`.
+  - `src/state/app-state.js` consolidado como SSOT único em memória (`setRegistry`, `refreshActiveState`, `persistRegistry`); estado global paralelo e `saveStore()` removidos de `src/main.js`.
+- [x] **Auditoria Técnica — Bloco 5 (`[A-02]`, `[M-06]`, `[M-07]`, `[D-04]`, `[N-M06]`):**
+  - Criados `src/ui/screen-controller.js` (hooks `onExitByScreen` isolados por tela) e `src/ui/mission-controller.js` (ciclo completo da missão, pausa, overlays, celebração e resumo), enxugando `src/main.js` e mantendo `sw.js` sincronizado.
 
 ## Próximos Passos
-- Executar o **Bloco 5** da auditoria técnica em `feat/desenvolvimento` (extração de `screen-controller.js` e `mission-controller.js`).
+- Executar o **Bloco 6** da auditoria técnica em `feat/desenvolvimento` (WCAG 2.2 AA / COGA, modal acessível de confirmação, impressão A4 e sanitização DOM).
 - Executar `npm run test:e2e` em ambiente com pacote `playwright` instalado para revalidar visualmente as interações nos 3 viewports (`1280×800`, `390×844`, `844×390`).
 - Quando o usuário autorizar explicitamente, integrar `feat/desenvolvimento` na `main` (`AGENTS.md §3.1`).
