@@ -82,7 +82,7 @@ test('parseBackupJson sanitiza sessões importadas e preserva null em métricas 
   assert.equal(parsed.dailySeconds.invalido, undefined);
   assert.equal(parsed.sessions.length, 1);
   assert.equal(parsed.sessions[0].summary.selectiveAttention, null);
-  assert.equal(parsed.sessions[0].summary.impulseControl, 100);
+  assert.equal(parsed.sessions[0].summary.impulseControl, null);
 });
 
 test('parseBackupJson bloqueia prototype pollution (__proto__, constructor, prototype) sem poluir Object.prototype', () => {
@@ -173,10 +173,10 @@ test('sanitizeSessionRecord e parseBackupJson aplicam invariantes relacionais e 
   assert.equal(zeroSummary.zonesHit, 0);
   assert.equal(zeroSummary.navigationAccuracy, null);
 
-  // Compatibilidade legada com denominadores null
+  // M-01: sem contadores de numerador/denominador, não aproveita percentuais importados
   const legacySummary = parsed.sessions[1].summary;
   assert.equal(legacySummary.targetsShown, null);
   assert.equal(legacySummary.distractorsShown, null);
-  assert.equal(legacySummary.selectiveAttention, 85);
-  assert.equal(legacySummary.impulseControl, 100);
+  assert.equal(legacySummary.selectiveAttention, null);
+  assert.equal(legacySummary.impulseControl, null);
 });

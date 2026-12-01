@@ -1,3 +1,4 @@
+import { computeDPrime } from './adaptive.js';
 import {
   CRAFT_SKINS,
   getStageConfig,
@@ -416,10 +417,6 @@ export function sanitizeSessionRecord(raw) {
       ? raw.moodAfter
       : undefined;
 
-  let navigationAccuracy = sanitizeNullableNumber(sm.navigationAccuracy, 0, 100);
-  let selectiveAttention = sanitizeNullableNumber(sm.selectiveAttention, 0, 100);
-  let impulseControl = sanitizeNullableNumber(sm.impulseControl, 0, 100);
-
   let zonesHit = sanitizeNullableCount(sm.zonesHit);
   const zonesTotal = sanitizeNullableCount(sm.zonesTotal);
   let hits = sanitizeNullableCount(sm.hits);
@@ -433,7 +430,6 @@ export function sanitizeSessionRecord(raw) {
     if (targetsShown === 0) {
       hits = 0;
       if (omissions !== null) omissions = 0;
-      selectiveAttention = null;
     } else {
       if (hits !== null) hits = Math.min(hits, targetsShown);
       if (omissions !== null) {
@@ -447,7 +443,6 @@ export function sanitizeSessionRecord(raw) {
     if (distractorsShown === 0) {
       correctRejections = 0;
       falseAlarms = 0;
-      impulseControl = null;
     } else {
       if (correctRejections !== null) {
         correctRejections = Math.min(correctRejections, distractorsShown);
@@ -463,11 +458,31 @@ export function sanitizeSessionRecord(raw) {
   if (zonesTotal !== null) {
     if (zonesTotal === 0) {
       zonesHit = 0;
-      navigationAccuracy = null;
     } else if (zonesHit !== null) {
       zonesHit = Math.min(zonesHit, zonesTotal);
     }
   }
+
+  // M-01: recalcular percentuais e d' estritamente pelos contadores saneados (sem reaproveitar valores adulterados)
+  const selectiveAttention =
+    targetsShown !== null && targetsShown > 0 && hits !== null
+      ? Math.round((hits / targetsShown) * 100)
+      : null;
+  const impulseControl =
+    distractorsShown !== null && distractorsShown > 0 && correctRejections !== null
+      ? Math.round((correctRejections / distractorsShown) * 100)
+      : null;
+  const navigationAccuracy =
+    zonesTotal !== null && zonesTotal > 0 && zonesHit !== null
+      ? Math.round((zonesHit / zonesTotal) * 100)
+      : null;
+  const dPrime =
+    hits !== null &&
+    targetsShown !== null &&
+    falseAlarms !== null &&
+    distractorsShown !== null
+      ? computeDPrime(hits, targetsShown, falseAlarms, distractorsShown)
+      : null;
 
   return {
     id: typeof raw.id === 'string' ? raw.id.slice(0, 64) : undefined,
@@ -490,7 +505,7 @@ export function sanitizeSessionRecord(raw) {
       impulseControl,
       avgReactionMs: sanitizeNullableNumber(sm.avgReactionMs, 0, 10000),
       rtVariabilityMs: sanitizeNullableNumber(sm.rtVariabilityMs, 0, 10000),
-      dPrime: sanitizeNullableNumber(sm.dPrime, -5, 5),
+      dPrime,
       peakSpeedRatio: sanitizeNullableNumber(sm.peakSpeedRatio, 0.5, 5),
       bossCaptures:
         typeof sm.bossCaptures === 'number' && Number.isFinite(sm.bossCaptures)
@@ -515,23 +530,44 @@ const VALID_DURATIONS = new Set([60, 180, 240, 300]);
 const VALID_CRAFT_IDS = new Set(CRAFT_SKINS.map((c) => c.id));
 export const VALID_INTEREST_IDS = new Set(INTEREST_TOPICS.map((t) => t.id));
 const ISO_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_DAILY_SECONDS_PER_DAY = 86400;
+export const MAX_DAILY_SECONDS_DAYS = 366;
 
-export function sanitizeDailySeconds(raw, maxEntries = 366) {
+export function isValidIsoDateKey(key) {
+  if (typeof key !== 'string' || !ISO_DATE_KEY_RE.test(key)) return false;
+  const [year, month, day] = key.split('-').map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/**
+ * D-01: Retém exclusivamente os 366 dias de calendário válidos mais recentes,
+ * com teto diário explícito de 86.400s (24h).
+ */
+export function sanitizeDailySeconds(raw, maxEntries = MAX_DAILY_SECONDS_DAYS) {
   const safeDailyMap = Object.create(null);
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    let count = 0;
+    const validEntries = [];
     for (const [k, v] of Object.entries(raw)) {
       if (
-        typeof k === 'string' &&
-        ISO_DATE_KEY_RE.test(k) &&
+        isValidIsoDateKey(k) &&
         typeof v === 'number' &&
         Number.isFinite(v) &&
         v >= 0
       ) {
-        safeDailyMap[k] = Math.round(v);
-        count += 1;
-        if (count >= maxEntries) break;
+        validEntries.push([k, Math.min(MAX_DAILY_SECONDS_PER_DAY, Math.round(v))]);
       }
+    }
+    validEntries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const limit = Math.max(1, Math.floor(Number(maxEntries) || MAX_DAILY_SECONDS_DAYS));
+    const recent = validEntries.slice(-limit);
+    for (const [k, sec] of recent) {
+      safeDailyMap[k] = sec;
     }
   }
   return { ...safeDailyMap };

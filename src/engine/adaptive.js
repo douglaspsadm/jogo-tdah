@@ -296,11 +296,19 @@ export function recordZoneEvent(state, hit) {
   recordEffectiveSpeedPeak(state);
 }
 
+export const VALID_STIMULUS_OUTCOMES = Object.freeze(
+  new Set(['hit', 'omission', 'false_alarm', 'correct_rejection'])
+);
+
 /**
  * Registra resposta a um estímulo Go/No-Go (amplificação vs. supressão)
- * e recalibra escada psicofísica 75%–85% + aproximação gradual do Guardião.
+ * e recalibra escada psicofísica 75%–85% em blocos independentes de 4 estímulos.
  */
 export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
+  if (!VALID_STIMULUS_OUTCOMES.has(outcome)) {
+    return { state, bossCapturedNow: false };
+  }
+
   const isCorrect = outcome === 'hit' || outcome === 'correct_rejection';
 
   if (outcome === 'hit') {
@@ -350,19 +358,16 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   updateBktMastery(state, isCorrect);
   updateBossState(state);
 
+  // Buffer exclusivo do bloco decisório (4 estímulos independentes)
   state.recentEvents.push({ outcome, isCorrect });
-  if (state.recentEvents.length > 8) {
-    state.recentEvents.shift();
-  }
-  state.eventsSinceStaircaseAdjust = (state.eventsSinceStaircaseAdjust || 0) + 1;
+  state.eventsSinceStaircaseAdjust = state.recentEvents.length;
 
   let staircaseReduced = false;
 
-  // Escada psicofísica calibrada em 75%–85% em blocos de 4 estímulos (sem integral windup)
-  if (state.recentEvents.length >= 4 && state.eventsSinceStaircaseAdjust >= 4) {
+  // Escada psicofísica calibrada em 75%–85% em blocos independentes de 4 estímulos
+  if (state.recentEvents.length >= 4) {
     const recentAccuracy =
       state.recentEvents.filter((e) => e.isCorrect).length / state.recentEvents.length;
-    state.eventsSinceStaircaseAdjust = 0;
 
     if (recentAccuracy > state.targetAccuracyHigh) {
       state.speed = Math.min(state.maxSpeed, +(state.speed + 0.095).toFixed(3));
@@ -370,7 +375,6 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
         state.minSpawnIntervalMs,
         Math.round(state.spawnIntervalMs * 0.90)
       );
-      state.recentEvents = state.recentEvents.slice(-2);
     } else if (recentAccuracy < state.targetAccuracyLow) {
       state.speed = Math.max(state.minSpeed, +(state.speed - 0.085).toFixed(3));
       staircaseReduced = true;
@@ -380,8 +384,11 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
       );
       state.focusShiftActive = true;
       state.focusShiftTimerMs = 5000;
-      state.recentEvents = state.recentEvents.slice(-2);
     }
+
+    // Limpar completamente o buffer após a decisão do bloco, inclusive na faixa de manutenção (75%-85%)
+    state.recentEvents = [];
+    state.eventsSinceStaircaseAdjust = 0;
   }
 
   if (state.consecutiveImpulsive >= 2) {
@@ -428,13 +435,14 @@ export function summarizeSession(state) {
       : null;
 
   const rts = m.reactionTimesMs;
-  const avgRtMs =
-    rts.length > 0 ? Math.round(rts.reduce((sum, v) => sum + v, 0) / rts.length) : null;
+  const exactMeanRt =
+    rts.length > 0 ? rts.reduce((sum, v) => sum + v, 0) / rts.length : null;
+  const avgRtMs = exactMeanRt !== null ? Math.round(exactMeanRt) : null;
 
   let rtSdMs = null;
-  if (rts.length >= 3 && avgRtMs !== null) {
+  if (rts.length >= 3 && exactMeanRt !== null) {
     const variance =
-      rts.reduce((sum, v) => sum + (v - avgRtMs) ** 2, 0) / (rts.length - 1);
+      rts.reduce((sum, v) => sum + (v - exactMeanRt) ** 2, 0) / (rts.length - 1);
     rtSdMs = Math.round(Math.sqrt(variance));
   }
 
@@ -466,7 +474,6 @@ export function summarizeSession(state) {
     dPrime,
     avgReactionMs: avgRtMs,
     rtVariabilityMs: rtSdMs,
-    masteryPct: Math.round(state.mastery * 100),
     bossCaptures: state.bossCaptures,
     peakSpeedRatio,
     zonesHit: m.zonesHit,

@@ -65,7 +65,7 @@ export function createMemoryController({
       audio.playTargetHit();
       recordMemorySession(appState.store, {
         level: memoryState.sequence.length || memoryState.sequenceLength,
-        roundsCompleted: memoryState.roundsCorrect,
+        roundsCompleted: 1,
       });
       persistRegistry();
       el.memoryStatusPill.textContent = `Próxima: ${memoryState.sequenceLength} símbolos`;

@@ -9,6 +9,7 @@ import {
 } from './crew.js';
 import { generateLocalId } from './ids.js';
 import {
+  MAX_DAILY_SECONDS_PER_DAY,
   VALID_AGE_IDS,
   VALID_INTEREST_IDS,
   safeJsonParse,
@@ -496,9 +497,11 @@ export function getTodayMinutes(storeData, date = new Date()) {
 
 export function addPlayedSeconds(storeData, seconds, date = new Date()) {
   const key = todayKey(date);
-  storeData.dailySeconds = storeData.dailySeconds || {};
-  storeData.dailySeconds[key] =
-    (storeData.dailySeconds[key] || 0) + Math.max(0, Math.round(seconds));
+  const currentMap = sanitizeDailySeconds(storeData.dailySeconds);
+  const currentVal = typeof currentMap[key] === 'number' && Number.isFinite(currentMap[key]) ? currentMap[key] : 0;
+  const delta = Number.isFinite(Number(seconds)) ? Math.max(0, Math.round(Number(seconds))) : 0;
+  currentMap[key] = Math.min(MAX_DAILY_SECONDS_PER_DAY, currentVal + delta);
+  storeData.dailySeconds = sanitizeDailySeconds(currentMap);
   return getTodayMinutes(storeData, date);
 }
 

@@ -196,3 +196,121 @@ test('Auditoria Bloco 3: séries longas (120 estímulos) preservam invariantes e
     assert.ok(profile.minSpawnIntervalMs >= 720);
   }
 });
+
+test('ADP-01: bloco de 50% seguido por bloco de 75% não reduz a velocidade novamente', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  state.speed = 1.0;
+
+  // Bloco 1: 50% (2 acertos, 2 omissões) -> reduz 1x (-0.085 => 0.915)
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'omission', null);
+  recordStimulusOutcome(state, 'hit', 410);
+  recordStimulusOutcome(state, 'omission', null);
+  const speedAfterBlock1 = state.speed;
+  assert.equal(speedAfterBlock1, 0.915);
+  assert.equal(state.recentEvents.length, 0);
+
+  // Bloco 2: 75% (3 acertos, 1 omissão) -> faixa de manutenção, não reduz novamente
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'hit', 410);
+  recordStimulusOutcome(state, 'hit', 420);
+  recordStimulusOutcome(state, 'omission', null);
+  assert.equal(state.speed, speedAfterBlock1);
+  assert.equal(state.recentEvents.length, 0);
+});
+
+test('ADP-02: bloco de 75% limpa o buffer mesmo sem alterar velocidade', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  const startSpeed = state.speed;
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'omission', null);
+
+  assert.equal(state.speed, startSpeed);
+  assert.equal(state.recentEvents.length, 0);
+  assert.equal(state.eventsSinceStaircaseAdjust, 0);
+});
+
+test('ADP-03: dois blocos perfeitos produzem exatamente dois ajustes, nunca ajustes intermediários', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  const startSpeed = state.speed;
+  let changes = 0;
+  let prev = startSpeed;
+
+  for (let i = 1; i <= 8; i += 1) {
+    recordStimulusOutcome(state, 'hit', 380);
+    if (state.speed !== prev) {
+      assert.ok(i === 4 || i === 8, `Ajuste inesperado no estímulo ${i}`);
+      changes += 1;
+      prev = state.speed;
+    }
+  }
+  assert.equal(changes, 2);
+});
+
+test('ADP-04: evento desconhecido não altera contadores, mastery, velocidade ou buffer', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  const snapshotBefore = JSON.stringify(state);
+
+  recordStimulusOutcome(state, 'unknown_event', 400);
+  recordStimulusOutcome(state, '', 400);
+  recordStimulusOutcome(state, null, 400);
+  recordStimulusOutcome(state, undefined, 400);
+
+  assert.equal(JSON.stringify(state), snapshotBefore);
+});
+
+test('ADP-05: redução por dois falsos alarmes não duplica a redução já aplicada pela escada', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  state.speed = 0.9;
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'false_alarm', 300);
+  recordStimulusOutcome(state, 'false_alarm', 300);
+
+  assert.equal(state.speed, 0.815);
+  assert.equal(state.recentEvents.length, 0);
+  assert.equal(state.consecutiveImpulsive, 0);
+});
+
+test('ADP-06: invariantes de minSpeed, maxSpeed e intervalo de spawn permanecem válidas', () => {
+  const state = createAdaptiveState(AGE_PROFILES.kids);
+  for (let i = 0; i < 40; i += 1) {
+    recordStimulusOutcome(state, 'hit', 400);
+    assert.ok(state.speed >= state.minSpeed && state.speed <= state.maxSpeed);
+    assert.ok(
+      state.spawnIntervalMs >= state.minSpawnIntervalMs &&
+        state.spawnIntervalMs <= state.maxSpawnIntervalMs
+    );
+  }
+  for (let i = 0; i < 40; i += 1) {
+    recordStimulusOutcome(state, 'omission', null);
+    assert.ok(state.speed >= state.minSpeed && state.speed <= state.maxSpeed);
+    assert.ok(
+      state.spawnIntervalMs >= state.minSpawnIntervalMs &&
+        state.spawnIntervalMs <= state.maxSpawnIntervalMs
+    );
+  }
+});
+
+test('P2 (RT SD): desvio-padrão amostral usa média exata antes do arredondamento', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  // Média exata = 200.5; com média arredondada (201) a variância amostral seria 0.75 (sd=1),
+  // enquanto a variância exata é 0.3333... (sd=0.577 -> round = 1). Testemos conjunto com divergência clara:
+  // RTs = [200, 200, 202] -> média exata = 200.6667, variância = 4/3 = 1.3333, sd = 1.1547 -> 1
+  // RTs = [300, 300, 300, 302] -> média exata = 300.5, variância = 1, sd = 1
+  // Para divergência de arredondamento: [300, 301, 301] -> mean = 300.6667, var = 0.3333, sd = 0.5773
+  const rts = [300, 300, 301, 301, 305]; // mean = 301.4, exact var = ((1.4^2)*2 + (0.4^2)*2 + 3.6^2)/4 = 4.3, sd = 2.0736 -> 2
+  for (const rt of rts) {
+    recordStimulusOutcome(state, 'hit', rt);
+  }
+  const exactMean = rts.reduce((a, b) => a + b, 0) / rts.length;
+  const exactSd = Math.round(
+    Math.sqrt(rts.reduce((s, v) => s + (v - exactMean) ** 2, 0) / (rts.length - 1))
+  );
+  const summary = summarizeSession(state);
+  assert.equal(summary.avgReactionMs, Math.round(exactMean));
+  assert.equal(summary.rtVariabilityMs, exactSd);
+});
+
