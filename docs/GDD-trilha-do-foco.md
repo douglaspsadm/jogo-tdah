@@ -109,7 +109,7 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 ## 6. Evolução Estrutural — Etapas 0 a 3 (Concluídas)
 - **Auditoria & Decisões (`docs/decisoes-de-design.md`):** propostas A–H avaliadas sob os 6 pilares do Guardião Padrão Ouro, separando explicitamente evidência científica de hipótese de UX.
 - **Ciclo de Vida, Segurança HTML e Integridade de Métricas (Etapa 1):**
-  - `FocusGameEngine` encerra `requestAnimationFrame`, listeners e `pendingTimers` de forma idempotente ao concluir ou sair da missão.
+  - `FocusGameEngine` encerra `requestAnimationFrame`, listeners, `resizeReflowTimer` e `pendingBossSwitchMs` de forma idempotente ao concluir ou sair da missão.
   - Renderização de tripulação, resumo, KPIs e histórico via DOM API segura (`textContent`) e sanitização estruturada em `parseBackupJson()`.
   - Métricas sem observações preservam `null` (exibem *"Dados insuficientes"*), nunca são plotadas como `0%` no SVG de evolução e exibem contagem `n de N` + contexto explicativo não clínico para $d'$ e Tempo de Reação.
 - **Sistema de Celebrações e Encerramentos (Etapa 2):**
@@ -140,3 +140,20 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 - **Validação Final e Documentação Completa (Etapa 9):**
   - Integridade 100% verificada entre `src/` e `sw.js` (`v15`), 56/56 testes automatizados passando e validação responsiva em navegador headless (Desktop, Mobile Retrato e Mobile Paisagem), documentados em `docs/plano-de-validacao.md` e `docs/guia-de-assets-visuais.md`.
 
+
+
+---
+
+## 7. Sincronia Consolidada com o Código Atual (Etapas 10 a 14 · 01/12/2026)
+
+- **4 Faixas Etárias reais (`src/config/profiles.js`):** `kids` (7–10, `initialSpeed 0.42`, durações `60/180/240s`, teto `15 min`, sem `TR`/`d'`, zero jargão e `0` trocas de foco no Mundo 1), `teens` (11–14, `0.52`, `60/180/240/300s`, teto `20 min`, `TR` visível), `teens_plus` (15–17, `0.60`, `Nave Limpa` padrão, `TR` visível) e `adults` (18+, `0.60`, `Nave Limpa` padrão, `TR`, `d'` educacional e reflexão local privada).
+- **4 Mundos, 4 Biomas e 4 Guardiões (fonte única `src/config/worlds.js`):** Vale dos Vagalumes (`river` / `boss-vagalume`), Ilhas das Nuvens (`clouds` / `boss-manta`), Bosque dos Ventos (`forest` / `boss-forest`) e Nebulosa Calma (`nebula` / `boss-prisma`), com Constelações Infinitas na Fase 21+.
+- **Métricas Educacionais — Fórmulas, Denominadores e Amostra Mínima:**
+  - `navigationAccuracy`: `round((zonesHit / zonesTotal) * 100)` (`null` se `zonesTotal === 0`).
+  - `selectiveAttention`: `round((hits / targetsShown) * 100)` (`null` se `targetsShown === 0`).
+  - `impulseControl`: `round((correctRejections / distractorsShown) * 100)` (`null` se `distractorsShown === 0`).
+  - `avgReactionMs`: média dos RTs de acertos válidos com `reactionTimeMs >= 150` (`null` se vazio).
+  - `rtVariabilityMs`: desvio padrão **amostral** (`n - 1`) para `rts.length >= 3` (`null` abaixo de 3).
+  - `dPrime`: Teoria de Detecção de Sinal (correção log-linear `+0.5 / +1`), exigindo `MIN_DPRIME_TRIALS_PER_TYPE = 4` alvos e 4 distratores (`null` abaixo disso).
+- **Observação regulatória (ANVISA RDC 657/2022 / CFP Res. 31/2022):** a faixa 75–85% é referência teórica da literatura usada apenas como parâmetro interno de calibração adaptativa — nunca promessa clínica ou diagnóstica.
+- **Recursos Implementados (Etapas 10–14):** Painel de Evolução (Expedição + Insígnias + Registro de Sessões + Memória de Trabalho separada), Cartão A4 PDF (`beforeprint` + `@page`), check-in de energia gentil (`D-013`), check-in emocional 1 toque e `dailyTips` curados (`D-015`), proporção Go/No-Go progressiva (`D-016`), continuidade adaptativa conservadora (`D-017`), critério anti-AFK + pausa por inatividade (28s), `inert` + Focus Trap, toast acessível sem `alert()` e `sw.js v18`.

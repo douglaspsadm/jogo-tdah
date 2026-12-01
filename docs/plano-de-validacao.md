@@ -381,7 +381,7 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 
 ---
 
-## 13. Registro de Execução — Validação Final (Etapa 9 · 30/11/2026)
+## 17. Registro de Execução — Validação Final (Etapa 9 · 30/11/2026)
 
 ### O que foi executado e verificado
 1. **Suíte automatizada (`npm test`):** **56/56 testes passando** (`tests/adaptive.test.mjs`, `tests/ergonomics.test.mjs`, `tests/phase2.test.mjs`, `tests/phase3_map.test.mjs`, `tests/smoke.test.mjs`, `tests/sprites.test.mjs`, `tests/stage1_security_lifecycle.test.mjs`, `tests/stage2_celebration.test.mjs`, `tests/stage3_campaign.test.mjs`, `tests/stage4_profiles_migration.test.mjs`, `tests/stage5_progress_panel.test.mjs`, `tests/stage6_biomes.test.mjs`, `tests/stage7_guardians.test.mjs`, `tests/stage8_customization.test.mjs`, `tests/stage9_validation.test.mjs`).
@@ -397,3 +397,12 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 2. **Testes em aparelhos móveis físicos** (sensação tátil de toque, desempenho térmico/FPS em Android de entrada real, acelerômetro/inclinação real e instalação PWA offline em modo avião no celular).
 3. **Estudos científicos de eficácia:** este documento e a suíte automatizada validam qualidade técnica e ergonomia, **não** demonstram eficácia clínica ou terapêutica.
 
+
+
+---
+
+## 18. Registro de Execução — Etapas 11 a 14 (01/12/2026)
+
+1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
+2. **Suíte unitária (`npm test`):** **87/87 testes passando** (incluindo `tests/stage11_bugs.test.mjs`, `tests/stage12_perf_sec_a11y.test.mjs`, `tests/audio_tts.test.mjs`, `tests/progress_panel_ui.test.mjs`, `tests/serve.test.mjs`, `tests/integrity_assets_docs.test.mjs` e `tests/stage14_progression.test.mjs`).
+3. **Smoke E2E (`npm run test:e2e` / `scripts/smoke-e2e.mjs`):** script versionado com suporte a `1280×800`, `390×844` e `844×390`. *Limitação do ambiente atual (§14.8):* o pacote npm `playwright` não está instalado nesta VM; o script trata a ausência com saída limpa e instruções claras para execução em ambiente com Playwright.

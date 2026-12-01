@@ -357,3 +357,11 @@ Todos os 5 novos arquivos abaixo são arte original criada para o projeto (**Tod
 - **Validação automatizada:** `tests/stage7_guardians.test.mjs`, `tests/sprites.test.mjs` e `tests/stage2_celebration.test.mjs`.
 
 
+
+
+---
+
+## 14. Atualização do Catálogo de Produção (PWA e Cache `v18` · 01/12/2026)
+- **Ícones PWA em produção (`src/assets/icons/`):** `icon.svg`, `icon-192.png` (`any` e `maskable`), `icon-512.png` (`any` e `maskable`).
+- **Guardiões e retratos reais:** `src/assets/boss-vagalume.png`, `boss-manta.png`, `boss-forest.png`, `boss-prisma.png` e `src/assets/guardians/guardian-vagalume-portrait.png`, `guardian-manta-portrait.png`, `guardian-forest-portrait.png`, `guardian-prism-portrait.png`.
+- **Service Worker:** `sw.js` em `trilha-do-foco-v18` com precache de 100% dos assets e módulos de `src/`.

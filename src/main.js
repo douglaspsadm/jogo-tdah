@@ -1,9 +1,10 @@
-import { AGE_PROFILES, BIOMES, ENERGY_STATES, SPECIMENS } from './config/profiles.js';
+import { AGE_PROFILES, BIOMES, ENERGY_STATES, pickDailyTip, SPECIMENS } from './config/profiles.js';
 import { INTEREST_TOPICS, pickCuriosity } from './data/curiosities.js';
 import { audio } from './engine/audio.js';
 import {
   BIOME_ID_TO_INDEX,
   CRAFT_SKINS,
+  didMeetStageCompletionCriteria,
   getStageConfig,
   getUnlockedBiomeIds,
   getUnlockedCraftSkins,
@@ -27,11 +28,14 @@ import {
   getTodayMinutes,
   loadRegistry,
   recordCompletedSessionWithMeta,
+  recordMemorySession,
   restoreOriginalBiome,
   saveRegistry,
+  saveSessionMood,
   saveSessionReflection,
   setCustomBiome,
   setCustomCraft,
+  updateAdaptiveBaseline,
 } from './engine/storage.js';
 import {
   PILOT_OPTIONS,
@@ -194,6 +198,14 @@ const el = {
   btnSpeakSummaryCuriosity: document.getElementById('btn-speak-summary-curiosity'),
   summaryMetrics: document.getElementById('summary-metrics'),
   summaryTip: document.getElementById('summary-tip'),
+  summaryEduNote: document.getElementById('summary-edu-note'),
+  summaryMoodBox: document.getElementById('summary-mood-box'),
+  energyWelcomeLead: document.getElementById('energy-welcome-lead'),
+  energyGentleSuggestion: document.getElementById('energy-gentle-suggestion'),
+  btnEnergyAcceptGentle: document.getElementById('btn-energy-accept-gentle'),
+  btnEnergyKeepNormal: document.getElementById('btn-energy-keep-normal'),
+  progressBadges: document.getElementById('progress-badges'),
+  progressMemory: document.getElementById('progress-memory'),
   summaryReflectionBox: document.getElementById('summary-reflection-box'),
   inputAdultReflection: document.getElementById('input-adult-reflection'),
   reflectionStatus: document.getElementById('reflection-status'),
@@ -576,6 +588,7 @@ function renderStagePrep() {
     currentStage: store.currentStage,
     selectedBiomeId: store.preferences.selectedBiomeId || null,
     selectedCraftId: store.preferences.craftSkinId || 'classic',
+    profileId: currentProfile?.id || 'kids',
   });
   const stageCfg = custom.stageConfig;
   const isReplay = selectedStage < store.currentStage;
@@ -741,6 +754,36 @@ function nearestSupportedDailyLimit(val, fallback) {
   );
 }
 
+let sessionGentleOverride = null;
+let lastDailyTipIndex = -1;
+
+const DURATION_LABELS = {
+  60: '1 min (teste rápido)',
+  180: '3 min (recomendado)',
+  240: '4 min (foco estendido)',
+  300: '5 min (sessão longa)',
+};
+
+function syncDurationOptionsForProfile() {
+  if (!el.selectDuration || !currentProfile) return;
+  const allowed = currentProfile.allowedDurationsSec || [60, 180, 240, 300];
+  el.selectDuration.textContent = '';
+  allowed.forEach((sec) => {
+    const opt = document.createElement('option');
+    opt.value = String(sec);
+    opt.textContent = DURATION_LABELS[sec] || `${Math.round(sec / 60)} min`;
+    el.selectDuration.appendChild(opt);
+  });
+  const saved = Number(store.preferences.durationSec);
+  const resolved = allowed.includes(saved)
+    ? saved
+    : saved > Math.max(...allowed)
+      ? Math.max(...allowed)
+      : currentProfile.defaultDurationSec;
+  store.preferences.durationSec = resolved;
+  el.selectDuration.value = String(resolved);
+}
+
 function syncPreferencesToDom() {
   if (!currentProfile || !store) return;
   const lowStim = Boolean(store.preferences.lowStim);
@@ -749,11 +792,7 @@ function syncPreferencesToDom() {
   el.prepAgeBadge.textContent = activeCrew
     ? `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`
     : `${currentProfile.badge}`;
-  el.selectDuration.value = String(
-    [60, 180, 240, 300].includes(Number(store.preferences.durationSec))
-      ? Number(store.preferences.durationSec)
-      : currentProfile.defaultDurationSec
-  );
+  syncDurationOptionsForProfile();
   if (el.selectDailyLimit) {
     const normalizedLimit = nearestSupportedDailyLimit(
       store.preferences.dailyLimitMin,
@@ -783,11 +822,18 @@ function syncActiveCrewToUI() {
 
   selectedStage = store.currentStage;
   viewedWorld = getWorldNumberForStage(store.currentStage);
+  sessionGentleOverride = null;
 
   syncPreferencesToDom();
 
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
+  if (el.energyWelcomeLead && currentProfile.copy?.welcomeTitle) {
+    el.energyWelcomeLead.textContent = `${currentProfile.copy.welcomeTitle} Isso ajusta o conforto da tela para você.`;
+  }
+  if (el.energyGentleSuggestion) {
+    el.energyGentleSuggestion.hidden = true;
+  }
 
   applyAgeProfileTheme();
   renderCrewLists();
@@ -821,6 +867,26 @@ function activateCrewById(crewId) {
   syncActiveCrewToUI();
 }
 
+function proceedFromEnergyCheckIn() {
+  if (el.energyGentleSuggestion) el.energyGentleSuggestion.hidden = true;
+  syncPreferencesToDom();
+  saveStore(store);
+  audio.playZoneHit();
+  renderInterests();
+  renderStagePrep();
+  showScreen('prep');
+}
+
+el.btnEnergyAcceptGentle?.addEventListener('click', () => {
+  sessionGentleOverride = { durationSec: 60, speedMultiplier: 0.9 };
+  proceedFromEnergyCheckIn();
+});
+
+el.btnEnergyKeepNormal?.addEventListener('click', () => {
+  sessionGentleOverride = null;
+  proceedFromEnergyCheckIn();
+});
+
 function renderEnergyChoices() {
   el.energyGrid.textContent = '';
   ENERGY_STATES.forEach((st) => {
@@ -837,16 +903,19 @@ function renderEnergyChoices() {
     btn.append(iconSpan, labelSpan);
     btn.addEventListener('click', () => {
       selectedEnergy = st.id;
+      sessionGentleOverride = null;
       // Ativa baixo estímulo quando sugerido pelo estado de energia ou pelo banner noturno (21h–5h); nunca desliga preferência já salva
       if (st.suggestLowStim || (el.sleepHygieneBanner && !el.sleepHygieneBanner.hidden)) {
         store.preferences.lowStim = true;
       }
-      syncPreferencesToDom();
-      saveStore(store);
-      audio.playZoneHit();
-      renderInterests();
-      renderStagePrep();
-      showScreen('prep');
+      if (st.suggestLowStim && el.energyGentleSuggestion) {
+        syncPreferencesToDom();
+        saveStore(store);
+        el.energyGentleSuggestion.hidden = false;
+        el.btnEnergyAcceptGentle?.focus();
+        return;
+      }
+      proceedFromEnergyCheckIn();
     });
     el.energyGrid.appendChild(btn);
   });
@@ -1062,6 +1131,7 @@ function startMission() {
     currentStage: store.currentStage,
     selectedBiomeId: store.preferences.selectedBiomeId || null,
     selectedCraftId: store.preferences.craftSkinId || 'classic',
+    profileId: currentProfile.id,
   });
   store.preferences.biomeIndex = custom.selectedBiomeIndex;
   store.preferences.craftSkinId = custom.selectedCraft.id;
@@ -1069,6 +1139,13 @@ function startMission() {
 
   const stageConfig = custom.stageConfig;
   const craftSkin = custom.selectedCraft;
+  const isReplayStage = selectedStage < store.currentStage;
+  const effectiveDurationSec = sessionGentleOverride?.durationSec || store.preferences.durationSec;
+  const speedStartMultiplier =
+    sessionGentleOverride?.speedMultiplier ||
+    store.preferences.adaptiveBaselineScale ||
+    1.0;
+  sessionGentleOverride = null;
 
   audio.setMuted(Boolean(store.preferences.muted));
   el.btnLowStimToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.lowStim)));
@@ -1076,6 +1153,11 @@ function startMission() {
   el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
 
   showScreen('game');
+
+  const guidePrefix =
+    (currentProfile.id === 'kids' || currentProfile.id === 'teens') && currentProfile.guideName
+      ? `${currentProfile.guideName}: `
+      : '';
 
   if (engine) engine.destroy();
   engine = new FocusGameEngine(el.canvas, {
@@ -1087,22 +1169,27 @@ function startMission() {
     worldNumber: getWorldNumberForStage(selectedStage),
     selectedBiomeId: custom.selectedBiome,
     biomeIndex: custom.selectedBiomeIndex,
-    durationSec: store.preferences.durationSec,
+    durationSec: effectiveDurationSec,
+    speedStartMultiplier,
     lowStim: store.preferences.lowStim,
     tiltEnabled: store.preferences.tiltEnabled,
+    onInactivityPause: () => {
+      openSafePause();
+      showToast('Pausa segura ativada por inatividade. Retome quando quiser.', { type: 'status' });
+    },
     onPhaseChange: (phase, payload) => {
       if (phase === 'tutorial1') {
         el.hudTargetPill.hidden = true;
         el.hudPacePill.hidden = true;
         el.btnTarget.hidden = true;
         el.tutorialBanner.hidden = false;
-        el.tutorialBanner.textContent = currentProfile.copy.step1;
+        el.tutorialBanner.textContent = `${guidePrefix}${currentProfile.copy.step1}`;
       } else if (phase === 'intro2') {
         el.tutorialBanner.hidden = true;
         renderHudTarget(payload.target);
         showRuleOverlay(
           `${stageConfig.title} · Escolha seu foco:`,
-          `${currentProfile.copy.step2} Toque no símbolo que você quer focar nesta fase.`,
+          `${guidePrefix}${currentProfile.copy.step2} Toque no símbolo que você quer focar nesta fase.`,
           payload.target,
           true
         );
@@ -1115,12 +1202,15 @@ function startMission() {
         renderHudTarget(payload.target);
       } else if (phase === 'rule_switch') {
         renderHudTarget(payload.target);
-        showRuleOverlay(
-          `Fase ${stageConfig.stage} · Troca de Foco!`,
-          'Flexibilidade mental em ação! A partir de agora, o alvo mudou para:',
-          payload.target,
-          false
-        );
+        const switchTitle =
+          payload.reason === 'boss'
+            ? `Guardião sincronizado · Novo Foco!`
+            : `${stageConfig.title} · Troca de Foco!`;
+        const switchText =
+          payload.reason === 'boss'
+            ? `Sintonia concluída! ${currentProfile.copy.ruleSwitch}`
+            : currentProfile.copy.ruleSwitch;
+        showRuleOverlay(switchTitle, switchText, payload.target, false);
       }
     },
     onProgress: ({ pct, pace, bossLockOn, stage }) => {
@@ -1144,12 +1234,19 @@ function startMission() {
     },
     onComplete: (result) => {
       engine = null;
+      const metCriteria = didMeetStageCompletionCriteria(result.summary, result.completedFully);
       let unlockedItem = null;
-      if (result.completedFully && stageConfig.stage === store.currentStage) {
+      if (metCriteria && stageConfig.stage === store.currentStage) {
+        const prevWorld = getWorldNumberForStage(store.currentStage);
         unlockedItem = stageConfig.unlock;
         store.currentStage = stageConfig.stage + 1;
         selectedStage = store.currentStage;
-        viewedWorld = getWorldNumberForStage(store.currentStage);
+        const nextWorld = getWorldNumberForStage(store.currentStage);
+        viewedWorld = nextWorld;
+        // Restaura bioma original ao estrear um novo Mundo pela primeira vez (não sequestrar estreia)
+        if (nextWorld > prevWorld) {
+          restoreOriginalBiome(store);
+        }
         if (unlockedItem.type === 'badge' && !store.badges.includes(unlockedItem.label)) {
           store.badges.push(unlockedItem.label);
         }
@@ -1157,10 +1254,14 @@ function startMission() {
           el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
         }
       }
+      updateAdaptiveBaseline(store, result.summary, metCriteria);
       const recordedMeta = recordCompletedSessionWithMeta(store, result);
       lastRecordedSessionId = recordedMeta.sessionId;
       saveStore(store);
-      renderCelebration(result, stageConfig.title, unlockedItem);
+      renderCelebration(result, stageConfig.title, unlockedItem, {
+        isReplay: isReplayStage,
+        metParticipationCriteria: metCriteria,
+      });
       showScreen('celebration');
       el.celebrationTitle?.focus();
     },
@@ -1172,7 +1273,12 @@ function startMission() {
 let pendingSummaryState = null;
 let lastRecordedSessionId = null;
 
-function renderCelebration(result, stageTitle = '', unlockedItem = null) {
+function renderCelebration(
+  result,
+  stageTitle = '',
+  unlockedItem = null,
+  { isReplay = false, metParticipationCriteria = true } = {}
+) {
   pendingSummaryState = { result, unlockedItem };
   const vm = buildCelebrationViewModel({
     profileId: result.profileId || currentProfile.id,
@@ -1180,6 +1286,9 @@ function renderCelebration(result, stageTitle = '', unlockedItem = null) {
     stageTitle,
     completedFully: result.completedFully,
     unlockedItem,
+    bossCaptures: result.summary?.bossCaptures ?? 0,
+    isReplay,
+    metParticipationCriteria,
   });
 
   el.celebrationCard.dataset.kind = vm.kind;
@@ -1246,7 +1355,19 @@ function renderSummary(result, unlockedItem = null) {
     el.summaryTitle.textContent = currentProfile.copy.finishTitle;
     el.summarySubtitle.textContent = currentProfile.copy.finishSubtitle;
   }
-  el.summaryTip.textContent = currentProfile.copy.dailyTip;
+  const pickedTip = pickDailyTip(currentProfile.id, lastDailyTipIndex);
+  lastDailyTipIndex = pickedTip.index;
+  el.summaryTip.textContent = pickedTip.text;
+
+  if (el.summaryEduNote) {
+    el.summaryEduNote.hidden = !(currentProfile.showDPrime || currentProfile.showReactionMs);
+  }
+  if (el.summaryMoodBox) {
+    el.summaryMoodBox.hidden = !lastRecordedSessionId;
+    el.summaryMoodBox.querySelectorAll('.mood-btn').forEach((b) => {
+      b.setAttribute('aria-pressed', 'false');
+    });
+  }
 
   if (unlockedItem && !isVoluntary) {
     el.summaryUnlock.hidden = false;
@@ -1626,6 +1747,11 @@ function handleMemoryTileTap(specimenId) {
   } else if (res.status === 'round_correct') {
     setMemoryTilesEnabled(false);
     audio.playTargetHit();
+    recordMemorySession(store, {
+      level: memoryState.sequence.length || memoryState.sequenceLength,
+      roundsCompleted: memoryState.roundsCorrect,
+    });
+    saveStore(store);
     el.memoryStatusPill.textContent = `Próxima: ${memoryState.sequenceLength} símbolos`;
     el.memoryFeedback.textContent = `Sequência completa! (${memoryState.roundsCorrect} acertos). Quer tentar a próxima?`;
     el.btnMemoryPlay.disabled = false;
@@ -1647,6 +1773,22 @@ el.btnMemoryBack.addEventListener('click', () => {
 });
 el.btnMemoryPlay.addEventListener('click', playMemorySequence);
 
+if (el.summaryMoodBox) {
+  el.summaryMoodBox.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('.mood-btn');
+    if (!btn || !lastRecordedSessionId) return;
+    const mood = btn.dataset.mood;
+    const res = saveSessionMood(store, lastRecordedSessionId, mood);
+    if (res.ok) {
+      saveStore(store);
+      el.summaryMoodBox.querySelectorAll('.mood-btn').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      showToast('Registro de bem-estar salvo localmente.', { type: 'status', durationMs: 2500 });
+    }
+  });
+}
+
 // === ETAPA 5: PAINEL LOCAL DE EVOLUÇÃO MODULARIZADO (src/ui/progress-panel.js) ===
 function renderProgressPanel() {
   const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
@@ -1656,6 +1798,8 @@ function renderProgressPanel() {
     crewAlias: activeCrew?.alias || '',
     nodes: {
       progressExpedition: el.progressExpedition,
+      progressBadges: el.progressBadges,
+      progressMemory: el.progressMemory,
       progressNextDestination: el.progressNextDestination,
       progressKpis: el.progressKpis,
       progressChart: el.progressChart,
@@ -1728,6 +1872,9 @@ el.inputImportJson.addEventListener('change', async (e) => {
     }
     if (imported.seenCuriosities.length > 0) {
       store.seenCuriosities = imported.seenCuriosities;
+    }
+    if (Array.isArray(imported.memoryHistory) && imported.memoryHistory.length > 0) {
+      store.memoryHistory = imported.memoryHistory;
     }
     store.preferences = { ...store.preferences, ...imported.preferences };
     store.dailySeconds = { ...store.dailySeconds, ...imported.dailySeconds };

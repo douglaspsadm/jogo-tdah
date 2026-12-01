@@ -75,9 +75,23 @@
       <div class="card card--clean">
         <span class="pill pill--accent">Check-in rápido</span>
         <h2 id="title-energy" class="heading-xl">Como está sua energia agora?</h2>
-        <p class="lead">Isso ajusta o conforto da tela para você.</p>
+        <p id="energy-welcome-lead" class="lead">Isso ajusta o conforto da tela para você.</p>
 
         <div id="energy-grid" class="choice-row" role="group" aria-label="Como está sua energia agora"></div>
+
+        <div id="energy-gentle-suggestion" class="reflection-box" hidden>
+          <p id="energy-gentle-text" class="reflection-box__label">
+            Quer começar esta sessão com ritmo mais suave e missão curta (1 min)?
+          </p>
+          <div class="summary-actions">
+            <button id="btn-energy-accept-gentle" class="btn btn--primary btn--sm" type="button">
+              Sim, sessão mais calma
+            </button>
+            <button id="btn-energy-keep-normal" class="btn btn--ghost btn--sm" type="button">
+              Manter meu ritmo normal
+            </button>
+          </div>
+        </div>
 
         <div id="sleep-hygiene-banner" class="dosage-banner dosage-banner--limit" hidden aria-live="polite">
           Higiene do sono: evite telas 1 a 2 horas antes de dormir. Ativaremos o Modo Baixo Estímulo se continuar.
@@ -289,6 +303,18 @@
         </div>
 
         <div id="summary-metrics" class="metrics-grid"></div>
+        <p id="summary-edu-note" class="chart-note" hidden>
+          Indicadores educacionais locais — não substituem avaliação clínica ou diagnóstica (ANVISA RDC 657/2022).
+        </p>
+
+        <div id="summary-mood-box" class="reflection-box" hidden>
+          <p class="reflection-box__label">Como você se sente agora? (opcional, 1 toque)</p>
+          <div class="choice-row" role="group" aria-label="Como você se sente após a sessão">
+            <button class="btn btn--ghost btn--sm mood-btn" data-mood="calm" type="button">🌿 Calmo</button>
+            <button class="btn btn--ghost btn--sm mood-btn" data-mood="good" type="button">✨ Bem</button>
+            <button class="btn btn--ghost btn--sm mood-btn" data-mood="tired" type="button">🌙 Cansado</button>
+          </div>
+        </div>
 
         <div class="bridge-box">
           <strong>Ponte para o cotidiano</strong>
@@ -363,6 +389,10 @@
           <h3 id="heading-expedition" class="heading-sm">A. Progresso da Expedição</h3>
           <div id="progress-expedition" class="metrics-grid"></div>
           <p id="progress-next-destination" class="expedition-next"></p>
+          <div class="history-box">
+            <h4 class="heading-xs">Insígnias da Expedição</h4>
+            <div id="progress-badges" class="choice-row"></div>
+          </div>
         </div>
 
         <div class="progress-section" aria-labelledby="heading-sessions">
@@ -378,6 +408,11 @@
             <h4 class="heading-xs">Histórico detalhado</h4>
             <div id="progress-history" class="history-list"></div>
           </div>
+        </div>
+
+        <div class="progress-section" aria-labelledby="heading-memory-history">
+          <h3 id="heading-memory-history" class="heading-sm">C. Memória de Trabalho (separado do foco)</h3>
+          <div id="progress-memory" class="history-list"></div>
         </div>
 
         <div class="progress-actions">

@@ -25,12 +25,12 @@ export function canUsePostSessionReflection(ageId) {
 /**
  * A. Progresso da Expedição (separado do Registro de Sessões).
  */
-export function buildExpeditionProgress(storeData = {}) {
+export function buildExpeditionProgress(storeData = {}, profileId = null) {
   const currentStage = Math.max(1, Number(storeData.currentStage) || 1);
   const completedStages = Math.max(0, currentStage - 1);
   const worldsExplored = getWorldNumberForStage(currentStage);
   const worldsCompleted = Math.floor(completedStages / STAGES_PER_WORLD);
-  const nextCfg = getStageConfig(currentStage);
+  const nextCfg = getStageConfig(currentStage, profileId);
   const sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
 
   let guardiansFromSessions = 0;
@@ -426,6 +426,33 @@ function sanitizePreferences(raw) {
   if (typeof raw.dailyLimitMin === 'number' && Number.isFinite(raw.dailyLimitMin)) {
     out.dailyLimitMin = Math.max(5, Math.min(60, Math.round(raw.dailyLimitMin)));
   }
+  if (typeof raw.adaptiveBaselineScale === 'number' && Number.isFinite(raw.adaptiveBaselineScale)) {
+    out.adaptiveBaselineScale = Math.max(1.0, Math.min(1.12, +raw.adaptiveBaselineScale.toFixed(3)));
+  }
+  return out;
+}
+
+function sanitizeMemoryHistory(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw.slice(0, 20)) {
+    if (!item || typeof item !== 'object') continue;
+    const date = typeof item.date === 'string' && ISO_DATE_KEY_RE.test(item.date) ? item.date : '';
+    const level =
+      typeof item.level === 'number' && Number.isFinite(item.level)
+        ? Math.max(2, Math.min(12, Math.floor(item.level)))
+        : 3;
+    const roundsCompleted =
+      typeof item.roundsCompleted === 'number' && Number.isFinite(item.roundsCompleted)
+        ? Math.max(1, Math.min(99, Math.floor(item.roundsCompleted)))
+        : 1;
+    out.push({
+      id: typeof item.id === 'string' ? item.id.slice(0, 64) : `mem_${out.length}`,
+      date,
+      level,
+      roundsCompleted,
+    });
+  }
   return out;
 }
 
@@ -496,6 +523,7 @@ export function parseBackupJson(rawText) {
     badges: sanitizeStringArray(parsed.badges, 80, 64),
     interests: sanitizeStringArray(parsed.interests, 20, 32, VALID_INTEREST_IDS),
     seenCuriosities: sanitizeStringArray(parsed.seenCuriosities, 200, 64),
+    memoryHistory: sanitizeMemoryHistory(parsed.memoryHistory),
     preferences: sanitizePreferences(parsed.preferences),
     totals,
     dailySeconds: safeDaily,

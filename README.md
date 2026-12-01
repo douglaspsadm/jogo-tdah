@@ -40,7 +40,7 @@
 - **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* punitivos, sem perda de vidas, sem cronômetro punitivo em leitura/reflexão e sem anúncios.
 - **Controles híbridos inclusivos:** toque/arrastar, botões na tela (com suporte a `click` para leitores de tela e *switch access*), teclado (`←`/`→`/`A`/`D`, `Espaço`/`Enter`/`↑`, `P`/`Esc`) e inclinação opcional (com `DeviceOrientationEvent.requestPermission()` no iOS).
 - **Conforto sensorial em 1 toque:** alternância imediata de áudio e **Modo Baixo Estímulo**, **Pausa Segura** com respiração guiada (e auto-pausa ao trocar de aba/app), zoom liberado (WCAG 1.4.4), banners com quebra de linha e `aria-live`, e filtros offscreen sem dependência de `ctx.filter` (compatível com Safari 18+/iOS).
-- **PWA instalável e 100% offline:** `manifest.webmanifest` com ícones PNG/SVG, `apple-touch-icon` e Service Worker (`sw.js v16`) com precache completo e estratégia *network-first* para código/HTML + *stale-while-revalidate* para imagens.
+- **PWA instalável e 100% offline:** `manifest.webmanifest` com ícones PNG/SVG, `apple-touch-icon` e Service Worker (`sw.js v18`) com precache completo e estratégia *network-first* para código/HTML + *stale-while-revalidate* para imagens.
 
 ---
 
@@ -66,7 +66,7 @@ npm run lint
 ```text
 ├── index.html                  # Casca semântica acessível e modais/telas
 ├── manifest.webmanifest        # Manifesto PWA com ícones instaláveis
-├── sw.js                       # Service Worker offline-first (v16)
+├── sw.js                       # Service Worker offline-first (v18)
 ├── eslint.config.mjs           # Configuração flat ESLint (no-undef)
 ├── scripts/serve.mjs           # Servidor estático local seguro (HTML/JS/WebP/SVG/PNG)
 ├── src/

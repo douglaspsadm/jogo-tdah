@@ -61,7 +61,7 @@ export function buildMetricCardNode({ val, label, sub = '' }) {
 export function renderProgressPanelView({ store, profileId, crewAlias = '', nodes }) {
   const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
   const isAdult = profile.id === 'adults';
-  const expedition = buildExpeditionProgress(store);
+  const expedition = buildExpeditionProgress(store, profile.id);
   const agg = aggregateProgress(store.sessions, store.totals);
 
   // A. Progresso da Expedição
@@ -78,6 +78,42 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
       },
     ];
     expCards.forEach((c) => nodes.progressExpedition.appendChild(buildMetricCardNode(c)));
+  }
+
+  if (nodes.progressBadges) {
+    nodes.progressBadges.textContent = '';
+    const badges = Array.isArray(store.badges) ? store.badges : [];
+    if (badges.length === 0) {
+      const emptyB = document.createElement('p');
+      emptyB.className = 'chart-note';
+      emptyB.textContent = 'Suas insígnias conquistadas na expedição aparecerão aqui conforme avançar.';
+      nodes.progressBadges.appendChild(emptyB);
+    } else {
+      badges.forEach((badgeLabel) => {
+        const chip = document.createElement('span');
+        chip.className = 'pill';
+        chip.textContent = `🏅 ${badgeLabel}`;
+        nodes.progressBadges.appendChild(chip);
+      });
+    }
+  }
+
+  if (nodes.progressMemory) {
+    nodes.progressMemory.textContent = '';
+    const memList = Array.isArray(store.memoryHistory) ? store.memoryHistory : [];
+    if (memList.length === 0) {
+      const emptyM = document.createElement('p');
+      emptyM.className = 'chart-note';
+      emptyM.textContent = 'Nenhuma rodada de Memória de Trabalho registrada ainda.';
+      nodes.progressMemory.appendChild(emptyM);
+    } else {
+      memList.slice(0, 6).forEach((m) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'history-item';
+        rowEl.textContent = `${m.date || 'Hoje'} · Sequência nível ${m.level} (${m.roundsCompleted} ${m.roundsCompleted === 1 ? 'rodada' : 'rodadas'})`;
+        nodes.progressMemory.appendChild(rowEl);
+      });
+    }
   }
 
   if (nodes.progressNextDestination) {

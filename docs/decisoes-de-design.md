@@ -65,7 +65,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-001 — Separação entre cenário, jogo e interface
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** imagens de referência podem ser confundidas com telas inteiras ou colocadas atrás de camadas opacas, sem aparecer corretamente. Também há risco de produzir imagens achatadas que substituam componentes interativos.
 - **Decisão proposta:** manter o jogo ativo no Canvas; construir menus, textos, botões, painéis e telas de resultado em HTML/CSS; utilizar imagens como assets independentes de cenário, personagens, objetos e ilustrações.
 - **Diretriz:** não transformar uma imagem contendo texto, botões ou menus em uma tela inteira do produto. Elementos interativos e textos devem continuar acessíveis, selecionáveis e responsivos.
@@ -74,7 +74,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-002 — Fundos ambientais dos biomas
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** os biomas precisam ter identidade visual mais rica, mas o fundo atual é desenhado proceduralmente e há áreas opacas que podem ocultar uma imagem adicionada por baixo.
 - **Decisão proposta:** criar uma imagem-base original por bioma, inicialmente em WebP, proporção 16:9 e resolução de referência de 1920×1080. Os nomes sugeridos são:
   - `biome-river-bg.webp`
@@ -87,7 +87,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-003 — Biomas e direção de arte
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Biomas existentes no projeto:** `river`, `clouds`, `forest` e `nebula`.
 - **Direção proposta:**
   - **Rio / Vale dos Vagalumes:** água tranquila, margens naturais, luzes quentes e pequenos pontos luminosos; evitar excesso de partículas na área de atenção.
@@ -99,7 +99,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-004 — Telas de conclusão e encerramento
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** conclusão normal, fim de mundo e encerramento antecipado não devem ser apresentados como o mesmo evento.
 - **Decisão proposta:** criar estados visuais e textuais distintos:
   1. **Missão concluída:** reconhecer a participação e informar o que foi concluído, sem exagerar o significado do resultado.
@@ -111,7 +111,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-005 — Organização da campanha em mundos de cinco etapas
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** o mapa de mundos trabalha com cinco etapas por mundo, mas a campanha tem estágios nomeados de maneira não totalmente alinhada e, depois das primeiras etapas, recorre a uma fase genérica. Há também uma diferença de interpretação no estágio 6, que aparece como marco de domínio apesar de iniciar o segundo mundo.
 - **Decisão proposta:** adotar uma estrutura narrativa coerente de cinco etapas por mundo, com papéis claros para cada etapa e um marco de guardião ao final do ciclo. Antes de alterar a campanha, mapear todos os IDs, desbloqueios, saves e referências existentes.
 - **Papéis sugeridos para o ciclo:** apresentação do ambiente/regra; prática guiada; combinação ou variação da regra; consolidação; marco narrativo/guardião. Essa estrutura é uma proposta de organização, não justificativa para aumentar a dificuldade em todos os estágios.
@@ -121,7 +121,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-006 — Diferenciação de experiência por faixa etária
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** o agrupamento atual de 15+ pode juntar adolescentes e adultos em uma mesma apresentação, embora possam existir necessidades distintas de linguagem, autonomia, contexto e leitura de resultados.
 - **Decisão proposta para avaliação:** distinguir quatro faixas de experiência: 7–10, 11–14, 15–17 e 18+. O motor central pode compartilhar mecânicas, mas a apresentação, as explicações e os resumos devem ser adequados à faixa escolhida.
 - **Importante:** não presumir que adultos precisam de jogo mais rápido, mais estímulos ou maior dificuldade. Diferenciar a experiência adulta não significa tornar a tarefa mais punitiva.
@@ -130,7 +130,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-007 — Painel adulto: campanha e desempenho são coisas diferentes
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** progresso narrativo (fases e mundos) e métricas de sessão (respostas e tempos) respondem a perguntas diferentes e podem induzir interpretações erradas quando misturados.
 - **Decisão proposta:** separar o painel em duas áreas:
   - **Expedição:** mundos visitados, etapas concluídas e conteúdos desbloqueados.
@@ -142,7 +142,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-008 — Guardiões como marcos narrativos, não inimigos
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** a linguagem de chefes e captura pode sugerir combate, destruição ou pressão desnecessária.
 - **Decisão proposta:** apresentar os guardiões como entidades ou marcos que sincronizam com a nave e ajudam a abrir o caminho. A interação representa alcançar/sincronizar, não derrotar ou destruir.
 - **Direção visual proposta:**
@@ -157,7 +157,7 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-009 — Personalização de biomas desbloqueados
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** desbloqueio de biomas e associação bioma/mundo podem limitar a escolha estética do jogador.
 - **Decisão proposta:** o bioma original do mundo continua como padrão narrativo. Depois que um bioma for desbloqueado, o jogador poderá escolhê-lo como ambientação das etapas disponíveis, sem mudar regras, dificuldade, progresso ou guardião associado ao mundo.
 - **Separação de conceitos:** mundo/campanha/guardião representam progressão; bioma escolhido representa preferência visual. Não misturar essas duas informações no save.
@@ -166,21 +166,21 @@ Os registros a seguir consolidam as direções discutidas para a evolução do j
 
 ### D-010 — Ciclo de vida do jogo e encerramento idempotente
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** o loop pode continuar renderizando mesmo após pausa ou conclusão, e callbacks de encerramento podem gerar efeitos repetidos.
 - **Decisão proposta:** centralizar início, pausa, retomada e encerramento do loop; guardar e cancelar o identificador de `requestAnimationFrame`; impedir múltiplas conclusões da mesma sessão; remover listeners e timers pertencentes à sessão ao encerrá-la.
 - **Critérios de aceite:** depois de conclusão, encerramento antecipado ou saída da tela, não há loop de gameplay ativo; reiniciar cria exatamente um loop; nenhum callback, áudio, registro ou desbloqueio é duplicado.
 
 ### D-011 — Segurança na apresentação de dados locais
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** apelidos, campos de histórico e dados importados podem ser inseridos na interface por `innerHTML`, abrindo espaço para interpretação de marcação não confiável. Backups também podem conter estruturas inesperadas.
 - **Decisão proposta:** tratar todos os campos persistidos/importados como dados não confiáveis. Para conteúdo textual, preferir `textContent` e criação explícita de elementos. Validar formato, tipos, limites e versões dos backups antes de aceitar a importação.
 - **Critérios de aceite:** apelidos e campos de histórico são exibidos como texto literal; payloads malformados são rejeitados com mensagem compreensível; importação não sobrescreve dados válidos antes de concluir a validação; exportação e restauração preservam os campos reconhecidos.
 
 ### D-012 — Repetição, adaptação e transferência
 
-- **Estado:** `AGUARDANDO AUDITORIA`
+- **Estado:** `IMPLEMENTADO` (consolidado em 30/11/2026 — ver seção 7)
 - **Problema:** uma tarefa repetitiva pode cansar o jogador; ganhos dentro de uma tarefa não devem ser apresentados como prova de transferência para outras áreas da vida.
 - **Decisão proposta:** manter tarefas curtas e adaptativas; usar pausas seguras; introduzir variações de regra de forma explícita e gradual; quando fizer sentido, oferecer uma ponte opcional para uma microação fora do jogo, sem afirmar que o jogo causou melhora nessa habilidade.
 - **Regra de comunicação:** ganhos observados no jogo são ganhos observados no jogo. Qualquer hipótese de transferência deve ser identificada como hipótese e validada separadamente.
@@ -263,3 +263,27 @@ Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real veri
 | **Etapa 7** | Nova identidade dos 4 Guardiões (`boss-forest.png` 512×512 RGBA + 4 retratos dedicados `guardian-*-portrait.png` 512×512 RGBA + efeitos suaves de conexão/sintonia sem flashes) | **⚠️ APROVADA COM GUARDRAILS** | **Implementada** (`tests/stage7_guardians.test.mjs`, `sw.js` `v14`) |
 | **Etapa 8** | Personalização desacoplada (`originalBiome`, `selectedBiome`, `selectedCraft`, `worldGuardian`) + seletor rápido antes de qualquer fase + botão "Restaurar bioma original do mundo" | **✅ APROVADA** | **Implementada** (`tests/stage8_customization.test.mjs`, `sw.js` `v15`) |
 | **Etapa 9** | Validação final (56/56 testes automatizados + auditoria 100% do `sw.js` + validação responsiva em navegador headless) e documentação completa | — | **Concluída** (`tests/stage9_validation.test.mjs`) |
+
+
+---
+
+## 8. Pareceres do Guardião Padrão Ouro e Consolidação das Etapas 11 a 14 (01/12/2026)
+
+### Decisões de Arquitetura, Psicometria e Campanha
+- **Rigor psicométrico (`MET-07`, `MET-08`, `D-007`):**
+  - `MIN_DPRIME_TRIALS_PER_TYPE = 4`: `computeDPrime()` retorna `null` abaixo de 4 alvos e 4 distratores; a UI adulta exibe `—` com explicação de amostra insuficiente.
+  - Cliques biologicamente antecipatórios (`reactionTimeMs < 150`) são excluídos das estatísticas de latência sem penalizar o acerto do jogador.
+  - Variabilidade de TR (`rtVariabilityMs`) usa desvio padrão **amostral** (`n - 1`) com mínimo `rts.length >= 3`.
+  - **Papel do BKT vs. Escada 75–85%:** a velocidade base é controlada pela escada psicofísica 75–85% em blocos de 4 estímulos (sem *integral windup*); a desaceleração por impulsividade é feita por `consecutiveImpulsive >= 2`; o BKT (`mastery`/`masteryPct`) atua como estimativa secundária interna de consistência.
+- **Paridade numérica `teens_plus` vs. `adults` (`D-006`):** mantida intencionalmente (`initialSpeed: 0.60`, `maxSpeed: 1.50`, `spawnIntervalMs: 1650`) — diferenciar a experiência adulta significa clareza visual, tom sóbrio, `d'` e reflexão local, nunca um jogo mais punitivo.
+- **Desbloqueio precoce de biomas:** mantido no Mundo 1 para liberar liberdade estética de personalização desde cedo, mas com restauração automática de `selectedBiomeId = null` ao desbloquear um novo Mundo pela primeira vez para preservar a estreia visual do capítulo.
+
+### Pareceres Formais — `[NOVA MECÂNICA]` (Matriz de 6 Pilares)
+
+| ID | Proposta | Veredito `guardiao-padrao-ouro` | Guardrails Aplicados & Estado |
+|---|---|---|---|
+| **D-013** | Check-in de energia sugerindo ajustes gentis em 1 toque (duração curta 1 min + ritmo inicial `0.90x`) | **⚠️ APROVADA COM GUARDRAILS** | 100% opcional (nunca imposição), override apenas para a sessão atual sem alterar preferência salva ou progressão. **IMPLEMENTADO**. |
+| **D-014** | Integração do Mini-Modo Memória de Trabalho ao histórico/progresso local (`store.memoryHistory`) | **⚠️ APROVADA COM GUARDRAILS** | Exibido em bloco separado (`C. Memória de Trabalho`) sem misturar com Go/No-Go, sem linguagem clínica e com roundtrip sanitizado em `parseBackupJson()`. **IMPLEMENTADO**. |
+| **D-015** | Regulação emocional & Ponte para o Cotidiano (`dailyTips` curado + check-in emocional 1 toque) | **⚠️ APROVADA COM GUARDRAILS** | 5 micro-ações curadas por faixa (zero jargão para `kids`), sem repetição imediata; check-in emocional opcional de 1 toque (3 ícones), estritamente sem campo de texto aberto para `< 18`. **IMPLEMENTADO**. |
+| **D-016** | Proporção Go/No-Go progressiva (`getGoProbability`) | **⚠️ APROVADA COM GUARDRAILS** | 50% Go no Mundo 1 (Fases 1–5); progressão suave até máx. 60% (`kids`) ou 65% (11+) no Mundo 2+, garantindo sempre ≥ 35% de distratores para integridade inibitória e de `d'`. **IMPLEMENTADO**. |
+| **D-017** | Continuidade adaptativa suave entre sessões (`adaptiveBaselineScale`) | **⚠️ APROVADA COM GUARDRAILS** | Teto conservador `[1.0, 1.12]`, nunca desce abaixo de `1.0` (sem punição) e é anulado por `0.90x` quando o usuário aceita sessão calma no check-in (`D-013`). **IMPLEMENTADO**. |

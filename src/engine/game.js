@@ -107,6 +107,21 @@ export function drawSpecimenShape(ctx, specimen, cx, cy, radius, highlighted = f
   ctx.restore();
 }
 
+/**
+ * Proporção Go/No-Go progressiva (D-016 — Guardião Padrão Ouro):
+ * Mundo 1 (Fases 1–5): 50% Go / 50% No-Go.
+ * Mundo 2+ (Fase 6+): aumenta gradualmente a prepotência Go até 60% (kids) ou 65% (11+),
+ * garantindo sempre >= 35% de distratores para treino inibitório e integridade de d'.
+ */
+export function getGoProbability(stage = 1, profileId = 'kids') {
+  const s = Math.max(1, Math.floor(Number(stage) || 1));
+  if (s <= 5) return 0.5;
+  if (profileId === 'kids') {
+    return s >= 11 ? 0.6 : 0.56;
+  }
+  return s >= 11 ? 0.65 : 0.6;
+}
+
 export class FocusGameEngine {
   constructor(canvas, options) {
     this.canvas = canvas;
@@ -129,16 +144,24 @@ export class FocusGameEngine {
     this.onComplete = options.onComplete || (() => {});
     this.onAutosave = options.onAutosave || (() => {});
     this.onBanner = options.onBanner || (() => {});
+    this.onInactivityPause = options.onInactivityPause || null;
     this.lastAnnouncedBanner = '';
     this.pendingBossSwitchMs = 0;
+    this.inactivityMs = 0;
+    this.inactivityThresholdMs = 28000;
     this.skyGradCache = null;
     this.waterGradCache = null;
     this.bannerLayoutCache = null;
     this.resizeReflowTimer = null;
 
+    const startMult =
+      typeof options.speedStartMultiplier === 'number' && Number.isFinite(options.speedStartMultiplier)
+        ? Math.max(0.85, Math.min(1.12, options.speedStartMultiplier))
+        : 1.0;
+
     const scaledProfile = {
       ...this.profile,
-      initialSpeed: +(this.profile.initialSpeed * this.stageConfig.speedScale).toFixed(3),
+      initialSpeed: +(this.profile.initialSpeed * this.stageConfig.speedScale * startMult).toFixed(3),
       maxSpeed: +(this.profile.maxSpeed * this.stageConfig.speedScale).toFixed(3),
     };
     this.adaptive = createAdaptiveState(scaledProfile);
@@ -180,7 +203,8 @@ export class FocusGameEngine {
     this.lastTime = 0;
 
     this.tutorialElapsedMs = 0;
-    this.tutorialDurationMs = 12000;
+    // Tutorial de 12s na Fase 1; reduzido para 6s em fases 2+ ou missões curtas de 1 min (COGA)
+    this.tutorialDurationMs = this.stage === 1 && this.durationSec > 60 ? 12000 : 6000;
     this.missionElapsedMs = 0;
     this.missionDurationMs = this.durationSec * 1000;
     this.autosaveAccMs = 0;
@@ -224,6 +248,10 @@ export class FocusGameEngine {
     this.loop = this.loop.bind(this);
   }
 
+  markUserActivity() {
+    this.inactivityMs = 0;
+  }
+
   getCurrentTarget() {
     return SPECIMENS[this.targetIndex];
   }
@@ -259,8 +287,14 @@ export class FocusGameEngine {
   }
 
   advanceLevelAndSwitchTarget(reason = 'progress') {
-    if (this.switchesRemaining <= 0) return;
-    this.switchesRemaining -= 1;
+    if (reason === 'progress') {
+      if (this.switchesRemaining <= 0) return;
+      this.switchesRemaining -= 1;
+    } else if (reason === 'boss') {
+      // Troca pós-captura do Guardião não consome cota de marcos temporais (switchMilestones),
+      // mas só ocorre em fases que já habilitam troca de alvo para o perfil atual.
+      if ((this.stageConfig.ruleSwitches || 0) <= 0) return;
+    }
     this.switchesDone += 1;
     this.targetIndex = (this.targetIndex + 1 + Math.floor(Math.random() * (SPECIMENS.length - 1))) % SPECIMENS.length;
     this.activeSpecimen = null;
@@ -362,6 +396,7 @@ export class FocusGameEngine {
 
   setButtonDirection(dir) {
     this.buttonDir = dir;
+    if (dir !== 0) this.markUserActivity();
   }
 
   continueFromOverlay() {
@@ -686,6 +721,14 @@ export class FocusGameEngine {
     } else if (this.phase === 'mission') {
       this.missionElapsedMs += dtMs;
       this.autosaveAccMs += dtMs;
+      this.inactivityMs += dtMs;
+
+      if (this.onInactivityPause && this.inactivityMs >= this.inactivityThresholdMs) {
+        this.inactivityMs = 0;
+        this.setPaused(true);
+        this.onInactivityPause();
+        return;
+      }
 
       if (this.autosaveAccMs >= 10000) {
         this.onAutosave(10);
@@ -716,7 +759,7 @@ export class FocusGameEngine {
         bossCharge: this.adaptive.bossCharge,
       });
 
-      // Troca de foco progressiva somente nas fases que desbloquearam essa mecânica (Fase 3+)
+      // Troca de foco progressiva somente nas fases que desbloquearam essa mecânica
       if (
         this.switchMilestones.length > 0 &&
         this.switchesRemaining > 0 &&
@@ -767,12 +810,13 @@ export class FocusGameEngine {
       }
     }
 
-    // Spawn de Estímulos Go/No-Go (acelera na perseguição ao Guardião!)
+    // Spawn de Estímulos Go/No-Go (proporção progressiva D-016 + teto seguro de aproximação touch)
     if (this.phase === 'mission') {
       if (!this.activeSpecimen) {
         this.specimenSpawnTimerMs -= dtMs;
         if (this.specimenSpawnTimerMs <= 0) {
-          const isTarget = Math.random() < 0.5;
+          const goProb = getGoProbability(this.stage, this.profile?.id);
+          const isTarget = Math.random() < goProb;
           let specimen;
           if (isTarget) {
             specimen = this.getCurrentTarget();
@@ -797,7 +841,8 @@ export class FocusGameEngine {
         }
       } else {
         const spec = this.activeSpecimen;
-        spec.z += dtSec * (0.38 + effSpeed * 0.44);
+        const specAdvanceRate = Math.min(1.05, 0.38 + effSpeed * 0.44);
+        spec.z += dtSec * specAdvanceRate;
         if (spec.z >= 1.0) {
           const isTarget = spec.specimen.id === this.getCurrentTarget().id;
           const { bossCapturedNow } = recordStimulusOutcome(

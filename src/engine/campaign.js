@@ -295,15 +295,121 @@ const INFINITE_NARRATIVE_ARC = [
   'Alcançar o Guardião desta constelação.',
 ];
 
-export function getStageConfig(stageNumber = 1) {
+function adaptStageCopyForProfile(baseCfg, profileId) {
+  if (!profileId) return baseCfg;
+
+  const isKids = profileId === 'kids';
+  const isAdults = profileId === 'adults';
+  const isTeensPlus = profileId === 'teens_plus';
+
+  // Coerência de ruleSwitches: kids (7-10) fica sem troca de regra no Mundo 1 (fases 1-5) e inicia suavemente no Mundo 2
+  const resolvedSwitches = isKids
+    ? baseCfg.stage < 6
+      ? 0
+      : Math.min(2, baseCfg.ruleSwitches)
+    : baseCfg.ruleSwitches;
+
+  const switchPhraseKids =
+    resolvedSwitches === 0
+      ? 'Mantenha o olhar em 1 símbolo até o fim.'
+      : resolvedSwitches === 1
+        ? 'O símbolo vai mudar 1 vez com aviso na tela.'
+        : `O símbolo vai mudar ${resolvedSwitches} vezes com aviso na tela.`;
+
+  if (isKids) {
+    const kidsTitlesByPos = [
+      `Fase ${baseCfg.stage} · Começando a Viagem`,
+      `Fase ${baseCfg.stage} · Trilha Tranquila`,
+      `Fase ${baseCfg.stage} · Caminho Brilhante`,
+      `Fase ${baseCfg.stage} · Ritmo Firme`,
+      `Fase ${baseCfg.stage} · Encontro com o Guardião`,
+    ];
+    const kidsDescByPos = [
+      `Explore ${baseCfg.worldName} com calma. ${switchPhraseKids}`,
+      `Siga o caminho luminoso em ${baseCfg.worldName}. ${switchPhraseKids}`,
+      `Toque só no símbolo escolhido em ${baseCfg.worldName}. ${switchPhraseKids}`,
+      `Continue firme e sem pressa em ${baseCfg.worldName}. ${switchPhraseKids}`,
+      `Complete a travessia em ${baseCfg.worldName} e encontre o Guardião! ${switchPhraseKids}`,
+    ];
+    const kidsGoalByPos = [
+      `Conhecer ${baseCfg.worldName} sem pressa.`,
+      `Seguir o brilho calmo de ${baseCfg.worldName}.`,
+      `Prestar atenção no símbolo certo em ${baseCfg.worldName}.`,
+      `Manter a calma até o fim do caminho.`,
+      `Chegar ao Guardião de ${baseCfg.worldName}.`,
+    ];
+    const idx = Math.max(0, Math.min(4, baseCfg.stageInWorld - 1));
+    return {
+      ...baseCfg,
+      title: kidsTitlesByPos[idx],
+      description: kidsDescByPos[idx],
+      narrativeGoal: kidsGoalByPos[idx],
+      ruleSwitches: resolvedSwitches,
+    };
+  }
+
+  if (isAdults) {
+    const switchPart =
+      resolvedSwitches === 0
+        ? 'Foco contínuo sem troca de regra.'
+        : `${resolvedSwitches} ${resolvedSwitches === 1 ? 'troca anunciada' : 'trocas anunciadas'} de alvo.`;
+    return {
+      ...baseCfg,
+      title: `Etapa ${baseCfg.stage} · ${baseCfg.worldName} (${baseCfg.stageInWorld}/5)`,
+      description: `Sessão adaptativa em ${baseCfg.worldName}. ${switchPart}`,
+      narrativeGoal: `Concluir a etapa ${baseCfg.stageInWorld}/5 de ${baseCfg.worldName}.`,
+      ruleSwitches: resolvedSwitches,
+    };
+  }
+
+  if (isTeensPlus) {
+    const switchPart =
+      resolvedSwitches === 0
+        ? 'Foco único contínuo.'
+        : `${resolvedSwitches} ${resolvedSwitches === 1 ? 'troca anunciada' : 'trocas anunciadas'} de foco.`;
+    return {
+      ...baseCfg,
+      title: `Etapa ${baseCfg.stage} · ${baseCfg.worldName}`,
+      description: `${baseCfg.description.replace(/controle inibitório/gi, 'rejeição de distratores').replace(/flexibilidade cognitiva/gi, 'troca de foco')} ${switchPart}`.trim(),
+      ruleSwitches: resolvedSwitches,
+    };
+  }
+
+  // teens (11-14)
+  return {
+    ...baseCfg,
+    description: baseCfg.description
+      .replace(/controle inibitório/gi, 'controle do impulso')
+      .replace(/flexibilidade cognitiva/gi, 'troca rápida de foco'),
+    ruleSwitches: resolvedSwitches,
+  };
+}
+
+/**
+ * Critério puro de participação mínima para liberar próxima fase (evita progressão AFK sem punição).
+ */
+export function didMeetStageCompletionCriteria(summary = {}, completedFully = false) {
+  if (!completedFully) return false;
+  const targetsShown = Number(summary?.targetsShown) || 0;
+  const distractorsShown = Number(summary?.distractorsShown) || 0;
+  const hits = Number(summary?.hits) || 0;
+  const falseAlarms = Number(summary?.falseAlarms) || 0;
+  const zonesHit = Number(summary?.zonesHit) || 0;
+  const totalStimuli = targetsShown + distractorsShown;
+  const activeInteractions = hits + falseAlarms + zonesHit;
+  return totalStimuli >= 1 && activeInteractions >= 1;
+}
+
+export function getStageConfig(stageNumber = 1, profileId = null) {
   const stage = Math.max(1, Math.floor(Number(stageNumber) || 1));
   const worldNumber = Math.floor((stage - 1) / 5) + 1;
   const stageInWorld = ((stage - 1) % 5) + 1;
   const worldDef = WORLD_DEFINITIONS[(worldNumber - 1) % WORLD_DEFINITIONS.length];
   const archetype = STAGE_ARCHETYPES[stageInWorld - 1];
 
+  let baseCfg;
   if (FIXED_STAGES[stage]) {
-    return {
+    baseCfg = {
       stage,
       worldNumber,
       stageInWorld,
@@ -313,33 +419,35 @@ export function getStageConfig(stageNumber = 1) {
       gameplayGoal: archetype.gameplayGoal,
       ...FIXED_STAGES[stage],
     };
+  } else {
+    const extra = stage - 20;
+    const speedScale = INFINITE_SPEED_ARC[stageInWorld - 1];
+    const ruleSwitches = INFINITE_SWITCH_ARC[stageInWorld - 1];
+    const narrativeGoal = INFINITE_NARRATIVE_ARC[stageInWorld - 1];
+    const badgeName = INFINITE_BADGES[(extra - 1) % INFINITE_BADGES.length];
+
+    baseCfg = {
+      stage,
+      worldNumber,
+      stageInWorld,
+      worldName: `Constelação ${worldNumber} · ${worldDef.worldName}`,
+      originalBiome: worldDef.originalBiome,
+      guardianKey: worldDef.guardianKey,
+      narrativeGoal,
+      gameplayGoal: archetype.gameplayGoal,
+      title: `Fase ${stage} · Constelação ${worldNumber} (${stageInWorld}/5)`,
+      description: `${archetype.gameplayGoal} (${ruleSwitches} ${ruleSwitches === 1 ? 'troca anunciada' : 'trocas anunciadas'}).`,
+      ruleSwitches,
+      speedScale,
+      unlock: {
+        type: 'badge',
+        id: `badge_${stage}`,
+        label: `Insígnia: ${badgeName} (Fase ${stage})`,
+      },
+    };
   }
 
-  const extra = stage - 20;
-  const speedScale = INFINITE_SPEED_ARC[stageInWorld - 1];
-  const ruleSwitches = INFINITE_SWITCH_ARC[stageInWorld - 1];
-  const narrativeGoal = INFINITE_NARRATIVE_ARC[stageInWorld - 1];
-  const badgeName = INFINITE_BADGES[(extra - 1) % INFINITE_BADGES.length];
-
-  return {
-    stage,
-    worldNumber,
-    stageInWorld,
-    worldName: `Constelação ${worldNumber} · ${worldDef.worldName}`,
-    originalBiome: worldDef.originalBiome,
-    guardianKey: worldDef.guardianKey,
-    narrativeGoal,
-    gameplayGoal: archetype.gameplayGoal,
-    title: `Fase ${stage} · Constelação ${worldNumber} (${stageInWorld}/5)`,
-    description: `${archetype.gameplayGoal} (${ruleSwitches} ${ruleSwitches === 1 ? 'troca anunciada' : 'trocas anunciadas'}).`,
-    ruleSwitches,
-    speedScale,
-    unlock: {
-      type: 'badge',
-      id: `badge_${stage}`,
-      label: `Insígnia: ${badgeName} (Fase ${stage})`,
-    },
-  };
+  return adaptStageCopyForProfile(baseCfg, profileId);
 }
 
 export const BIOME_ID_TO_INDEX = Object.freeze({
@@ -395,8 +503,9 @@ export function resolveMissionCustomization({
   currentStage = 1,
   selectedBiomeId = null,
   selectedCraftId = 'classic',
+  profileId = null,
 } = {}) {
-  const stageConfig = getStageConfig(stage);
+  const stageConfig = getStageConfig(stage, profileId);
   const progressStage = Math.max(1, Number(currentStage) || 1);
   const unlockedBiomes = getUnlockedBiomeIds(progressStage);
   const unlockedCrafts = getUnlockedCraftSkins(progressStage);

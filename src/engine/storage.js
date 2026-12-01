@@ -284,3 +284,60 @@ export function setCustomCraft(storeData, craftId, unlockedCrafts = []) {
   storeData.preferences.craftSkinId = craftId;
   return { ok: true, craftSkinId: craftId };
 }
+
+/**
+ * D-014: Registra uma rodada concluída do Mini-Modo Memória de Trabalho localmente (separado de Go/No-Go).
+ */
+export function recordMemorySession(storeData, { level = 3, roundsCompleted = 1 } = {}, date = new Date()) {
+  if (!storeData) return null;
+  storeData.memoryHistory = Array.isArray(storeData.memoryHistory) ? storeData.memoryHistory : [];
+  const entry = {
+    id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    date: todayKey(date),
+    level: Math.max(2, Math.min(12, Math.floor(Number(level) || 3))),
+    roundsCompleted: Math.max(1, Math.floor(Number(roundsCompleted) || 1)),
+  };
+  storeData.memoryHistory.unshift(entry);
+  if (storeData.memoryHistory.length > 20) {
+    storeData.memoryHistory.length = 20;
+  }
+  return entry;
+}
+
+/**
+ * D-015: Registra check-in emocional pós-sessão opcional de 1 toque (sem texto livre para menores de 18).
+ */
+const VALID_MOODS = new Set(['calm', 'good', 'tired']);
+export function saveSessionMood(storeData, sessionId, mood) {
+  if (!storeData || !Array.isArray(storeData.sessions) || !VALID_MOODS.has(mood)) {
+    return { ok: false };
+  }
+  const target = storeData.sessions.find((s) => s.id === sessionId);
+  if (!target) return { ok: false };
+  target.moodAfter = mood;
+  return { ok: true, moodAfter: mood };
+}
+
+/**
+ * D-017: Continuidade adaptativa suave entre sessões (teto conservador [1.0, 1.12], nunca punitivo).
+ */
+export function updateAdaptiveBaseline(storeData, summary = {}, completedFully = false) {
+  if (!storeData) return 1.0;
+  storeData.preferences = storeData.preferences || {};
+  const current =
+    typeof storeData.preferences.adaptiveBaselineScale === 'number' &&
+    Number.isFinite(storeData.preferences.adaptiveBaselineScale)
+      ? Math.max(1.0, Math.min(1.12, storeData.preferences.adaptiveBaselineScale))
+      : 1.0;
+  if (!completedFully) return current;
+  const sel = typeof summary?.selectiveAttention === 'number' ? summary.selectiveAttention : null;
+  const imp = typeof summary?.impulseControl === 'number' ? summary.impulseControl : null;
+  let next = current;
+  if (sel !== null && imp !== null && sel >= 82 && imp >= 82) {
+    next = Math.min(1.12, +(current + 0.03).toFixed(3));
+  } else if ((sel !== null && sel < 70) || (imp !== null && imp < 70)) {
+    next = Math.max(1.0, +(current - 0.03).toFixed(3));
+  }
+  storeData.preferences.adaptiveBaselineScale = next;
+  return next;
+}

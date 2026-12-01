@@ -13,6 +13,7 @@ export const AGE_PROFILES = {
     subtitle: 'Missões curtas, guia amigável e ritmo gentil.',
     dailyLimitMin: 15,
     defaultDurationSec: 180,
+    allowedDurationsSec: [60, 180, 240],
     initialSpeed: 0.42,
     minSpeed: 0.30,
     maxSpeed: 1.05,
@@ -21,6 +22,7 @@ export const AGE_PROFILES = {
     minSpawnIntervalMs: 980,
     enableRuleSwitch: false,
     showReactionMs: false,
+    showDPrime: false,
     guideName: 'Luma',
     copy: {
       welcomeTitle: 'Olá, Explorador!',
@@ -30,6 +32,13 @@ export const AGE_PROFILES = {
       finishTitle: 'Mandou muito bem, Explorador!',
       finishSubtitle: 'Você praticou foco e calma nesta travessia hoje. Que tal beber água ou esticar os braços?',
       dailyTip: 'Dica fora da tela: escolha UMA brincadeira ou tarefa de cada vez.',
+      dailyTips: [
+        'Escolha UMA brincadeira ou tarefa curta de cada vez antes de começar outra.',
+        'Antes de abrir um caderno ou jogo, respire fundo 3 vezes bem devagar.',
+        'Deixe só o que você vai usar agora em cima da mesa.',
+        'Combinado Primeiro → Depois: faça 1 tarefa curta primeiro e depois curta sua pausa.',
+        'Beba um copo de água e estique os braços antes de mudar de atividade.',
+      ],
     },
   },
   teens: {
@@ -39,6 +48,7 @@ export const AGE_PROFILES = {
     subtitle: 'Desafios progressivos com troca de foco e perseguição ao Guardião.',
     dailyLimitMin: 20,
     defaultDurationSec: 240,
+    allowedDurationsSec: [60, 180, 240, 300],
     initialSpeed: 0.52,
     minSpeed: 0.36,
     maxSpeed: 1.32,
@@ -47,6 +57,7 @@ export const AGE_PROFILES = {
     minSpawnIntervalMs: 820,
     enableRuleSwitch: true,
     showReactionMs: true,
+    showDPrime: false,
     guideName: 'Vega',
     copy: {
       welcomeTitle: 'Pronto para a trilha?',
@@ -56,6 +67,13 @@ export const AGE_PROFILES = {
       finishTitle: 'Missão concluída!',
       finishSubtitle: 'Você manteve o ritmo mesmo na aceleração máxima. Ótimo treino de atenção.',
       dailyTip: 'Dica fora da tela: divida sua próxima tarefa em um primeiro passo de 5 minutos.',
+      dailyTips: [
+        'Divida uma tarefa difícil em um primeiro passo de apenas 5 minutos.',
+        'Deixe o celular virado para baixo enquanto faz 1 bloco curto de estudo.',
+        'Anote em 1 linha o que precisa fazer agora antes de começar.',
+        'Ao sentir agitação, faça 3 respirações lentas antes de responder ou clicar.',
+        'Feche abas extras e mantenha só a tarefa principal na tela.',
+      ],
     },
   },
   teens_plus: {
@@ -65,6 +83,7 @@ export const AGE_PROFILES = {
     subtitle: 'Maior autonomia, linguagem direta, desafios de flexibilidade e acompanhamento claro.',
     dailyLimitMin: 25,
     defaultDurationSec: 240,
+    allowedDurationsSec: [60, 180, 240, 300],
     initialSpeed: 0.6,
     minSpeed: 0.4,
     maxSpeed: 1.5,
@@ -84,6 +103,13 @@ export const AGE_PROFILES = {
       finishTitle: 'Etapa concluída',
       finishSubtitle: 'Bom controle de ritmo e atenção durante a sessão. Faça uma pausa breve antes de seguir.',
       dailyTip: 'Ponte prática: escolha 1 tarefa prioritária e defina um bloco curto de 10 minutos sem distrações.',
+      dailyTips: [
+        'Escolha 1 tarefa prioritária para os próximos 10 minutos sem alternar abas.',
+        'Silencie notificações por 15 minutos ao iniciar um bloco de estudo.',
+        'Defina o primeiro passo concreto (ex.: abrir o arquivo e escrever 3 linhas).',
+        'Faça uma pausa curta de 2 minutos longe da tela ao concluir um bloco.',
+        'Revise sua lista e reduza para no máximo 3 prioridades reais hoje.',
+      ],
     },
   },
   adults: {
@@ -93,6 +119,7 @@ export const AGE_PROFILES = {
     subtitle: 'Interface minimalista, Nave Limpa padrão, dupla tarefa adaptativa e métricas d\' explicadas.',
     dailyLimitMin: 25,
     defaultDurationSec: 240,
+    allowedDurationsSec: [60, 180, 240, 300],
     initialSpeed: 0.6,
     minSpeed: 0.4,
     maxSpeed: 1.5,
@@ -112,9 +139,29 @@ export const AGE_PROFILES = {
       finishTitle: 'Sessão finalizada',
       finishSubtitle: 'Atividade educacional registrada localmente. Recomenda-se uma pausa visual de 20 segundos.',
       dailyTip: 'Ponte para o cotidiano: anote agora a única tarefa prioritária dos próximos 15 minutos.',
+      dailyTips: [
+        'Escolha 1 entrega prioritária para os próximos 15 minutos com notificações silenciadas.',
+        'Quebre a próxima tarefa travada em uma ação de entrada de 2 minutos.',
+        'Antes de alternar de contexto, anote onde parou em 1 frase curta.',
+        'Use uma pausa breve sem telas entre blocos de foco para evitar fadiga.',
+        'Defina um combinado claro de início e fim antes de abrir mensagens ou e-mail.',
+      ],
     },
   },
 };
+
+export function pickDailyTip(profileId = 'kids', lastTipIndex = -1) {
+  const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
+  const list =
+    Array.isArray(profile.copy?.dailyTips) && profile.copy.dailyTips.length > 0
+      ? profile.copy.dailyTips
+      : [profile.copy?.dailyTip || 'Escolha uma pequena tarefa para fazer com calma agora.'];
+  if (list.length === 1) return { index: 0, text: list[0] };
+  const candidates = list
+    .map((text, index) => ({ index, text }))
+    .filter((c) => c.index !== lastTipIndex);
+  return candidates[Math.floor(Math.random() * candidates.length)] || { index: 0, text: list[0] };
+}
 
 /**
  * Símbolos com DUPLA CODIFICAÇÃO obrigatória (forma geométrica distinta + cor de alto contraste + padrão interno)

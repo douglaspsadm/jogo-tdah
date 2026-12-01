@@ -14,6 +14,9 @@ export function buildCelebrationViewModel({
   stageTitle = '',
   completedFully = true,
   unlockedItem = null,
+  bossCaptures = null,
+  isReplay = false,
+  metParticipationCriteria = true,
 }) {
   const worldNumber = getWorldNumberForStage(stage);
   const stageInWorld = ((Math.max(1, stage) - 1) % STAGES_PER_WORLD) + 1;
@@ -22,6 +25,7 @@ export function buildCelebrationViewModel({
   const nextWorldInfo = getWorldMeta(worldNumber + 1);
   const bossConfig = getBossSpriteConfig(worldNumber);
   const guardianSrc = bossConfig.portraitSrc || getGuardianPortraitSrc(bossConfig.key);
+  const reachedGuardian = bossCaptures === null ? true : Number(bossCaptures) > 0;
 
   // Tipo C — Sessão encerrada voluntariamente (sempre respeitoso, nunca fracasso)
   if (!completedFully) {
@@ -42,6 +46,23 @@ export function buildCelebrationViewModel({
     };
   }
 
+  // Encerramento acolhedor sem participação mínima (AFK) — sem punição, mantém etapa disponível
+  if (!metParticipationCriteria) {
+    return {
+      kind: 'voluntary',
+      pill: profileId === 'adults' ? 'Sessão sem interação' : 'Tudo bem pausar',
+      title: 'Sessão finalizada.',
+      subtitle:
+        'Parece que você precisou se afastar um pouco. Tudo bem — esta etapa continua pronta no mapa para quando quiser tentar de novo.',
+      meta: `${worldInfo.name} · Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
+      unlockText: null,
+      nextDestination: null,
+      guardianSrc: null,
+      guardianAlt: '',
+      primaryActionLabel: 'Ver resumo da sessão',
+    };
+  }
+
   // Tipo D — Experiência adulta (minimalista e informativa)
   if (profileId === 'adults') {
     return {
@@ -49,11 +70,14 @@ export function buildCelebrationViewModel({
       pill: isWorldComplete ? `Capítulo ${worldNumber} concluído` : 'Sessão finalizada',
       title: isWorldComplete ? `${worldInfo.name} concluído.` : 'Sessão finalizada.',
       subtitle: isWorldComplete
-        ? `Registro de atividade completo. Próximo capítulo disponível: ${nextWorldInfo.name}.`
+        ? isReplay
+          ? `Etapa final de ${worldInfo.name} concluída novamente. Registro salvo localmente.`
+          : `Registro de atividade completo. Próximo capítulo disponível: ${nextWorldInfo.name}.`
         : 'Registro de atividade disponível no resumo da sessão.',
       meta: `${worldInfo.name} · Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
       unlockText: unlockedItem ? `Desbloqueado: ${unlockedItem.label}` : null,
-      nextDestination: isWorldComplete ? `Próximo destino: ${nextWorldInfo.name}` : null,
+      nextDestination:
+        isWorldComplete && !isReplay ? `Próximo destino: ${nextWorldInfo.name}` : null,
       guardianSrc,
       guardianAlt: bossConfig.name,
       primaryActionLabel: 'Ver registro da sessão',
@@ -69,14 +93,18 @@ export function buildCelebrationViewModel({
       title: isTeenPlus
         ? `${worldInfo.name} concluído!`
         : `${worldInfo.name} voltou a brilhar!`,
-      subtitle: isTeenPlus
-        ? `Você concluiu as 5 etapas de ${worldInfo.name} e alcançou ${bossConfig.name}.`
-        : `Você completou as 5 fases deste capítulo e alcançou ${bossConfig.name}.`,
+      subtitle: reachedGuardian
+        ? isTeenPlus
+          ? `Você concluiu as 5 etapas de ${worldInfo.name} e alcançou ${bossConfig.name}.`
+          : `Você completou as 5 fases deste capítulo e alcançou ${bossConfig.name}.`
+        : `Você completou as 5 fases de ${worldInfo.name} com constância!`,
       meta: `Capítulo ${worldNumber} · ${worldInfo.name}`,
       unlockText: unlockedItem ? `Recompensa da expedição: ${unlockedItem.label}` : null,
-      nextDestination: isTeenPlus
-        ? `Próximo destino disponível: ${nextWorldInfo.name}.`
-        : `Uma nova expedição aguarda em ${nextWorldInfo.name}.`,
+      nextDestination: isReplay
+        ? `Capítulo concluído novamente em ${worldInfo.name}.`
+        : isTeenPlus
+          ? `Próximo destino disponível: ${nextWorldInfo.name}.`
+          : `Uma nova expedição aguarda em ${nextWorldInfo.name}.`,
       guardianSrc,
       guardianAlt: bossConfig.name,
       primaryActionLabel: 'Ver resumo da sessão',
@@ -89,9 +117,13 @@ export function buildCelebrationViewModel({
     kind: 'mission',
     pill: isTeenPlus ? 'Etapa concluída' : 'Missão concluída',
     title: isTeenPlus ? 'Etapa concluída!' : 'Você conseguiu!',
-    subtitle: isTeenPlus
-      ? `Guardião alcançado em ${worldInfo.name}. Próxima etapa disponível no mapa.`
-      : `Guardião alcançado! Mais uma etapa da sua expedição em ${worldInfo.name} concluída.`,
+    subtitle: reachedGuardian
+      ? isTeenPlus
+        ? `Guardião alcançado em ${worldInfo.name}. Próxima etapa disponível no mapa.`
+        : `Guardião alcançado! Mais uma etapa da sua expedição em ${worldInfo.name} concluída.`
+      : isTeenPlus
+        ? `Etapa concluída em ${worldInfo.name}. Próxima etapa disponível no mapa.`
+        : `Mais uma etapa da sua expedição em ${worldInfo.name} concluída com calma!`,
     meta: `Fase ${stage}${stageTitle ? ` — ${stageTitle}` : ''}`,
     unlockText: unlockedItem ? `Desbloqueado: ${unlockedItem.label}` : null,
     nextDestination: null,
