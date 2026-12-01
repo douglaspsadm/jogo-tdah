@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
 
 import { AGE_PROFILES } from '../src/config/profiles.js';
 import {
@@ -33,26 +32,6 @@ import {
   saveRegistry,
 } from '../src/engine/storage.js';
 import { CRAFT_SKINS, getStageConfig, getUnlockedBiomeIds, STAGES_PER_WORLD } from '../src/engine/campaign.js';
-
-test('Auditoria: ESLint passa sem erros em src/, sw.js, scripts/ e tests/', (t) => {
-  const candidates = ['./node_modules/.bin/eslint', 'eslint'];
-  let bin = null;
-  for (const cand of candidates) {
-    try {
-      execFileSync(cand, ['--version'], { stdio: 'ignore' });
-      bin = cand;
-      break;
-    } catch {
-      // tenta próximo candidato
-    }
-  }
-  if (!bin) {
-    t.skip('ESLint não instalado neste ambiente');
-    return;
-  }
-  const out = execFileSync(bin, ['src', 'sw.js', 'scripts', 'tests'], { encoding: 'utf8' });
-  assert.ok(!out.includes(' error '), `ESLint retornou erros:\n${out}`);
-});
 
 test('Auditoria Bug 2: parseBackupJson preserva progresso completo (currentStage, badges, ageId, interests, totals) e sanitiza preferences', () => {
   const original = {

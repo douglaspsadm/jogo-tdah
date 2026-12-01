@@ -10,15 +10,10 @@ async function run() {
   try {
     playwright = await import('playwright');
   } catch {
-    const strict = process.env.CI === 'true' || process.argv.includes('--strict');
-    const msg =
-      'Playwright (pacote npm) não está instalado neste ambiente. Para executar o E2E localmente, instale playwright ou execute via ambiente com Playwright disponível.';
-    if (strict) {
-      console.error(`ERRO (modo estrito/CI): ${msg}`);
-      process.exit(1);
-    }
-    console.warn(`AVISO: ${msg}`);
-    process.exit(0);
+    console.error(
+      'ERRO: Playwright (pacote npm) não está instalado neste ambiente. Execute `npm ci` e `npx playwright install chromium` antes de rodar `npm run test:e2e`.'
+    );
+    process.exit(1);
   }
 
   const server = createStaticServer();
