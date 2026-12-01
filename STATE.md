@@ -4,16 +4,16 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 + Ciclo Completo da Auditoria Técnica (Blocos 1 a 9) concluídos e validados** em `feat/desenvolvimento`.
+- **Marco atual:** **Etapas 0 a 14 + Auditoria Técnica (Blocos 1–9 anteriores + Rodada 2: Blocos 1, 3, 4 e 5) concluídos e validados** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v19` (precache atômico de 100% de `src/` + ícones/assets antes de `skipWaiting()`, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html`).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v21` (precache atômico de 100% de `src/` incluindo `memory-controller.js` e `game-renderer.js`, `event.waitUntil()` protegendo `cache.put()`, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html`).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte.
 
 ## Validações Executadas
 - `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`; `alert` e `confirm` removidos dos globals).
-- `npm test`: **105/105 testes passando** em 23 arquivos (zero falhas).
-- `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` + plano modular `E2E-01`..`E2E-06` e protocolo de benchmark em dispositivo real documentados em `docs/plano-de-validacao.md §19`.
+- `npm test`: **112/112 testes passando** em 23 arquivos (zero falhas).
+- `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (com falha estrita em `CI=true`/`--strict` quando `playwright` faltar) + plano modular `E2E-01`..`E2E-06` e protocolo de benchmark em dispositivo real documentados em `docs/plano-de-validacao.md §19`.
 
 ## Etapas Concluídas (0 a 14 + Auditoria Técnica Blocos 1–9)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
@@ -52,6 +52,14 @@
   - `sw.js v19` (precache atômico anti-*version-skew*, `isCacheableResponse` bloqueando 4xx/5xx/opacas) e CSP estrita em `scripts/serve.mjs` e `<meta http-equiv="Content-Security-Policy">` em `index.html`.
 - [x] **Auditoria Técnica — Bloco 9 (`[A-06]`, `[D-06]`, `[D-07]`, `[D-08]`, `[M-11]`, `[M-12]`, `[N-A06]`, `[N-M05]`):**
   - `eslint.config.mjs` sem `alert`/`confirm` nos globals; `README.md` e `docs/GDD-trilha-do-foco.md` alinhados ao enquadramento regulatório (ANVISA RDC 657/2022, CFP Res. 31/2022, LGPD Art. 14, ECA Digital) e às 4 faixas etárias vigentes; `docs/plano-de-validacao.md` atualizado com cenários `E2E-01`..`E2E-06` e protocolo de benchmark em hardware físico.
+- [x] **Auditoria Técnica Rodada 2 — Bloco 1 (`[C-01]`, `[A-01]`, `[A-02]`, `[M-01]`, `[M-08]`):**
+  - `markUserActivity()` em todos os meios de entrada (`game.js`), fallback `drawRoundedRect` sem `ctx.roundRect`, `maxSpecimenAdvanceRate`/`chaseSpawnFactor` por perfil em `profiles.js`, `getEffectiveSpeed()` 100% pura + `recordEffectiveSpeedPeak()` e eliminação de penalização dupla em `recordStimulusOutcome()`.
+- [x] **Auditoria Técnica Rodada 2 — Bloco 3 (`[A-04]`, `[M-03]`, `[M-04]`, `[M-05]`, `[M-06]`):**
+  - Recálculo seguro de `inert` e `getVisibleFocusables()` sem `offsetParent` em `a11y-modal.js`, fechamento de overlays em `onExitByScreen.game`, `chkTilt` sem race condition no iOS e ressincronização ao fechar Ajustes, `AudioContext.suspend()` ao mutar e proteção contra osciladores empilhados em `suspended`, `profile.showDPrime` em `renderSummary()`, remoção total de `.innerHTML` e inclusão de `d' Médio` em `printStats`.
+- [x] **Auditoria Técnica Rodada 2 — Bloco 4 (`[A-05]`, `[M-07]`, `[M-09]`, `[B-03]`, `[B-04]`):**
+  - `sw.js v20` com `event.waitUntil()` em `cache.put()` e auditoria de 100% dos `.js`/`.css` de `src/`, `#btn-start-mission` acima da dobra + `<details class="prep-customize-details">` no Mapa, consolidação de `.btn--sm`/`@media print`/`@media landscape` e `min-height: 44px` em `.toggle-chip`, rigor de `smoke-e2e.mjs` (`CI=true`/`--strict`) e `t.skip` no teste ESLint, e sincronização de `docs/GDD-trilha-do-foco.md §7`.
+- [x] **Auditoria Técnica Rodada 2 — Bloco 5 (Refatoração Pura):**
+  - Extração de `src/ui/memory-controller.js` (`createMemoryController`) de `src/main.js` e `src/engine/game-renderer.js` (`renderFrame`, `drawSpecimenShape`, `drawRoundedRect`, `drawBiomeCover`, `renderBiomeBackdrop`, `renderBoss`, `renderPlayer`) de `src/engine/game.js`, com reexportação retrocompatível de `drawSpecimenShape` e `sw.js v21`.
 
 ## Próximos Passos
 - Executar a suíte E2E (`E2E-01`..`E2E-06`) em ambiente com `playwright` instalado e o benchmark em hardware físico (Android de entrada + Safari iOS) conforme `docs/plano-de-validacao.md §19`.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v20';
+const CACHE_NAME = 'trilha-do-foco-v21';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './src/ui/progress-panel.js',
   './src/ui/screen-controller.js',
   './src/ui/mission-controller.js',
+  './src/ui/memory-controller.js',
   './src/config/worlds.js',
   './src/config/profiles.js',
   './src/data/curiosities.js',
@@ -19,6 +20,7 @@ const ASSETS = [
   './src/engine/celebration.js',
   './src/engine/crew.js',
   './src/engine/game.js',
+  './src/engine/game-renderer.js',
   './src/engine/memory.js',
   './src/engine/progress.js',
   './src/engine/sprites.js',
