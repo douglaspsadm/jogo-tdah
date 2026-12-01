@@ -1,4 +1,4 @@
-import { WORLDS } from '../config/worlds.js';
+import { getWorldByNumber, STAGES_PER_WORLD, WORLDS } from '../config/worlds.js';
 import { getStageConfig } from './campaign.js';
 
 /**
@@ -6,14 +6,7 @@ import { getStageConfig } from './campaign.js';
  * Sem vidas, sem punição, com navegação limpa (W3C COGA: 5 nós espaçados por Mundo).
  */
 
-export const STAGES_PER_WORLD = 5;
-
-const WORLD_THEMES = WORLDS.map((w) => ({
-  name: w.name,
-  biomeIndex: w.biomeIndex,
-  bg: w.bg,
-  accent: w.accent,
-}));
+export { STAGES_PER_WORLD };
 
 // Posições em caminho sinuoso estilo Overworld (x% e y% dentro do painel do mapa)
 const NODE_LAYOUT = [
@@ -30,16 +23,22 @@ export function getWorldNumberForStage(stage = 1) {
 
 export function getWorldMeta(worldNumber = 1) {
   const w = Math.max(1, Math.floor(Number(worldNumber) || 1));
-  if (w <= WORLD_THEMES.length) {
-    return { worldNumber: w, ...WORLD_THEMES[w - 1] };
+  const world = getWorldByNumber(w);
+  if (w <= WORLDS.length) {
+    return {
+      worldNumber: w,
+      name: world.name,
+      biomeIndex: world.biomeIndex,
+      bg: world.bg,
+      accent: world.accent,
+    };
   }
-  const theme = WORLD_THEMES[(w - 1) % WORLD_THEMES.length];
   return {
     worldNumber: w,
-    name: `Constelação ${w} · ${theme.name}`,
-    biomeIndex: theme.biomeIndex,
-    bg: theme.bg,
-    accent: theme.accent,
+    name: `Constelação ${w} · ${world.name}`,
+    biomeIndex: world.biomeIndex,
+    bg: world.bg,
+    accent: world.accent,
   };
 }
 

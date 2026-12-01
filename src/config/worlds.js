@@ -78,6 +78,9 @@ export const WORLDS = Object.freeze([
   },
 ]);
 
+export const STAGES_PER_WORLD = 5;
+export const BASE_CAMPAIGN_STAGES = WORLDS.length * STAGES_PER_WORLD;
+
 export function getWorldByNumber(worldNumber = 1) {
   const w = Math.max(1, Math.floor(Number(worldNumber) || 1));
   return WORLDS[(w - 1) % WORLDS.length];

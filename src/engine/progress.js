@@ -551,10 +551,7 @@ export function sanitizePreferences(raw) {
   } else if (typeof raw.selectedBiomeId === 'string' && VALID_BIOME_IDS.has(raw.selectedBiomeId)) {
     out.selectedBiomeId = raw.selectedBiomeId;
   }
-  if (
-    typeof raw.craftSkinId === 'string' &&
-    (VALID_CRAFT_IDS.has(raw.craftSkinId) || /^constellation_\d{1,3}$/.test(raw.craftSkinId))
-  ) {
+  if (typeof raw.craftSkinId === 'string' && VALID_CRAFT_IDS.has(raw.craftSkinId)) {
     out.craftSkinId = raw.craftSkinId;
   }
   if (typeof raw.pilotId === 'string' && VALID_PILOT_IDS.has(raw.pilotId)) {

@@ -1,4 +1,8 @@
-import { WORLDS } from '../config/worlds.js';
+import {
+  BASE_CAMPAIGN_STAGES,
+  getWorldByNumber,
+  STAGES_PER_WORLD,
+} from '../config/worlds.js';
 
 /**
  * Sistema de Fases Infinitas (Fase 1, 2, 3... ∞) com progressão gradual de mecânicas
@@ -10,7 +14,7 @@ import { WORLDS } from '../config/worlds.js';
  * Fase 4+: 2 a 3 trocas progressivas + aumento gradual de ritmo + desbloqueios infinitos.
  */
 
-export const STAGES_PER_WORLD = 5;
+export { STAGES_PER_WORLD };
 
 const CRAFT_SKIN_BASE = [
   {
@@ -74,13 +78,6 @@ const CRAFT_SKIN_BASE = [
     unlockedAtStage: 13,
   },
 ];
-
-const WORLD_DEFINITIONS = WORLDS.map((w) => ({
-  worldNumber: w.worldNumber,
-  worldName: w.name,
-  originalBiome: w.id,
-  guardianKey: w.guardianKey,
-}));
 
 // Arco pedagógico de 5 etapas por mundo (hipótese de UX alinhada à escada adaptativa 75%–85%)
 const STAGE_ARCHETYPES = [
@@ -402,9 +399,9 @@ export function didMeetStageCompletionCriteria(summary = {}, completedFully = fa
 
 export function getStageConfig(stageNumber = 1, profileId = null) {
   const stage = Math.max(1, Math.floor(Number(stageNumber) || 1));
-  const worldNumber = Math.floor((stage - 1) / 5) + 1;
-  const stageInWorld = ((stage - 1) % 5) + 1;
-  const worldDef = WORLD_DEFINITIONS[(worldNumber - 1) % WORLD_DEFINITIONS.length];
+  const worldNumber = Math.floor((stage - 1) / STAGES_PER_WORLD) + 1;
+  const stageInWorld = ((stage - 1) % STAGES_PER_WORLD) + 1;
+  const worldDef = getWorldByNumber(worldNumber);
   const archetype = STAGE_ARCHETYPES[stageInWorld - 1];
 
   let baseCfg;
@@ -413,14 +410,14 @@ export function getStageConfig(stageNumber = 1, profileId = null) {
       stage,
       worldNumber,
       stageInWorld,
-      worldName: worldDef.worldName,
-      originalBiome: worldDef.originalBiome,
+      worldName: worldDef.name,
+      originalBiome: worldDef.id,
       guardianKey: worldDef.guardianKey,
       gameplayGoal: archetype.gameplayGoal,
       ...FIXED_STAGES[stage],
     };
   } else {
-    const extra = stage - 20;
+    const extra = stage - BASE_CAMPAIGN_STAGES;
     const speedScale = INFINITE_SPEED_ARC[stageInWorld - 1];
     const ruleSwitches = INFINITE_SWITCH_ARC[stageInWorld - 1];
     const narrativeGoal = INFINITE_NARRATIVE_ARC[stageInWorld - 1];
@@ -430,12 +427,12 @@ export function getStageConfig(stageNumber = 1, profileId = null) {
       stage,
       worldNumber,
       stageInWorld,
-      worldName: `Constelação ${worldNumber} · ${worldDef.worldName}`,
-      originalBiome: worldDef.originalBiome,
+      worldName: `Constelação ${worldNumber} · ${worldDef.name}`,
+      originalBiome: worldDef.id,
       guardianKey: worldDef.guardianKey,
       narrativeGoal,
       gameplayGoal: archetype.gameplayGoal,
-      title: `Fase ${stage} · Constelação ${worldNumber} (${stageInWorld}/5)`,
+      title: `Fase ${stage} · Constelação ${worldNumber} (${stageInWorld}/${STAGES_PER_WORLD})`,
       description: `${archetype.gameplayGoal} (${ruleSwitches} ${ruleSwitches === 1 ? 'troca anunciada' : 'trocas anunciadas'}).`,
       ruleSwitches,
       speedScale,
