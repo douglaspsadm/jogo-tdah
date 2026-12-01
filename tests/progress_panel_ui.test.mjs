@@ -124,5 +124,49 @@ test('Etapa 13: renderProgressPanelView oculta TR e d\' para kids e oculta d\'/r
     assert.ok(adultNodes.progressHistory.textContent.includes('Nota pessoal: "Foco estável hoje."'));
     // Dados de sessão são inseridos via textContent (sem innerHTML inseguro no histórico)
     assert.equal(adultNodes.progressHistory.innerHTML, '');
+    // Cartão A4 inclui d' Médio para adults
+    assert.ok(adultNodes.printStats.textContent.includes("d' Médio"), 'printStats deve incluir d\' Médio para adults');
+    assert.ok(!kidsNodes.printStats.textContent.includes("d' Médio"), 'printStats não deve incluir d\' Médio para kids');
   });
+});
+
+test('Auditoria Bloco 3 ([A-04]): closeAccessibleModal fora de ordem preserva inert enquanto outro modal segue aberto', async () => {
+  const { openAccessibleModal, closeAccessibleModal } = await import('../src/ui/a11y-modal.js');
+  const topbar = { id: 'topbar', inert: false };
+  const app = { id: 'app', inert: false };
+  const modalA = { id: 'modal-a', hidden: true, inert: false, querySelector: () => null };
+  const modalB = { id: 'modal-b', hidden: true, inert: false, querySelector: () => null };
+
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    activeElement: null,
+    getElementById: (id) => (id === 'topbar' ? topbar : id === 'app' ? app : null),
+    querySelector: () => null,
+  };
+  try {
+    openAccessibleModal(modalA);
+    assert.equal(topbar.inert, true);
+    assert.equal(app.inert, true);
+    assert.equal(modalA.inert, false);
+
+    openAccessibleModal(modalB);
+    assert.equal(modalA.inert, true);
+    assert.equal(modalB.inert, false);
+
+    // Fecha modalB (topo) -> modalA volta a ficar ativo e topbar/app seguem inert
+    closeAccessibleModal(modalB);
+    assert.equal(modalA.inert, false);
+    assert.equal(topbar.inert, true);
+    assert.equal(app.inert, true);
+
+    // Reabre modalB e fecha modalA fora de ordem -> modalB permanece ativo (inert: false)
+    openAccessibleModal(modalB);
+    closeAccessibleModal(modalA);
+    assert.equal(modalB.inert, false);
+
+    // Fecha modalB -> limpa pilha
+    closeAccessibleModal(modalB);
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

@@ -220,7 +220,11 @@ const screenController = createScreenController({
   onBeforeNavigate: () => stopSpeaking(),
   onExitByScreen: {
     memory: () => cancelMemorySequence(),
-    game: () => missionController?.clearBreathTimer(),
+    game: () => {
+      missionController?.clearBreathTimer();
+      if (!el.overlayPause.hidden) closeModal(el.overlayPause);
+      if (!el.overlayRule.hidden) closeModal(el.overlayRule);
+    },
   },
 });
 
@@ -235,7 +239,7 @@ function renderCrewLists() {
   el.crewExistingWrap.hidden = list.length === 0;
   [el.crewListHome, el.crewListModal].forEach((container) => {
     if (!container) return;
-    container.innerHTML = '';
+    container.textContent = '';
     list.forEach((member) => {
       const prof = AGE_PROFILES[member.data.ageId] || AGE_PROFILES.kids;
       const isCurrent = appState.activeCrew && appState.activeCrew.id === member.id;
@@ -309,7 +313,7 @@ function renderCrewLists() {
 
 function renderPilotPickerHome() {
   if (!el.pilotPickerHome) return;
-  el.pilotPickerHome.innerHTML = '';
+  el.pilotPickerHome.textContent = '';
   PILOT_OPTIONS.forEach((opt) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -328,7 +332,7 @@ function renderPilotPickerHome() {
 function renderAgeSelector() {
   renderCrewLists();
   renderPilotPickerHome();
-  el.ageGrid.innerHTML = '';
+  el.ageGrid.textContent = '';
   Object.values(AGE_PROFILES).forEach((profile) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -416,7 +420,7 @@ el.btnSpeakSummaryCuriosity.addEventListener('click', () => {
 });
 
 function renderInterests() {
-  el.interestsGrid.innerHTML = '';
+  el.interestsGrid.textContent = '';
   INTEREST_TOPICS.forEach((topic) => {
     const active = appState.store.interests.includes(topic.id);
     const btn = document.createElement('button');
@@ -493,7 +497,7 @@ function renderWorldMap() {
     el.worldMapSvg.appendChild(line);
   }
 
-  el.worldMapNodes.innerHTML = '';
+  el.worldMapNodes.textContent = '';
   const avatarTarget = nodes.find((n) => n.stage === appState.selectedStage) || nodes[0];
 
   nodes.forEach((node) => {
@@ -561,7 +565,7 @@ function renderStagePrep() {
   el.btnStartMission.textContent = `▶ Jogar Fase ${stageCfg.stage} →`;
 
   const unlockedBiomes = custom.unlockedBiomes;
-  el.selectBiome.innerHTML = '';
+  el.selectBiome.textContent = '';
   BIOMES.forEach((b) => {
     const isUnlocked = unlockedBiomes.includes(b.id);
     const isOriginal = b.id === custom.originalBiome;
@@ -581,7 +585,7 @@ function renderStagePrep() {
   }
 
   const unlockedCrafts = custom.unlockedCrafts;
-  el.selectCraft.innerHTML = '';
+  el.selectCraft.textContent = '';
   CRAFT_SKINS.forEach((skin) => {
     const isUnlocked = unlockedCrafts.some((u) => u.id === skin.id);
     const opt = document.createElement('option');
@@ -595,7 +599,7 @@ function renderStagePrep() {
 
   const activePilotId = getActivePilotId();
   if (el.selectPilot) {
-    el.selectPilot.innerHTML = '';
+    el.selectPilot.textContent = '';
     PILOT_OPTIONS.forEach((optItem) => {
       const opt = document.createElement('option');
       opt.value = optItem.id;
@@ -606,7 +610,7 @@ function renderStagePrep() {
   }
 
   if (el.quickPilotChips) {
-    el.quickPilotChips.innerHTML = '';
+    el.quickPilotChips.textContent = '';
     PILOT_OPTIONS.forEach((optItem) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -625,7 +629,7 @@ function renderStagePrep() {
   // Seletor rápido de nave direto no mapa quando há > 1 nave desbloqueada (qualquer fase disponível)
   if (unlockedCrafts.length > 1) {
     el.quickCraftBar.hidden = false;
-    el.quickCraftChips.innerHTML = '';
+    el.quickCraftChips.textContent = '';
     unlockedCrafts.forEach((skin) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -655,7 +659,7 @@ function renderStagePrep() {
   if (el.quickBiomeBar && el.quickBiomeChips) {
     if (unlockedBiomes.length > 1) {
       el.quickBiomeBar.hidden = false;
-      el.quickBiomeChips.innerHTML = '';
+      el.quickBiomeChips.textContent = '';
       BIOMES.filter((b) => unlockedBiomes.includes(b.id)).forEach((b) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -910,11 +914,15 @@ el.btnOpenSettings.addEventListener('click', () => {
 
 if (el.chkTilt) {
   el.chkTilt.addEventListener('change', async () => {
-    if (!el.chkTilt.checked) return;
+    if (!el.chkTilt.checked) {
+      appState.store.preferences.tiltEnabled = false;
+      return;
+    }
     if (
       typeof DeviceOrientationEvent !== 'undefined' &&
       typeof DeviceOrientationEvent.requestPermission === 'function'
     ) {
+      el.chkTilt.disabled = true;
       try {
         const perm = await DeviceOrientationEvent.requestPermission();
         if (perm !== 'granted') {
@@ -922,7 +930,12 @@ if (el.chkTilt) {
         }
       } catch {
         el.chkTilt.checked = false;
+      } finally {
+        el.chkTilt.disabled = false;
+        appState.store.preferences.tiltEnabled = Boolean(el.chkTilt.checked);
       }
+    } else {
+      appState.store.preferences.tiltEnabled = Boolean(el.chkTilt.checked);
     }
   });
 }
@@ -955,6 +968,15 @@ el.btnCloseSettings.addEventListener('click', () => {
   persistRegistry();
   renderStagePrep();
   closeModal(el.modalSettings);
+  const activeScreen = screenController.getActiveScreen();
+  if (activeScreen === 'progress') {
+    renderProgressPanel();
+  } else if (activeScreen === 'summary') {
+    const pending = missionController?.getPendingSummaryState?.();
+    if (pending?.result) {
+      missionController.renderSummary(pending.result, pending.unlockedItem);
+    }
+  }
 });
 
 if (el.btnRestoreOriginalBiome) {
@@ -1251,7 +1273,7 @@ function openMemoryMode() {
   el.btnMemoryPlay.disabled = false;
   el.btnMemoryPlay.textContent = 'Ver sequência';
 
-  el.memoryStage.innerHTML = '';
+  el.memoryStage.textContent = '';
   memoryTiles.clear();
   SPECIMENS.forEach((spec) => {
     const btn = document.createElement('button');

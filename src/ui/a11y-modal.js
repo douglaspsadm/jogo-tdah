@@ -22,9 +22,21 @@ function getTopModalEntry() {
 
 function getVisibleFocusables(container) {
   if (!container || typeof container.querySelectorAll !== 'function') return [];
-  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-    (node) => !node.hidden && node.offsetParent !== null
-  );
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((node) => {
+    if (node.hidden) return false;
+    if (typeof node.closest === 'function' && node.closest('[hidden]')) return false;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      try {
+        const style = window.getComputedStyle(node);
+        if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+          return false;
+        }
+      } catch {
+        // Ambiente sem CSSOM completo
+      }
+    }
+    return true;
+  });
 }
 
 function handleFocusTrapKeyDown(e) {
@@ -102,9 +114,19 @@ export function closeAccessibleModal(modalNode) {
   const idx = modalStack.findIndex((entry) => entry.modalNode === modalNode);
   if (idx >= 0) {
     const [removed] = modalStack.splice(idx, 1);
-    removed.inertTargets.forEach((node) => {
-      node.inert = false;
+    const stillInert = new Set();
+    modalStack.forEach((entry) => {
+      entry.inertTargets.forEach((node) => stillInert.add(node));
     });
+    removed.inertTargets.forEach((node) => {
+      if (!stillInert.has(node)) {
+        node.inert = false;
+      }
+    });
+    const newTop = getTopModalEntry();
+    if (newTop?.modalNode) {
+      newTop.modalNode.inert = false;
+    }
     if (modalStack.length === 0 && typeof window !== 'undefined') {
       window.removeEventListener('keydown', handleFocusTrapKeyDown, true);
     }

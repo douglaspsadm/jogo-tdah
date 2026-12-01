@@ -38,21 +38,25 @@ export class GentleAudio {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (
+      this.muted &&
+      this.ctx &&
+      this.ctx.state === 'running' &&
+      typeof this.ctx.suspend === 'function'
+    ) {
+      try {
+        const res = this.ctx.suspend();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {});
+        }
+      } catch {
+        // Ignora falha pontual de suspend
+      }
+    }
   }
 
-  playTone(freq, durationSec = 0.12, volume = 0.08, type = 'sine', delaySec = 0) {
-    if (
-      !Number.isFinite(freq) ||
-      freq <= 0 ||
-      !Number.isFinite(durationSec) ||
-      durationSec <= 0 ||
-      !Number.isFinite(volume) ||
-      volume <= 0
-    ) {
-      return;
-    }
-    const ctx = this.ensureContext();
-    if (!ctx || ctx.state === 'closed') return;
+  scheduleTone(ctx, freq, durationSec, volume, type, delaySec) {
+    if (this.muted || !ctx || ctx.state !== 'running') return;
     try {
       const startAt = ctx.currentTime + Math.max(0, Number.isFinite(delaySec) ? delaySec : 0);
       const osc = ctx.createOscillator();
@@ -80,6 +84,40 @@ export class GentleAudio {
     } catch {
       // Ignora falha pontual de agendamento em Web Audio restrito
     }
+  }
+
+  playTone(freq, durationSec = 0.12, volume = 0.08, type = 'sine', delaySec = 0) {
+    if (
+      !Number.isFinite(freq) ||
+      freq <= 0 ||
+      !Number.isFinite(durationSec) ||
+      durationSec <= 0 ||
+      !Number.isFinite(volume) ||
+      volume <= 0
+    ) {
+      return;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state === 'closed') return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      const requestedAt = Date.now();
+      try {
+        const res = typeof ctx.resume === 'function' ? ctx.resume() : null;
+        if (res && typeof res.then === 'function') {
+          res
+            .then(() => {
+              if (!this.muted && ctx.state === 'running' && Date.now() - requestedAt < 250) {
+                this.scheduleTone(ctx, freq, durationSec, volume, type, delaySec);
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // iOS/autoplay pode rejeitar resume
+      }
+      return;
+    }
+    this.scheduleTone(ctx, freq, durationSec, volume, type, delaySec);
   }
 
   playZoneHit() {

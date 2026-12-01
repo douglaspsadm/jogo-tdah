@@ -149,10 +149,25 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
   kpis.forEach((k) => nodes.progressKpis.appendChild(buildMetricCardNode(k)));
 
   // Gráfico histórico (3 séries: atenção seletiva, rejeição de distratores, navegação)
-  nodes.progressChart.innerHTML = buildProgressSvg(agg.trendPoints, {
+  const svgMarkup = buildProgressSvg(agg.trendPoints, {
     isAdult,
     showNavigation: true,
   });
+  nodes.progressChart.textContent = '';
+  const ParserCtor = typeof window !== 'undefined' ? window.DOMParser : null;
+  if (typeof ParserCtor === 'function') {
+    const parsed = new ParserCtor().parseFromString(svgMarkup, 'text/html');
+    Array.from(parsed.body.childNodes).forEach((child) => {
+      const imported =
+        typeof document.importNode === 'function' ? document.importNode(child, true) : child;
+      nodes.progressChart.appendChild(imported);
+    });
+  } else {
+    const fallbackEl = document.createElement('div');
+    fallbackEl.className = 'chart-fallback';
+    fallbackEl.textContent = svgMarkup;
+    nodes.progressChart.appendChild(fallbackEl);
+  }
 
   // Histórico detalhado de sessões com n/N, duração, fase, bioma, RT±var e d'
   nodes.progressHistory.textContent = '';
@@ -214,7 +229,14 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
   const aliasPart = crewAlias ? `Tripulante: ${crewAlias} · ` : '';
   nodes.printMeta.textContent = `${aliasPart}Perfil: ${profile.label} (${profile.badge}) · Gerado em ${new Date().toLocaleDateString('pt-BR')} · Uso educacional local`;
   nodes.printStats.textContent = '';
-  kpis.slice(0, 4).forEach((k) => {
+  const printKpis = kpis.slice(0, 4);
+  if (profile.showDPrime && agg.avgDPrime !== null) {
+    const dPrimeKpi = kpis.find((k) => k.label === "d' Médio");
+    if (dPrimeKpi && !printKpis.includes(dPrimeKpi)) {
+      printKpis.push(dPrimeKpi);
+    }
+  }
+  printKpis.forEach((k) => {
     const box = document.createElement('div');
     box.className = 'print-stat-box';
     const strong = document.createElement('strong');

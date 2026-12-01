@@ -97,3 +97,56 @@ test('Etapa 13: GentleAudio e TTS têm fallback seguro sem window/AudioContext/s
   assert.equal(speakPtBr('Olá'), false);
   assert.doesNotThrow(() => stopSpeaking());
 });
+
+test('Auditoria Bloco 3 ([M-04]): setMuted(true) suspende AudioContext ativo e playTone não empilha osciladores em suspended', () => {
+  let suspendCalls = 0;
+  let oscCalls = 0;
+  let resumeCalls = 0;
+
+  const runningCtx = {
+    state: 'running',
+    currentTime: 1,
+    destination: {},
+    suspend: () => {
+      suspendCalls += 1;
+      runningCtx.state = 'suspended';
+      return Promise.resolve();
+    },
+    resume: () => {
+      resumeCalls += 1;
+      // Permanece preso em suspended (ex.: sem gesto do usuário no iOS)
+      return new Promise(() => {});
+    },
+    createOscillator: () => {
+      oscCalls += 1;
+      return {
+        type: 'sine',
+        frequency: { setValueAtTime: () => {} },
+        connect: () => {},
+        disconnect: () => {},
+        start: () => {},
+        stop: () => {},
+        onended: null,
+      };
+    },
+    createGain: () => ({
+      gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+      connect: () => {},
+      disconnect: () => {},
+    }),
+  };
+
+  const g = new GentleAudio();
+  g.ctx = runningCtx;
+
+  g.setMuted(true);
+  assert.equal(suspendCalls, 1, 'setMuted(true) deve chamar ctx.suspend() quando running');
+  assert.equal(runningCtx.state, 'suspended');
+
+  // Reativa áudio com contexto ainda preso em suspended
+  g.setMuted(false);
+  g.playZoneHit();
+  g.playTargetHit();
+  assert.ok(resumeCalls >= 1, 'Deve tentar retomar AudioContext suspenso');
+  assert.equal(oscCalls, 0, 'Não deve empilhar osciladores síncronos em contexto preso em suspended');
+});

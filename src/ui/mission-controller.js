@@ -77,7 +77,7 @@ export function createMissionController({
   function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
     el.ruleTitle.textContent = title;
     el.ruleSubtitle.textContent = subtitle;
-    el.ruleSpecimens.innerHTML = '';
+    el.ruleSpecimens.textContent = '';
 
     SPECIMENS.forEach((spec, idx) => {
       const isTarget = spec.id === targetSpecimen.id;
@@ -283,7 +283,7 @@ export function createMissionController({
           : 'Tempo médio de resposta ao alvo';
       cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação', sub: rtSub });
     }
-    if (appState.currentProfile.id === 'adults' && s.dPrime !== null) {
+    if (appState.currentProfile.showDPrime && s.dPrime !== null) {
       cards.push({
         val: `${s.dPrime.toFixed(2)}`,
         label: "Discriminação (d')",
@@ -291,7 +291,7 @@ export function createMissionController({
       });
     }
 
-    el.summaryMetrics.innerHTML = '';
+    el.summaryMetrics.textContent = '';
     cards.forEach((c) => el.summaryMetrics.appendChild(buildMetricCardNode(c)));
 
     if (el.summaryReflectionBox) {
