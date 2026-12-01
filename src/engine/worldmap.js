@@ -1,3 +1,4 @@
+import { WORLDS } from '../config/worlds.js';
 import { getStageConfig } from './campaign.js';
 
 /**
@@ -7,12 +8,12 @@ import { getStageConfig } from './campaign.js';
 
 export const STAGES_PER_WORLD = 5;
 
-const WORLD_THEMES = [
-  { name: 'Vale dos Vagalumes', biomeIndex: 0, bg: 'linear-gradient(135deg, #0F172A, #0E7490)', accent: '#2DD4BF' },
-  { name: 'Ilhas das Nuvens', biomeIndex: 1, bg: 'linear-gradient(135deg, #1E1B4B, #4338CA)', accent: '#818CF8' },
-  { name: 'Bosque dos Ventos', biomeIndex: 2, bg: 'linear-gradient(135deg, #064E3B, #0D9488)', accent: '#4ADE80' },
-  { name: 'Nebulosa Calma', biomeIndex: 3, bg: 'linear-gradient(135deg, #2E1065, #6D28D9)', accent: '#F472B6' },
-];
+const WORLD_THEMES = WORLDS.map((w) => ({
+  name: w.name,
+  biomeIndex: w.biomeIndex,
+  bg: w.bg,
+  accent: w.accent,
+}));
 
 // Posições em caminho sinuoso estilo Overworld (x% e y% dentro do painel do mapa)
 const NODE_LAYOUT = [

@@ -1,11 +1,12 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PORT = Number(process.env.PORT || 4173);
 
-const MIME = {
+export const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
@@ -18,29 +19,51 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-const server = http.createServer((req, res) => {
-  const cleanUrl = (req.url || '/').split('?')[0];
-  const relPath = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
-  const fullPath = path.resolve(ROOT, relPath);
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
 
-  if (fullPath !== ROOT && !fullPath.startsWith(ROOT + path.sep)) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  fs.readFile(fullPath, (err, data) => {
-    if (err) {
-      res.writeHead(404);
-      res.end('Not found');
+export function createStaticServer(rootDir = ROOT) {
+  const resolvedRoot = path.resolve(rootDir);
+  return http.createServer((req, res) => {
+    const cleanUrl = (req.url || '/').split('?')[0];
+    let decodedUrl = cleanUrl;
+    try {
+      decodedUrl = decodeURIComponent(cleanUrl);
+    } catch {
+      res.writeHead(400, SECURITY_HEADERS);
+      res.end('Bad Request');
       return;
     }
-    const ext = path.extname(fullPath);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-    res.end(data);
-  });
-});
+    const relPath = decodedUrl === '/' ? 'index.html' : decodedUrl.replace(/^\/+/, '');
+    const fullPath = path.resolve(resolvedRoot, relPath);
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Trilha do Foco disponível em http://127.0.0.1:${PORT}`);
-});
+    if (fullPath !== resolvedRoot && !fullPath.startsWith(resolvedRoot + path.sep)) {
+      res.writeHead(403, SECURITY_HEADERS);
+      res.end('Forbidden');
+      return;
+    }
+
+    fs.readFile(fullPath, (err, data) => {
+      if (err) {
+        res.writeHead(404, SECURITY_HEADERS);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(fullPath);
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+      });
+      res.end(data);
+    });
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const server = createStaticServer(ROOT);
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log(`Trilha do Foco disponível em http://127.0.0.1:${PORT}`);
+  });
+}

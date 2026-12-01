@@ -1,9 +1,11 @@
 import {
+  CRAFT_SKINS,
   getStageConfig,
   getUnlockedBiomeIds,
   getUnlockedCraftSkins,
   STAGES_PER_WORLD,
 } from './campaign.js';
+import { INTEREST_TOPICS } from '../data/curiosities.js';
 import { getWorldNumberForStage } from './worldmap.js';
 
 /**
@@ -309,9 +311,10 @@ export function buildProgressSvg(trendPoints, options = {}) {
       ? '<span><i class="dot dot--purple"></i> Navegação (%)</span>'
       : '';
 
+  const safeSummary = escapeXml(lastSummary || 'sem valores numéricos');
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="progress-svg" role="img" aria-label="Gráfico histórico de atenção seletiva, rejeição de distratores e navegação. Última sessão: ${lastSummary || 'sem valores numéricos'}.">
-      <title>Evolução das últimas sessões (${lastSummary || 'sem valores numéricos'})</title>
+    <svg viewBox="0 0 ${w} ${h}" class="progress-svg" role="img" aria-label="Gráfico histórico de atenção seletiva, rejeição de distratores e navegação. Última sessão: ${safeSummary}.">
+      <title>Evolução das últimas sessões (${safeSummary})</title>
       <rect x="${padX}" y="${bandTop}" width="${usableW}" height="${bandH}" fill="rgba(52, 211, 153, 0.12)" />
       <text x="4" y="${(Number(bandTop) + 8).toFixed(1)}" fill="#64748B" font-size="9">85%</text>
       <line x1="${padX}" y1="${padY + usableH}" x2="${padX + usableW}" y2="${padY + usableH}" stroke="#334155" stroke-width="1" />
@@ -329,6 +332,15 @@ export function buildProgressSvg(trendPoints, options = {}) {
       A faixa 75–85% indica apenas a zona em que o motor ajusta automaticamente o ritmo do jogo — não é uma meta normativa universal para todas as métricas.
     </p>
   `;
+}
+
+function escapeXml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function sanitizeNullableNumber(val, min = -Infinity, max = Infinity) {
@@ -381,6 +393,9 @@ const VALID_AGE_IDS = new Set(['kids', 'teens', 'teens_plus', 'adults']);
 const VALID_BIOME_IDS = new Set(['river', 'clouds', 'forest', 'nebula']);
 const VALID_PILOT_IDS = new Set(['raposa', 'golfinho', 'coruja', 'none']);
 const VALID_DURATIONS = new Set([60, 180, 240, 300]);
+const VALID_CRAFT_IDS = new Set(CRAFT_SKINS.map((c) => c.id));
+const VALID_INTEREST_IDS = new Set(INTEREST_TOPICS.map((t) => t.id));
+const ISO_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function sanitizePreferences(raw) {
   if (!raw || typeof raw !== 'object') return {};
@@ -396,7 +411,10 @@ function sanitizePreferences(raw) {
   } else if (typeof raw.selectedBiomeId === 'string' && VALID_BIOME_IDS.has(raw.selectedBiomeId)) {
     out.selectedBiomeId = raw.selectedBiomeId;
   }
-  if (typeof raw.craftSkinId === 'string' && /^[a-z0-9_-]{1,32}$/i.test(raw.craftSkinId)) {
+  if (
+    typeof raw.craftSkinId === 'string' &&
+    (VALID_CRAFT_IDS.has(raw.craftSkinId) || /^constellation_\d{1,3}$/.test(raw.craftSkinId))
+  ) {
     out.craftSkinId = raw.craftSkinId;
   }
   if (typeof raw.pilotId === 'string' && VALID_PILOT_IDS.has(raw.pilotId)) {
@@ -411,14 +429,14 @@ function sanitizePreferences(raw) {
   return out;
 }
 
-function sanitizeStringArray(raw, maxItems = 50, maxLen = 64) {
+function sanitizeStringArray(raw, maxItems = 50, maxLen = 64, allowedSet = null) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
   const out = [];
   for (const item of raw) {
     if (typeof item !== 'string') continue;
     const clean = item.trim().slice(0, maxLen);
-    if (clean && !seen.has(clean)) {
+    if (clean && !seen.has(clean) && (!allowedSet || allowedSet.has(clean))) {
       seen.add(clean);
       out.push(clean);
       if (out.length >= maxItems) break;
@@ -435,14 +453,21 @@ export function parseBackupJson(rawText) {
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('Arquivo de backup inválido.');
   }
-  const safeDaily = {};
+  const safeDailyMap = Object.create(null);
   if (parsed.dailySeconds && typeof parsed.dailySeconds === 'object') {
     for (const [k, v] of Object.entries(parsed.dailySeconds)) {
-      if (typeof k === 'string' && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-        safeDaily[k.slice(0, 20)] = Math.round(v);
+      if (
+        typeof k === 'string' &&
+        ISO_DATE_KEY_RE.test(k) &&
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        v >= 0
+      ) {
+        safeDailyMap[k] = Math.round(v);
       }
     }
   }
+  const safeDaily = { ...safeDailyMap };
   const sessions = Array.isArray(parsed.sessions)
     ? parsed.sessions.slice(0, 40).map(sanitizeSessionRecord).filter(Boolean)
     : [];
@@ -469,7 +494,7 @@ export function parseBackupJson(rawText) {
     selectedAge: typeof parsed.selectedAge === 'string' ? parsed.selectedAge.slice(0, 24) : ageId,
     currentStage,
     badges: sanitizeStringArray(parsed.badges, 80, 64),
-    interests: sanitizeStringArray(parsed.interests, 20, 32),
+    interests: sanitizeStringArray(parsed.interests, 20, 32, VALID_INTEREST_IDS),
     seenCuriosities: sanitizeStringArray(parsed.seenCuriosities, 200, 64),
     preferences: sanitizePreferences(parsed.preferences),
     totals,

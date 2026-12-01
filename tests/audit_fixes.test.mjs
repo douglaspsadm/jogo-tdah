@@ -49,7 +49,7 @@ test('Auditoria Bug 2: parseBackupJson preserva progresso completo (currentStage
     ageConfirmed: true,
     currentStage: 12,
     badges: ['Explorador do Vale', 'Guardião das Nuvens'],
-    interests: ['space', 'science'],
+    interests: ['space', 'animals'],
     seenCuriosities: ['cur-1'],
     preferences: {
       lowStim: true,
@@ -69,7 +69,7 @@ test('Auditoria Bug 2: parseBackupJson preserva progresso completo (currentStage
   assert.equal(restored.currentStage, 12);
   assert.equal(restored.ageId, 'adults');
   assert.deepEqual(restored.badges, ['Explorador do Vale', 'Guardião das Nuvens']);
-  assert.deepEqual(restored.interests, ['space', 'science']);
+  assert.deepEqual(restored.interests, ['space', 'animals']);
   assert.equal(restored.preferences.lowStim, true);
   assert.equal(restored.preferences.durationSec, 240);
   assert.equal(restored.preferences.dailyLimitMin, 20);

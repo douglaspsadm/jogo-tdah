@@ -247,26 +247,54 @@ function applyPixelFilterToContext(octx, w, h, { hueDeg = 0, sat = 1, bri = 1 })
   octx.putImageData(imgData, 0, 0);
 }
 
+const MAX_TINTED_CACHE_ENTRIES = 16;
+const MAX_GRAYSCALE_WIDTH = 960;
+
+function getTintedCache(key) {
+  if (!tintedCache.has(key)) return undefined;
+  const val = tintedCache.get(key);
+  tintedCache.delete(key);
+  tintedCache.set(key, val);
+  return val;
+}
+
+function setTintedCache(key, canvas) {
+  if (tintedCache.has(key)) {
+    tintedCache.delete(key);
+  }
+  tintedCache.set(key, canvas);
+  while (tintedCache.size > MAX_TINTED_CACHE_ENTRIES) {
+    const oldestKey = tintedCache.keys().next().value;
+    const evicted = tintedCache.get(oldestKey);
+    tintedCache.delete(oldestKey);
+    if (evicted && typeof evicted === 'object') {
+      evicted.width = 0;
+      evicted.height = 0;
+    }
+  }
+}
+
 /**
- * Pré-renderiza e cacheia uma versão em escala de cinza suave do cenário do bioma,
- * evitando `ctx.filter` por frame e garantindo 100% de compatibilidade com Safari/iOS.
+ * Pré-renderiza e cacheia uma versão em escala de cinza suave do cenário do bioma
+ * em largura máxima de 960px, evitando `ctx.filter` por frame e jank em Android de entrada.
  */
 export function getBiomeBackgroundGrayscaleDrawable(biomeId) {
   if (!biomeId || typeof document === 'undefined') return null;
   const cacheKey = `biome-gray::${biomeId}`;
-  const cached = tintedCache.get(cacheKey);
+  const cached = getTintedCache(cacheKey);
   if (cached) return cached;
 
   const img = getBiomeBackgroundDrawable(biomeId);
   if (!img) return null;
 
+  const scale = img.naturalWidth > MAX_GRAYSCALE_WIDTH ? MAX_GRAYSCALE_WIDTH / img.naturalWidth : 1;
   const offscreen = document.createElement('canvas');
-  offscreen.width = img.naturalWidth;
-  offscreen.height = img.naturalHeight;
+  offscreen.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  offscreen.height = Math.max(1, Math.round(img.naturalHeight * scale));
   const octx = offscreen.getContext('2d');
   if (!octx) return img;
 
-  octx.drawImage(img, 0, 0);
+  octx.drawImage(img, 0, 0, offscreen.width, offscreen.height);
   try {
     applyPixelFilterToContext(octx, offscreen.width, offscreen.height, {
       hueDeg: 0,
@@ -276,8 +304,21 @@ export function getBiomeBackgroundGrayscaleDrawable(biomeId) {
   } catch {
     // Fallback seguro caso getImageData não esteja disponível
   }
-  tintedCache.set(cacheKey, offscreen);
+  setTintedCache(cacheKey, offscreen);
   return offscreen;
+}
+
+/**
+ * Pré-aquece a versão em escala de cinza do bioma ativo fora do loop crítico de renderização.
+ */
+export function prewarmBiomeGrayscale(biomeId) {
+  if (!biomeId || typeof document === 'undefined') return;
+  const run = () => getBiomeBackgroundGrayscaleDrawable(biomeId);
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 600 });
+  } else {
+    setTimeout(run, 60);
+  }
 }
 
 /**
@@ -295,7 +336,7 @@ export function getSpriteDrawable(key, filterCss = 'none', cacheTag = 'base') {
   }
 
   const cacheKey = `${key}::${cacheTag}`;
-  const cached = tintedCache.get(cacheKey);
+  const cached = getTintedCache(cacheKey);
   if (cached) return cached;
 
   const offscreen = document.createElement('canvas');
@@ -311,6 +352,6 @@ export function getSpriteDrawable(key, filterCss = 'none', cacheTag = 'base') {
   } catch {
     // Fallback seguro se getImageData não estiver disponível
   }
-  tintedCache.set(cacheKey, offscreen);
+  setTintedCache(cacheKey, offscreen);
   return offscreen;
 }

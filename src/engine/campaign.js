@@ -1,3 +1,5 @@
+import { WORLDS } from '../config/worlds.js';
+
 /**
  * Sistema de Fases Infinitas (Fase 1, 2, 3... ∞) com progressão gradual de mecânicas
  * e desbloqueios criativos transparentes (zero loot boxes, zero dark patterns).
@@ -73,32 +75,12 @@ const CRAFT_SKIN_BASE = [
   },
 ];
 
-const WORLD_DEFINITIONS = [
-  {
-    worldNumber: 1,
-    worldName: 'Vale dos Vagalumes',
-    originalBiome: 'river',
-    guardianKey: 'boss-vagalume',
-  },
-  {
-    worldNumber: 2,
-    worldName: 'Ilhas das Nuvens',
-    originalBiome: 'clouds',
-    guardianKey: 'boss-manta',
-  },
-  {
-    worldNumber: 3,
-    worldName: 'Bosque dos Ventos',
-    originalBiome: 'forest',
-    guardianKey: 'boss-forest',
-  },
-  {
-    worldNumber: 4,
-    worldName: 'Nebulosa Calma',
-    originalBiome: 'nebula',
-    guardianKey: 'boss-prisma',
-  },
-];
+const WORLD_DEFINITIONS = WORLDS.map((w) => ({
+  worldNumber: w.worldNumber,
+  worldName: w.name,
+  originalBiome: w.id,
+  guardianKey: w.guardianKey,
+}));
 
 // Arco pedagógico de 5 etapas por mundo (hipótese de UX alinhada à escada adaptativa 75%–85%)
 const STAGE_ARCHETYPES = [

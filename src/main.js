@@ -47,6 +47,7 @@ import {
   getWorldNumberForStage,
 } from './engine/worldmap.js';
 import { buildMetricCardNode, renderProgressPanelView } from './ui/progress-panel.js';
+import { closeAccessibleModal, openAccessibleModal, showToast } from './ui/a11y-modal.js';
 
 preloadSprites();
 
@@ -71,8 +72,9 @@ function saveStore() {
   const res = saveRegistry(registry);
   if (res && !res.ok && !quotaWarned) {
     quotaWarned = true;
-    alert(
-      'Aviso: o armazenamento local deste navegador está cheio. Exporte um backup em Evolução ou remova um tripulante antigo para não perder seu progresso.'
+    showToast(
+      'Aviso: o armazenamento local deste navegador está cheio. Exporte um backup em Evolução ou remova um tripulante antigo para não perder seu progresso.',
+      { type: 'alert', durationMs: 8000 }
     );
   }
 }
@@ -240,24 +242,11 @@ function showScreen(name) {
 }
 
 function openModal(modalNode, focusTarget = null) {
-  if (!modalNode) return;
-  lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  modalNode.hidden = false;
-  const target =
-    focusTarget ||
-    modalNode.querySelector('button:not([disabled]), select:not([disabled]), input:not([disabled])');
-  if (target && typeof target.focus === 'function') {
-    target.focus();
-  }
+  openAccessibleModal(modalNode, focusTarget);
 }
 
 function closeModal(modalNode) {
-  if (!modalNode) return;
-  modalNode.hidden = true;
-  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
-    lastFocusedBeforeModal.focus();
-  }
-  lastFocusedBeforeModal = null;
+  closeAccessibleModal(modalNode);
 }
 
 function isAnyModalOpen() {
@@ -374,11 +363,16 @@ function renderAgeSelector() {
     btn.className = 'age-card';
     btn.dataset.ageId = profile.id;
     btn.setAttribute('aria-pressed', String(pendingAgeId === profile.id));
-    btn.innerHTML = `
-      <span class="age-card__badge">${profile.badge}</span>
-      <span class="age-card__label">${profile.label}</span>
-      <span class="age-card__desc">${profile.subtitle}</span>
-    `;
+    const badgeSpan = document.createElement('span');
+    badgeSpan.className = 'age-card__badge';
+    badgeSpan.textContent = profile.badge;
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'age-card__label';
+    labelSpan.textContent = profile.label;
+    const descSpan = document.createElement('span');
+    descSpan.className = 'age-card__desc';
+    descSpan.textContent = profile.subtitle;
+    btn.append(badgeSpan, labelSpan, descSpan);
     btn.addEventListener('click', () => {
       pendingAgeId = profile.id;
       el.ageGrid.querySelectorAll('.age-card').forEach((card) => {
@@ -509,20 +503,23 @@ function renderWorldMap() {
   el.btnWorldPrev.disabled = viewedWorld <= 1;
   el.btnWorldNext.disabled = viewedWorld >= maxWorld;
 
-  const segments = [];
+  el.worldMapSvg.textContent = '';
+  const svgNs = 'http://www.w3.org/2000/svg';
   for (let i = 0; i < nodes.length - 1; i += 1) {
     const a = nodes[i];
     const b = nodes[i + 1];
     const unlockedEdge = b.status !== 'locked';
-    segments.push(
-      `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${
-        unlockedEdge ? worldMeta.accent : 'rgba(148, 163, 184, 0.45)'
-      }" stroke-width="${unlockedEdge ? '3.2' : '2.2'}" stroke-dasharray="${
-        unlockedEdge ? '0' : '4 3'
-      }" stroke-linecap="round" />`
-    );
+    const line = document.createElementNS(svgNs, 'line');
+    line.setAttribute('x1', String(a.x));
+    line.setAttribute('y1', String(a.y));
+    line.setAttribute('x2', String(b.x));
+    line.setAttribute('y2', String(b.y));
+    line.setAttribute('stroke', unlockedEdge ? worldMeta.accent : 'rgba(148, 163, 184, 0.45)');
+    line.setAttribute('stroke-width', unlockedEdge ? '3.2' : '2.2');
+    line.setAttribute('stroke-dasharray', unlockedEdge ? '0' : '4 3');
+    line.setAttribute('stroke-linecap', 'round');
+    el.worldMapSvg.appendChild(line);
   }
-  el.worldMapSvg.innerHTML = segments.join('');
 
   el.worldMapNodes.innerHTML = '';
   const avatarTarget = nodes.find((n) => n.stage === selectedStage) || nodes[0];
@@ -532,6 +529,9 @@ function renderWorldMap() {
     btn.type = 'button';
     const isSelected = node.stage === selectedStage;
     btn.className = `map-node map-node--${node.status}${isSelected ? ' map-node--selected' : ''}`;
+    if (isSelected) {
+      btn.setAttribute('aria-current', 'step');
+    }
     btn.style.left = `${node.x}%`;
     btn.style.top = `${node.y}%`;
     btn.disabled = node.status === 'locked';
@@ -804,7 +804,7 @@ function createAndEnterCrew(ageId) {
       : selectedHomePilotId;
   const res = addCrewMember(registry, { alias, ageId, pilotId });
   if (!res.ok) {
-    alert(res.reason);
+    showToast(res.reason, { type: 'alert' });
     return;
   }
   registry = res.registry;
@@ -823,13 +823,19 @@ function activateCrewById(crewId) {
 }
 
 function renderEnergyChoices() {
-  el.energyGrid.innerHTML = '';
+  el.energyGrid.textContent = '';
   ENERGY_STATES.forEach((st) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'energy-btn';
     btn.setAttribute('aria-pressed', String(st.id === selectedEnergy));
-    btn.innerHTML = `<span class="energy-btn__icon">${st.icon}</span><span>${st.label}</span>`;
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'energy-btn__icon';
+    iconSpan.setAttribute('aria-hidden', 'true');
+    iconSpan.textContent = st.icon;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = st.label;
+    btn.append(iconSpan, labelSpan);
     btn.addEventListener('click', () => {
       selectedEnergy = st.id;
       // Ativa baixo estímulo quando sugerido pelo estado de energia ou pelo banner noturno (21h–5h); nunca desliga preferência já salva
@@ -1387,6 +1393,11 @@ el.btnLowStimToggle.addEventListener('click', () => {
   syncPreferencesToDom();
   saveStore(store);
   if (engine) engine.setLowStim(store.preferences.lowStim);
+  if (el.hudLiveRegion) {
+    el.hudLiveRegion.textContent = store.preferences.lowStim
+      ? 'Modo Baixo Estímulo ativado.'
+      : 'Modo Baixo Estímulo desativado.';
+  }
 });
 
 el.btnMuteToggle.addEventListener('click', () => {
@@ -1395,6 +1406,9 @@ el.btnMuteToggle.addEventListener('click', () => {
   audio.setMuted(store.preferences.muted);
   el.btnMuteToggle.setAttribute('aria-pressed', String(store.preferences.muted));
   el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
+  if (el.hudLiveRegion) {
+    el.hudLiveRegion.textContent = store.preferences.muted ? 'Som silenciado.' : 'Som ativado.';
+  }
 });
 
 // Controles táteis / mouse / leitor de tela / switch nos botões direcionais
@@ -1493,6 +1507,15 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) handleAppBackgroundPause();
 });
 window.addEventListener('blur', handleAppBackgroundPause);
+window.addEventListener('pagehide', () => {
+  if (engine && typeof engine.flushPendingAutosave === 'function') {
+    engine.flushPendingAutosave();
+  }
+  saveStore();
+});
+window.addEventListener('beforeprint', () => {
+  renderProgressPanel();
+});
 
 el.btnPlayAgain.addEventListener('click', () => {
   if (engine) {
@@ -1667,9 +1690,18 @@ el.btnExportJson.addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+const MAX_BACKUP_BYTES = 512 * 1024;
+
 el.inputImportJson.addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
+  if (typeof file.size === 'number' && file.size > MAX_BACKUP_BYTES) {
+    showToast('Arquivo muito grande (limite de 512 KB). Escolha um backup exportado pelo Trilha do Foco.', {
+      type: 'alert',
+    });
+    e.target.value = '';
+    return;
+  }
   try {
     const text = await file.text();
     const imported = parseBackupJson(text);
@@ -1710,8 +1742,12 @@ el.inputImportJson.addEventListener('change', async (e) => {
     renderCrewLists();
     renderStagePrep();
     renderProgressPanel();
+    showToast('Backup importado com sucesso neste aparelho.', { type: 'status' });
   } catch {
-    alert('Não foi possível ler este arquivo de backup. Verifique se é um JSON exportado pelo Trilha do Foco.');
+    showToast(
+      'Não foi possível ler este arquivo de backup. Verifique se é um JSON exportado pelo Trilha do Foco.',
+      { type: 'alert' }
+    );
   }
   e.target.value = '';
 });

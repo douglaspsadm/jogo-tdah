@@ -1680,4 +1680,90 @@ body[data-age-profile='teens_plus'] {
   color: #DC2626;
 }
 
+/* Alvos de toque >= 44x44px (WCAG 2.5.8 / Ergonomia infantil) */
+.btn--sm,
+.craft-chip,
+.interest-chip,
+.hud-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
 
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud-btn,
+  .btn--sm {
+    min-height: 44px;
+  }
+}
+
+/* Redução global de movimento e estímulo quando data-low-stim='true' */
+[data-low-stim='true'] .breath-circle,
+[data-low-stim='true'] .world-map-avatar {
+  animation: none !important;
+  transition: none !important;
+}
+
+[data-low-stim='true'] .btn:hover,
+[data-low-stim='true'] .age-card:hover,
+[data-low-stim='true'] .map-node:hover {
+  transform: none !important;
+}
+
+/* Toast acessível não bloqueante (substitui window.alert) */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(92vw, 520px);
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #0F172A;
+  color: #F8FAFC;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.app-toast__text {
+  flex: 1;
+  line-height: 1.4;
+}
+
+.app-toast__close {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid rgba(248, 250, 252, 0.25);
+  border-radius: 10px;
+  background: transparent;
+  color: #F8FAFC;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* Impressão A4 robusta */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  .print-sheet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-section,
+  .first-then-box,
+  .print-stat-box {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .app-toast {
+    display: none !important;
+  }
+}

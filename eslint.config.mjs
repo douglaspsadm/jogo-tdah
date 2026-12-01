@@ -41,6 +41,7 @@ export default [
         self: 'readonly',
         caches: 'readonly',
         fetch: 'readonly',
+        Response: 'readonly',
         URL: 'readonly',
       },
     },

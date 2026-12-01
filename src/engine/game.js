@@ -18,6 +18,7 @@ import {
   getPilotSpriteKey,
   getSpriteDrawable,
   preloadSprites,
+  prewarmBiomeGrayscale,
 } from './sprites.js';
 
 /**
@@ -122,6 +123,7 @@ export class FocusGameEngine {
     this.lowStim = Boolean(options.lowStim);
     this.tiltEnabled = Boolean(options.tiltEnabled);
 
+    this.audio = options.audio || audio;
     this.onPhaseChange = options.onPhaseChange || (() => {});
     this.onProgress = options.onProgress || (() => {});
     this.onComplete = options.onComplete || (() => {});
@@ -129,6 +131,10 @@ export class FocusGameEngine {
     this.onBanner = options.onBanner || (() => {});
     this.lastAnnouncedBanner = '';
     this.pendingBossSwitchMs = 0;
+    this.skyGradCache = null;
+    this.waterGradCache = null;
+    this.bannerLayoutCache = null;
+    this.resizeReflowTimer = null;
 
     const scaledProfile = {
       ...this.profile,
@@ -261,7 +267,7 @@ export class FocusGameEngine {
     this.phase = 'rule_switch';
     this.clearInputs();
     this.paused = true;
-    audio.playRuleSwitch();
+    this.audio.playRuleSwitch();
     this.onPhaseChange('rule_switch', {
       target: this.getCurrentTarget(),
       stage: this.stage,
@@ -273,10 +279,17 @@ export class FocusGameEngine {
   start() {
     this.running = true;
     this.pausedAt = null;
-    preloadSprites();
+    preloadSprites().then(() => prewarmBiomeGrayscale(this.biome.id));
     this.handleResize();
+    this.handleOrientationChange = () => {
+      this.handleResize();
+      clearTimeout(this.resizeReflowTimer);
+      this.resizeReflowTimer = setTimeout(() => {
+        if (this.running && !this.completed) this.handleResize();
+      }, 120);
+    };
     window.addEventListener('resize', this.handleResize);
-    window.addEventListener('orientationchange', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('deviceorientation', this.handleOrientation);
@@ -296,10 +309,16 @@ export class FocusGameEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this.resizeReflowTimer) {
+      clearTimeout(this.resizeReflowTimer);
+      this.resizeReflowTimer = null;
+    }
     this.pendingBossSwitchMs = 0;
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.handleResize);
-      window.removeEventListener('orientationchange', this.handleResize);
+      if (this.handleOrientationChange) {
+        window.removeEventListener('orientationchange', this.handleOrientationChange);
+      }
       window.removeEventListener('keydown', this.handleKeyDown);
       window.removeEventListener('keyup', this.handleKeyUp);
       window.removeEventListener('deviceorientation', this.handleOrientation);
@@ -324,6 +343,9 @@ export class FocusGameEngine {
       this.lastTime = now;
     }
     this.paused = nextPaused;
+    if (!this.paused && this.running && !this.completed && !this.rafId && typeof requestAnimationFrame === 'function') {
+      this.rafId = requestAnimationFrame(this.loop);
+    }
   }
 
   setLowStim(lowStim) {
@@ -349,11 +371,22 @@ export class FocusGameEngine {
       this.specimenSpawnTimerMs = 900;
       this.lastTime = performance.now();
       this.onPhaseChange('mission', { target: this.getCurrentTarget() });
+      if (this.running && !this.completed && !this.rafId && typeof requestAnimationFrame === 'function') {
+        this.rafId = requestAnimationFrame(this.loop);
+      }
     }
   }
 
   finishEarly() {
     this.completeMission(false);
+  }
+
+  flushPendingAutosave() {
+    const wholeSec = Math.floor(this.autosaveAccMs / 1000);
+    if (wholeSec > 0) {
+      this.autosaveAccMs -= wholeSec * 1000;
+      this.onAutosave(wholeSec);
+    }
   }
 
   handleResize() {
@@ -364,6 +397,12 @@ export class FocusGameEngine {
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.skyGradCache = null;
+    this.waterGradCache = null;
+    this.bannerLayoutCache = null;
+    if (this.running && !this.completed && this.paused) {
+      this.render();
+    }
   }
 
   handleKeyDown(e) {
@@ -431,12 +470,12 @@ export class FocusGameEngine {
     const bossPos = this.getBossScreenPos();
     const isCalm = this.lowStim || this.reducedMotion;
     this.bossCaptureFlashMs = isCalm ? 0 : 420;
-    audio.playBossCapture();
+    this.audio.playBossCapture();
     if (!isCalm) {
       this.spawnParticles(bossPos.x, bossPos.y, '#34D399', 10);
       this.spawnParticles(bossPos.x, bossPos.y, '#38BDF8', 6);
     }
-    this.hitRings.push({
+    this.pushHitRing({
       x: bossPos.x,
       y: bossPos.y,
       radius: 18,
@@ -455,7 +494,7 @@ export class FocusGameEngine {
   triggerTargetAction() {
     if (this.paused || this.phase !== 'mission') return;
     if (!this.activeSpecimen || this.activeSpecimen.resolved) {
-      audio.playGentleNudge();
+      this.audio.playGentleNudge();
       return;
     }
 
@@ -466,9 +505,9 @@ export class FocusGameEngine {
 
     if (isTarget) {
       const { bossCapturedNow } = recordStimulusOutcome(this.adaptive, 'hit', rtMs);
-      audio.playTargetHit();
+      this.audio.playTargetHit();
       this.spawnParticles(spec.screenX, spec.screenY, '#34D399', 12);
-      this.hitRings.push({
+      this.pushHitRing({
         x: spec.screenX,
         y: spec.screenY,
         radius: 20,
@@ -488,16 +527,24 @@ export class FocusGameEngine {
       }
     } else {
       recordStimulusOutcome(this.adaptive, 'false_alarm', rtMs);
-      audio.playGentleNudge();
+      this.audio.playGentleNudge();
       this.spawnParticles(spec.screenX, spec.screenY, '#94A3B8', 8);
       this.feedbackBanner = { text: 'Distração — respire e siga!', color: '#FDE68A', timerMs: 1050 };
     }
     this.activeSpecimen = null;
   }
 
+  pushHitRing(ring) {
+    this.hitRings.push(ring);
+    if (this.hitRings.length > 12) {
+      this.hitRings.splice(0, this.hitRings.length - 12);
+    }
+  }
+
   spawnParticles(x, y, color, count) {
     if (this.lowStim) count = Math.min(count, 5);
     for (let i = 0; i < count; i += 1) {
+      if (this.particles.length >= 40) break;
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const spd = 70 + Math.random() * 170;
       this.particles.push({
@@ -529,6 +576,10 @@ export class FocusGameEngine {
       return;
     }
     this.render();
+    if (this.paused) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.loop);
   }
 
@@ -594,7 +645,7 @@ export class FocusGameEngine {
     // Speed lines nas laterais quando a velocidade aumenta ou no Modo Turbo!
     if (!this.lowStim && (pace.ratio >= 1.35 || this.adaptive.bossLockOn)) {
       const spawnChance = this.adaptive.bossLockOn ? 0.65 : (pace.ratio - 1.25) * 0.35;
-      if (Math.random() < spawnChance) {
+      if (this.speedLines.length < 24 && Math.random() < spawnChance) {
         const side = Math.random() < 0.5 ? -1 : 1;
         this.speedLines.push({
           x: this.width / 2 + side * (this.width * (0.12 + Math.random() * 0.36)),
@@ -647,7 +698,7 @@ export class FocusGameEngine {
       // Nos ~50% finais (48%–100%): o Guardião entra no horizonte para o encontro/sincronização!
       if (!this.adaptive.bossActive && this.missionElapsedMs >= this.missionDurationMs * 0.48) {
         activateBossChase(this.adaptive);
-        audio.playRuleSwitch();
+        this.audio.playRuleSwitch();
         this.feedbackBanner = {
           text: `${this.bossConfig?.name || 'Guardião'} no horizonte! Mantenha o ritmo para se conectar.`,
           color: '#38BDF8',
@@ -705,7 +756,7 @@ export class FocusGameEngine {
         }
         if (hit) {
           this.playerGlow = 1;
-          audio.playZoneHit();
+          this.audio.playZoneHit();
           const px = this.projectTrackX(this.playerX, 0.88);
           const py = this.projectTrackY(0.88);
           this.spawnParticles(px, py, this.biome.zoneColor, 9);
@@ -796,7 +847,7 @@ export class FocusGameEngine {
       this.autosaveAccMs = 0;
     }
     if (completedFully) {
-      audio.playComplete();
+      this.audio.playComplete();
     }
     const summary = summarizeSession(this.adaptive);
     this.onComplete({
@@ -875,10 +926,13 @@ export class FocusGameEngine {
         }
       }
     } else {
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, this.biome.skyTop);
-      skyGrad.addColorStop(1, this.biome.skyBottom);
-      ctx.fillStyle = skyGrad;
+      if (!this.skyGradCache || this.skyGradCache.biomeId !== this.biome.id || this.skyGradCache.horizonY !== horizonY) {
+        const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        grad.addColorStop(0, this.biome.skyTop);
+        grad.addColorStop(1, this.biome.skyBottom);
+        this.skyGradCache = { biomeId: this.biome.id, horizonY, grad };
+      }
+      ctx.fillStyle = this.skyGradCache.grad;
       ctx.fillRect(0, 0, w, horizonY + 4);
 
       ctx.fillStyle = this.biome.bankColor;
@@ -896,12 +950,20 @@ export class FocusGameEngine {
     }
 
     // CAMADA 3: Pista central limpa (integrada sobre o fundo sem cobrir as margens)
-    const waterGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-    waterGrad.addColorStop(0, this.biome.waterTop);
-    waterGrad.addColorStop(1, this.biome.waterBottom);
+    if (
+      !this.waterGradCache ||
+      this.waterGradCache.biomeId !== this.biome.id ||
+      this.waterGradCache.horizonY !== horizonY ||
+      this.waterGradCache.h !== h
+    ) {
+      const grad = ctx.createLinearGradient(0, horizonY, 0, h);
+      grad.addColorStop(0, this.biome.waterTop);
+      grad.addColorStop(1, this.biome.waterBottom);
+      this.waterGradCache = { biomeId: this.biome.id, horizonY, h, grad };
+    }
     ctx.save();
     ctx.globalAlpha = biomeBg ? 0.84 : 1;
-    ctx.fillStyle = waterGrad;
+    ctx.fillStyle = this.waterGradCache.grad;
     ctx.beginPath();
     ctx.moveTo(this.projectTrackX(-1, 0), horizonY);
     ctx.lineTo(this.projectTrackX(1, 0), horizonY);
@@ -987,12 +1049,18 @@ export class FocusGameEngine {
         beamGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.85)');
         beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0.78)');
 
-        ctx.strokeStyle = beamGrad;
-        ctx.lineWidth = isCalm ? 3.5 : 4.5 + Math.sin(this.animTime * 4) * 1.1;
+        const innerW = isCalm ? 3.5 : 4.5 + Math.sin(this.animTime * 4) * 1.1;
         if (!isCalm) {
-          ctx.shadowColor = 'rgba(52, 211, 153, 0.65)';
-          ctx.shadowBlur = 8;
+          // Traço externo suave substitui shadowBlur (muito mais leve em GPUs mobile)
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.28)';
+          ctx.lineWidth = innerW + 8;
+          ctx.beginPath();
+          ctx.moveTo(px, py - 12);
+          ctx.lineTo(boss.x, boss.y + 8);
+          ctx.stroke();
         }
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = innerW;
         ctx.beginPath();
         ctx.moveTo(px, py - 12);
         ctx.lineTo(boss.x, boss.y + 8);
@@ -1049,36 +1117,53 @@ export class FocusGameEngine {
       }
     }
 
-    // 8. Banner textual suave (com quebra de linha para telas estreitas + anúncio acessível)
+    // 8. Banner textual suave (layout cacheado + posição responsiva ao HUD + anúncio acessível)
     if (this.feedbackBanner) {
-      if (this.feedbackBanner.text !== this.lastAnnouncedBanner) {
-        this.lastAnnouncedBanner = this.feedbackBanner.text;
-        this.onBanner(this.feedbackBanner.text);
+      const bannerText = String(this.feedbackBanner.text || '');
+      if (bannerText !== this.lastAnnouncedBanner) {
+        this.lastAnnouncedBanner = bannerText;
+        this.onBanner(bannerText);
       }
       ctx.save();
       ctx.font = '700 15px system-ui, -apple-system, sans-serif';
-      const maxBoxW = Math.max(180, Math.min(w - 28, 460));
-      const maxTextW = maxBoxW - 28;
-      const words = String(this.feedbackBanner.text || '').split(/\s+/);
-      const lines = [];
-      let current = '';
-      for (const word of words) {
-        const test = current ? `${current} ${word}` : word;
-        if (ctx.measureText(test).width <= maxTextW || !current) {
-          current = test;
-        } else {
-          lines.push(current);
-          current = word;
+      const lineHeight = 20;
+      if (
+        !this.bannerLayoutCache ||
+        this.bannerLayoutCache.text !== bannerText ||
+        this.bannerLayoutCache.width !== w
+      ) {
+        const maxBoxW = Math.max(180, Math.min(w - 28, 460));
+        const maxTextW = maxBoxW - 28;
+        const words = bannerText.split(/\s+/);
+        const lines = [];
+        let current = '';
+        for (const word of words) {
+          const test = current ? `${current} ${word}` : word;
+          if (ctx.measureText(test).width <= maxTextW || !current) {
+            current = test;
+          } else {
+            lines.push(current);
+            current = word;
+          }
+        }
+        if (current) lines.push(current);
+        const maxLineWidth = Math.max(...lines.map((l) => ctx.measureText(l).width), 40);
+        const boxW = Math.min(maxBoxW, maxLineWidth + 28);
+        const boxH = Math.max(34, lines.length * lineHeight + 14);
+        this.bannerLayoutCache = { text: bannerText, width: w, lines, boxW, boxH };
+      }
+
+      const { lines, boxW, boxH } = this.bannerLayoutCache;
+      const bx = (w - boxW) / 2;
+      let hudBottom = 68;
+      if (typeof document !== 'undefined') {
+        const hudTop = document.querySelector('#screen-game .hud-top');
+        if (hudTop && typeof hudTop.getBoundingClientRect === 'function') {
+          const rect = hudTop.getBoundingClientRect();
+          if (rect.height > 0) hudBottom = Math.max(hudBottom, Math.round(rect.bottom));
         }
       }
-      if (current) lines.push(current);
-
-      const lineHeight = 20;
-      const maxLineWidth = Math.max(...lines.map((l) => ctx.measureText(l).width), 40);
-      const boxW = Math.min(maxBoxW, maxLineWidth + 28);
-      const boxH = Math.max(34, lines.length * lineHeight + 14);
-      const bx = (w - boxW) / 2;
-      const by = 78;
+      const by = Math.min(h - boxH - 16, Math.max(78, hudBottom + 10));
 
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.beginPath();

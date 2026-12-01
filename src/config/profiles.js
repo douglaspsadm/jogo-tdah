@@ -1,3 +1,5 @@
+import { WORLDS } from './worlds.js';
+
 /**
  * Perfis etários, biomas calmos e símbolos com dupla codificação (Forma + Cor + Ícone)
  * para garantir acessibilidade para daltonismo e adaptação de tom por faixa etária.
@@ -145,56 +147,18 @@ export const SPECIMENS = [
   },
 ];
 
-export const BIOMES = [
-  {
-    id: 'river',
-    name: 'Rio dos Vagalumes',
-    skyTop: '#0F172A',
-    skyBottom: '#1E3A5F',
-    bankColor: '#1E4D4B',
-    bankEdge: '#2DD4BF',
-    waterTop: '#0E7490',
-    waterBottom: '#083344',
-    zoneColor: '#C084FC',
-    zoneGlow: 'rgba(192, 132, 252, 0.45)',
-  },
-  {
-    id: 'clouds',
-    name: 'Trilha das Nuvens',
-    skyTop: '#1E1B4B',
-    skyBottom: '#3730A3',
-    bankColor: '#312E81',
-    bankEdge: '#818CF8',
-    waterTop: '#4338CA',
-    waterBottom: '#1E1B4B',
-    zoneColor: '#E879F9',
-    zoneGlow: 'rgba(232, 121, 249, 0.45)',
-  },
-  {
-    id: 'forest',
-    name: 'Bosque dos Ventos',
-    skyTop: '#064E3B',
-    skyBottom: '#0F766E',
-    bankColor: '#14532D',
-    bankEdge: '#4ADE80',
-    waterTop: '#0D9488',
-    waterBottom: '#042F2E',
-    zoneColor: '#A855F7',
-    zoneGlow: 'rgba(168, 85, 247, 0.45)',
-  },
-  {
-    id: 'nebula',
-    name: 'Nebulosa Calma',
-    skyTop: '#1E103C',
-    skyBottom: '#4C1D95',
-    bankColor: '#2E1065',
-    bankEdge: '#F472B6',
-    waterTop: '#6D28D9',
-    waterBottom: '#1E1B4B',
-    zoneColor: '#38BDF8',
-    zoneGlow: 'rgba(56, 189, 248, 0.45)',
-  },
-];
+export const BIOMES = WORLDS.map((w) => ({
+  id: w.id,
+  name: w.name,
+  skyTop: w.skyTop,
+  skyBottom: w.skyBottom,
+  bankColor: w.bankColor,
+  bankEdge: w.bankEdge,
+  waterTop: w.waterTop,
+  waterBottom: w.waterBottom,
+  zoneColor: w.zoneColor,
+  zoneGlow: w.zoneGlow,
+}));
 
 export const ENERGY_STATES = [
   { id: 'calm', label: 'Calmo e pronto', icon: '🌿', suggestLowStim: false },

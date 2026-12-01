@@ -1,11 +1,14 @@
-const CACHE_NAME = 'trilha-do-foco-v16';
+const CACHE_NAME = 'trilha-do-foco-v17';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './src/styles.css',
   './src/main.js',
+  './src/state/app-state.js',
+  './src/ui/a11y-modal.js',
   './src/ui/progress-panel.js',
+  './src/config/worlds.js',
   './src/config/profiles.js',
   './src/data/curiosities.js',
   './src/engine/adaptive.js',
@@ -59,6 +62,16 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+function matchCachedDoc(request) {
+  return caches.match(request, { ignoreSearch: true }).then((cached) => {
+    if (cached) return cached;
+    if (request.mode === 'navigate') {
+      return caches.match('./index.html', { ignoreSearch: true });
+    }
+    return Response.error();
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
@@ -69,24 +82,27 @@ self.addEventListener('fetch', (event) => {
     /\.(html|js|mjs|css|webmanifest)$/i.test(reqUrl.pathname);
 
   if (isCodeOrDoc) {
-    // Network-first para código/HTML (evita prender usuário em versão antiga) com fallback 100% offline
+    // Network-first para código/HTML com fallback 100% offline (inclusive em respostas 5xx)
     event.respondWith(
       fetch(event.request)
         .then((resp) => {
+          if (resp && resp.status >= 500) {
+            return matchCachedDoc(event.request);
+          }
           if (resp && resp.ok) {
             const clone = resp.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return resp;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => matchCachedDoc(event.request))
     );
     return;
   }
 
   // Stale-while-revalidate para imagens e assets estáticos
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       const net = fetch(event.request)
         .then((resp) => {
           if (resp && resp.ok) {
@@ -95,7 +111,7 @@ self.addEventListener('fetch', (event) => {
           }
           return resp;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
       return cached || net;
     })
   );
