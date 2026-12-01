@@ -4,7 +4,7 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 + Blocos 1 a 6 da auditoria técnica concluídos e validados** em `feat/desenvolvimento`.
+- **Marco atual:** **Etapas 0 a 14 + Blocos 1 a 7 da auditoria técnica concluídos e validados** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v18` (100% dos arquivos de `src/` + ícones PWA em precache, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html` + `Response.error()` em SWR).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
@@ -12,10 +12,10 @@
 
 ## Validações Executadas
 - `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
-- `npm test`: **101/101 testes passando** (zero falhas).
+- `npm test`: **104/104 testes passando** (zero falhas).
 - `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (pacote npm `playwright` não instalado nesta VM; saída limpa documentada em `docs/plano-de-validacao.md §18`).
 
-## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–6)
+## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–7)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
 - [x] **Etapa 11 — Correções de Bugs Técnicos (17 itens consolidados):**
   - `store.preferences` como fonte única em `startMission()` + `syncPreferencesToDom()` (`data-low-stim`, `audio.setMuted`, `dailyLimitMin` normalizado, recálculo de `totals` na importação).
@@ -45,9 +45,11 @@
 - [x] **Auditoria Técnica — Bloco 5 (`[A-02]`, `[M-06]`, `[M-07]`, `[D-04]`, `[N-M06]`):**
   - Criados `src/ui/screen-controller.js` e `src/ui/mission-controller.js`, enxugando `src/main.js`.
 - [x] **Auditoria Técnica — Bloco 6 (`[M-09]`, `[N-A02]`, `[N-M02]`, `[N-M03]`):**
-  - `src/styles.css` (remoção de `.sr-only` duplicado, alvos `>= 44×44px` em landscape, `safe-area-inset`, `.confirm-modal-actions` e `@media print` A4), `src/ui/a11y-modal.js` (empilhamento seguro de modais + `openConfirmModal`), `src/ui/progress-panel.js` (`textContent = ''` nos containers DOM).
+  - `src/styles.css`, `src/ui/a11y-modal.js` (`openConfirmModal` + empilhamento seguro de modais), `src/ui/progress-panel.js` (`textContent = ''`).
+- [x] **Auditoria Técnica — Bloco 7 (`[M-03]`, `[M-04]`, `[M-08]`, `[M-10]`, `[D-03]`, `[N-A03]`):**
+  - `window.confirm()` substituído por `openConfirmModal()`, `setLowStimPreference()` centralizado, camada semântica throttled (`announceEvent`) no Canvas, soft limit gentil explícito, `getSpriteLoadStatus()` com retry em `sprites.js`, e `URL.revokeObjectURL` em `try/finally`.
 
 ## Próximos Passos
-- Executar o **Bloco 7** da auditoria técnica em `feat/desenvolvimento` (substituir `window.confirm()`, centralizar `lowStim`, camada semântica Canvas, soft limit, `getSpriteLoadStatus()`, `ObjectURL` cleanup).
+- Executar o **Bloco 8** da auditoria técnica em `feat/desenvolvimento` (`sw.js v19` anti-version-skew + CSP estrita em `scripts/serve.mjs` e `index.html`).
 - Executar `npm run test:e2e` em ambiente com pacote `playwright` instalado para revalidar visualmente as interações nos 3 viewports (`1280×800`, `390×844`, `844×390`).
 - Quando o usuário autorizar explicitamente, integrar `feat/desenvolvimento` na `main` (`AGENTS.md §3.1`).

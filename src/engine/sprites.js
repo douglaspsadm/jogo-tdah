@@ -128,8 +128,24 @@ export function getBossSpriteConfig(worldNumber = 1) {
 }
 
 const loadedImages = new Map();
+const spriteStatus = new Map();
 const tintedCache = new Map();
 let preloadPromise = null;
+
+/**
+ * Retorna diagnóstico estruturado do carregamento local de sprites/cenários.
+ */
+export function getSpriteLoadStatus() {
+  const loaded = [];
+  const failed = [];
+  const pending = [];
+  for (const [key, st] of spriteStatus.entries()) {
+    if (st === 'loaded') loaded.push(key);
+    else if (st === 'failed') failed.push(key);
+    else pending.push(key);
+  }
+  return { loaded, failed, pending };
+}
 
 /**
  * Pré-carrega os PNGs de sprites, retratos dos Guardiões e os 4 fundos de bioma WebP de forma assíncrona.
@@ -144,7 +160,9 @@ export function preloadSprites() {
     ...Object.entries(GUARDIAN_PORTRAIT_PATHS).map(([id, src]) => [`portrait-${id}`, src]),
     ...Object.entries(BIOME_BG_PATHS).map(([id, src]) => [getBiomeBackgroundKey(id), src]),
   ];
-  const missing = entries.filter(([key]) => !loadedImages.has(key));
+  const missing = entries.filter(
+    ([key]) => !loadedImages.has(key) || spriteStatus.get(key) === 'failed'
+  );
   if (missing.length === 0) {
     return Promise.resolve(entries.map(([key]) => key));
   }
@@ -154,15 +172,23 @@ export function preloadSprites() {
     missing.map(
       ([key, src]) =>
         new Promise((resolve) => {
+          spriteStatus.set(key, 'pending');
           const img = new Image();
           img.decoding = 'async';
           img.onload = () => {
             if (img.naturalWidth > 0) {
               loadedImages.set(key, img);
+              spriteStatus.set(key, 'loaded');
+              resolve(key);
+            } else {
+              spriteStatus.set(key, 'failed');
+              resolve(null);
             }
-            resolve(key);
           };
-          img.onerror = () => resolve(null);
+          img.onerror = () => {
+            spriteStatus.set(key, 'failed');
+            resolve(null);
+          };
           img.src = src;
         })
     )

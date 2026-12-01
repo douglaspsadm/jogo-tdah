@@ -43,7 +43,7 @@ import {
 } from './engine/worldmap.js';
 import { renderProgressPanelView } from './ui/progress-panel.js';
 import { appState, persistRegistry, refreshActiveState, setRegistry } from './state/app-state.js';
-import { showToast } from './ui/a11y-modal.js';
+import { openConfirmModal, showToast } from './ui/a11y-modal.js';
 import { createMissionController } from './ui/mission-controller.js';
 import { createScreenController } from './ui/screen-controller.js';
 
@@ -279,10 +279,13 @@ function renderCrewLists() {
       delBtn.textContent = '🗑️';
       delBtn.title = `Excluir dados locais de ${member.alias}`;
       delBtn.setAttribute('aria-label', `Excluir tripulante ${member.alias} e seus dados locais`);
-      delBtn.addEventListener('click', () => {
-        const confirmed = window.confirm(
-          `Excluir o tripulante "${member.alias}" e apagar todos os seus dados salvos neste aparelho?`
-        );
+      delBtn.addEventListener('click', async () => {
+        const confirmed = await openConfirmModal({
+          title: 'Excluir tripulante local',
+          message: `Excluir o tripulante "${member.alias}" e apagar todos os seus dados salvos neste aparelho?`,
+          confirmLabel: 'Excluir dados',
+          cancelLabel: 'Cancelar',
+        });
         if (!confirmed) return;
         const removed = removeCrewMember(appState.registry, member.id);
         if (!removed.ok) return;
@@ -769,6 +772,26 @@ function syncPreferencesToDom() {
   }
 }
 
+function setLowStimPreference(value, { persist = true, announce = false } = {}) {
+  const lowStim = Boolean(value);
+  if (appState.store?.preferences) {
+    appState.store.preferences.lowStim = lowStim;
+  }
+  document.body.dataset.lowStim = String(lowStim);
+  if (el.chkLowStim) el.chkLowStim.checked = lowStim;
+  if (el.btnLowStimToggle) {
+    el.btnLowStimToggle.setAttribute('aria-pressed', String(lowStim));
+  }
+  const activeEngine = missionController?.getEngine();
+  if (activeEngine) activeEngine.setLowStim(lowStim);
+  if (persist) persistRegistry();
+  if (announce && el.hudLiveRegion) {
+    el.hudLiveRegion.textContent = lowStim
+      ? 'Modo Baixo Estímulo ativado.'
+      : 'Modo Baixo Estímulo desativado.';
+  }
+}
+
 function syncActiveCrewToUI() {
   refreshActiveState();
   if (!appState.currentProfile) {
@@ -905,7 +928,7 @@ if (el.chkTilt) {
 }
 
 el.btnCloseSettings.addEventListener('click', () => {
-  appState.store.preferences.lowStim = el.chkLowStim.checked;
+  setLowStimPreference(el.chkLowStim.checked, { persist: false });
   appState.store.preferences.tiltEnabled = el.chkTilt.checked;
   const stageCfg = getStageConfig(appState.selectedStage);
   const unlockedBiomes = getUnlockedBiomeIds(appState.store.currentStage);
@@ -988,10 +1011,10 @@ function updateDosageBanner(targetNode) {
   const limit = Number(appState.store.preferences?.dailyLimitMin) || appState.currentProfile.dailyLimitMin;
   if (minsToday >= limit) {
     targetNode.className = 'dosage-banner dosage-banner--limit';
-    targetNode.textContent = `Você já treinou ${minsToday} min hoje (meta saudável: ${limit} min/dia). Que tal descansar os olhos e voltar amanhã?`;
+    targetNode.textContent = `Você já treinou ${minsToday} min hoje (meta recomendada: ${limit} min/dia). Sugerimos descansar os olhos — mas você pode continuar no seu ritmo se preferir.`;
   } else {
     targetNode.className = 'dosage-banner';
-    targetNode.textContent = `Tempo focado hoje: ${minsToday} min de ${limit} min recomendados (teto gentil contra cansaço).`;
+    targetNode.textContent = `Tempo focado hoje: ${minsToday} min de ${limit} min recomendados (meta gentil, sem bloqueio).`;
   }
 }
 
@@ -1075,16 +1098,10 @@ el.btnResume.addEventListener('click', () => missionController.closeSafePause())
 el.btnFinishEarly.addEventListener('click', () => missionController.finishEarly());
 
 el.btnLowStimToggle.addEventListener('click', () => {
-  appState.store.preferences.lowStim = !appState.store.preferences.lowStim;
-  syncPreferencesToDom();
-  persistRegistry();
-  const activeEngine = missionController.getEngine();
-  if (activeEngine) activeEngine.setLowStim(appState.store.preferences.lowStim);
-  if (el.hudLiveRegion) {
-    el.hudLiveRegion.textContent = appState.store.preferences.lowStim
-      ? 'Modo Baixo Estímulo ativado.'
-      : 'Modo Baixo Estímulo desativado.';
-  }
+  setLowStimPreference(!appState.store.preferences.lowStim, {
+    persist: true,
+    announce: true,
+  });
 });
 
 el.btnMuteToggle.addEventListener('click', () => {
@@ -1396,11 +1413,14 @@ el.btnPrintCard.addEventListener('click', () => {
 el.btnExportJson.addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(appState.store, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `trilha-do-foco-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `trilha-do-foco-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 });
 
 const MAX_BACKUP_BYTES = 512 * 1024;

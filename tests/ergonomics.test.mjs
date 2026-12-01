@@ -81,3 +81,46 @@ test('ergonomia mobile: safe-area, landscape e auto-pausa em background presente
   assert.ok(css.includes('touch-action: none'), 'Controles táteis devem desativar gestos acidentais');
   assert.ok(main.includes('visibilitychange'), 'main.js deve acionar Auto-Pausa Segura em background');
 });
+
+test('Auditoria Bloco 7: nenhum arquivo em src/ utiliza window.confirm() ou window.alert()', () => {
+  const srcRoot = path.join(process.cwd(), 'src');
+  const walkJs = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkJs(full));
+      else if (entry.isFile() && entry.name.endsWith('.js')) out.push(full);
+    }
+    return out;
+  };
+  for (const file of walkJs(srcRoot)) {
+    const raw = fs.readFileSync(file, 'utf8');
+    const codeOnly = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.ok(!/\bwindow\.confirm\s*\(/.test(codeOnly), `window.confirm() encontrado em ${file}`);
+    assert.ok(!/\bwindow\.alert\s*\(/.test(codeOnly), `window.alert() encontrado em ${file}`);
+  }
+});
+
+test('Auditoria Bloco 7: getSpriteLoadStatus() retorna estrutura { loaded, failed, pending }', async () => {
+  const { getSpriteLoadStatus } = await import('../src/engine/sprites.js');
+  const status = getSpriteLoadStatus();
+  assert.ok(Array.isArray(status.loaded));
+  assert.ok(Array.isArray(status.failed));
+  assert.ok(Array.isArray(status.pending));
+});
+
+test('Auditoria Bloco 7: FocusGameEngine emite anúncios semânticos via onBanner (Guardião e troca de alvo)', () => {
+  const announcements = [];
+  const engine = new FocusGameEngine(createMockCanvas(), {
+    profile: AGE_PROFILES.teens,
+    stageConfig: { stage: 2, ruleSwitches: 1, speedScale: 1.0 },
+    onBanner: (text) => announcements.push(text),
+  });
+  engine.phase = 'mission';
+  engine.triggerBossCaptureFx();
+  assert.ok(announcements.some((a) => a.includes('sincronizado')));
+
+  engine.advanceLevelAndSwitchTarget('progress');
+  assert.ok(announcements.some((a) => a.startsWith('Novo alvo:')));
+  engine.destroy();
+});

@@ -282,6 +282,22 @@ export class FocusGameEngine {
     return true;
   }
 
+  announceEvent(text, { minIntervalMs = 1100, force = false } = {}) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    const now = performance.now();
+    if (
+      !force &&
+      typeof this.lastSemanticAnnounceAt === 'number' &&
+      now - this.lastSemanticAnnounceAt < minIntervalMs
+    ) {
+      return;
+    }
+    this.lastSemanticAnnounceAt = now;
+    this.lastAnnouncedBanner = clean;
+    this.onBanner(clean);
+  }
+
   markUserActivity() {
     this.inactivityMs = 0;
   }
@@ -336,8 +352,10 @@ export class FocusGameEngine {
     this.clearInputs();
     this.paused = true;
     this.audio.playRuleSwitch();
+    const nextTarget = this.getCurrentTarget();
+    this.announceEvent(`Novo alvo: ${nextTarget.name}.`, { force: true });
     this.onPhaseChange('rule_switch', {
-      target: this.getCurrentTarget(),
+      target: nextTarget,
       stage: this.stage,
       switchNumber: this.switchesDone,
       reason,
@@ -579,11 +597,13 @@ export class FocusGameEngine {
       maxLife: 0.65,
       color: '#34D399',
     });
+    const syncText = `${this.bossConfig?.name || 'Guardião'} sincronizado! Ritmo em sintonia.`;
     this.feedbackBanner = {
-      text: `${this.bossConfig?.name || 'Guardião'} sincronizado! Ritmo em sintonia.`,
+      text: syncText,
       color: '#34D399',
       timerMs: 1400,
     };
+    this.announceEvent(syncText, { force: true });
   }
 
   triggerTargetAction() {
@@ -802,11 +822,13 @@ export class FocusGameEngine {
       if (!this.adaptive.bossActive && this.missionElapsedMs >= this.missionDurationMs * 0.48) {
         activateBossChase(this.adaptive);
         this.audio.playRuleSwitch();
+        const arrivalText = `${this.bossConfig?.name || 'Guardião'} no horizonte! Mantenha o ritmo para se conectar.`;
         this.feedbackBanner = {
-          text: `${this.bossConfig?.name || 'Guardião'} no horizonte! Mantenha o ritmo para se conectar.`,
+          text: arrivalText,
           color: '#38BDF8',
           timerMs: 1800,
         };
+        this.announceEvent(arrivalText, { force: true });
       }
 
       this.onProgress({
@@ -893,6 +915,10 @@ export class FocusGameEngine {
             screenX: this.width / 2,
             screenY: this.height * 0.35,
           };
+          this.announceEvent(
+            isTarget ? `Alvo à frente: ${specimen.name}.` : `Distrator: ${specimen.name}.`,
+            { minIntervalMs: 1400 }
+          );
           const chaseSpawnFactor = this.adaptive.bossLockOn ? 0.72 : 1;
           this.specimenSpawnTimerMs = Math.max(
             620,
