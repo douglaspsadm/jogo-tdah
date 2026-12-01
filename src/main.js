@@ -1137,6 +1137,7 @@ missionController = createMissionController({
     sessionGentleOverride = null;
     return val;
   },
+  getSessionLowStimOverride: () => sessionLowStimOverride,
 });
 
 el.btnCelebrationSummary?.addEventListener('click', () => {
@@ -1221,7 +1222,8 @@ el.btnResume.addEventListener('click', () => missionController.closeSafePause())
 el.btnFinishEarly.addEventListener('click', () => missionController.finishEarly());
 
 el.btnLowStimToggle.addEventListener('click', () => {
-  setLowStimPreference(!appState.store.preferences.lowStim, {
+  const currentlyLowStim = Boolean(appState.store.preferences.lowStim || sessionLowStimOverride);
+  setLowStimPreference(!currentlyLowStim, {
     persist: true,
     announce: true,
   });

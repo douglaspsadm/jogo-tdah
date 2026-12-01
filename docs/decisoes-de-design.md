@@ -1,7 +1,7 @@
 # Decisões de Design — Trilha do Foco
 
 > **Status do documento:** documento inicial de trabalho  
-> **Última atualização:** 30/11/2026  
+> **Última atualização:** 01/12/2026  
 > **Escopo:** decisões de produto, experiência, arquitetura visual, progressão, acessibilidade e apresentação de resultados.
 
 Este documento registra decisões de design do **Trilha do Foco** e, principalmente, o motivo de cada escolha. Ele deve impedir que mudanças aparentemente pequenas introduzam regressões de acessibilidade, segurança, integridade dos dados, coerência pedagógica ou bem-estar.
@@ -247,9 +247,11 @@ A documentação deve descrever o produto que realmente existe, não apenas a in
 
 ---
 
-## 7. Status Consolidado de Auditoria e Execução (30/11/2026 — `feat/desenvolvimento`)
+## 7. Registro Histórico de Auditoria e Execução — Etapas 1 a 9 (30/11/2026 · `feat/desenvolvimento`)
 
-Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do estado real verificado no repositório (`npm test`: 56/56 passando):
+> **Nota histórica:** a tabela abaixo registra o marco concluído na Etapa 9 (`30/11/2026`, quando a suíte possuía `56/56` testes). Para o estado e totais atuais de validação, consulte `STATE.md` e `docs/plano-de-validacao.md §18`.
+
+Resumo dos pareceres do Guardião Padrão Ouro (6 pilares) e do marco verificado ao final da Etapa 9:
 
 | Etapa | Escopo | Parecer Padrão Ouro | Estado Real |
 |---|---|---|---|

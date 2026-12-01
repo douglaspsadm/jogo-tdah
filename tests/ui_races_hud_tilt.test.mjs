@@ -241,3 +241,38 @@ test('M-08: barra de progresso e botão de som mantêm semântica ARIA completa 
   assert.equal(btnAttrs.get('aria-label'), 'Ativar som');
   assert.equal(fakeMuteBtn.textContent, '🔇');
 });
+
+test('Regressão #1: modo baixo estímulo de sessão (noturno/energia) permanece ativo na 2ª missão após consumeGentleOverride()', () => {
+  const mainSrc = fs.readFileSync('src/main.js', 'utf8');
+  const missionSrc = fs.readFileSync('src/ui/mission-controller.js', 'utf8');
+  assert.ok(
+    mainSrc.includes('getSessionLowStimOverride: () => sessionLowStimOverride'),
+    'main.js deve expor getSessionLowStimOverride ao missionController'
+  );
+  assert.ok(
+    missionSrc.includes('gentleOverride?.lowStim || getSessionLowStimOverride() || appState.store.preferences.lowStim'),
+    'mission-controller.js deve manter effectiveLowStim ativo em missões subsequentes da mesma sessão'
+  );
+  assert.ok(
+    mainSrc.includes('Boolean(appState.store.preferences.lowStim || sessionLowStimOverride)'),
+    'btnLowStimToggle deve alternar a partir do estado efetivo da sessão'
+  );
+});
+
+test('Regressão #5: tempo ativo na fase tutorial1 é contabilizado em autosaveAccMs para dosagem diária', () => {
+  let savedSeconds = 0;
+  const engine = new FocusGameEngine(createFakeCanvas(), {
+    profile: AGE_PROFILES.kids,
+    stageConfig: getStageConfig(1, 'kids'),
+    onAutosave: (sec) => {
+      savedSeconds += sec;
+    },
+  });
+  engine.phase = 'tutorial1';
+  engine.paused = false;
+
+  engine.update(10000);
+  assert.equal(savedSeconds, 10);
+  engine.destroy();
+});
+

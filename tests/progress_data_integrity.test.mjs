@@ -150,3 +150,14 @@ test('P2 (Memória): três rodadas corretas gravam três entradas unitárias cuj
   assert.equal(totalRounds, 3);
   assert.equal(bestLevel, 5);
 });
+
+test('Regressão #7: sanitizeMemoryHistory rejeita datas impossíveis como 2026-02-30 e aceita 2024-02-29', async () => {
+  const { sanitizeMemoryHistory } = await import('../src/engine/progress.js');
+  const cleaned = sanitizeMemoryHistory([
+    { id: 'm1', date: '2026-02-30', level: 3, roundsCompleted: 1 },
+    { id: 'm2', date: '2024-02-29', level: 4, roundsCompleted: 1 },
+  ]);
+  assert.equal(cleaned[0].date, '');
+  assert.equal(cleaned[1].date, '2024-02-29');
+});
+

@@ -610,7 +610,7 @@ export function sanitizeMemoryHistory(raw) {
   const out = [];
   for (const item of raw.slice(0, 20)) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const date = typeof item.date === 'string' && ISO_DATE_KEY_RE.test(item.date) ? item.date : '';
+    const date = typeof item.date === 'string' && isValidIsoDateKey(item.date) ? item.date : '';
     const level =
       typeof item.level === 'number' && Number.isFinite(item.level)
         ? Math.max(2, Math.min(12, Math.floor(item.level)))

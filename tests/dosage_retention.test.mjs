@@ -118,3 +118,17 @@ test('DOS-07: roundtrip exportação/importação conserva o mesmo conjunto de 3
   assert.deepEqual(parsed.dailySeconds, firstPass);
   assert.equal(Object.keys(parsed.dailySeconds).length, 366);
 });
+
+test('Regressão #6: getTodayMinutes usa Math.floor (14 min 30 s não marca meta de 15 min como atingida)', async () => {
+  const { getDailyDosageStatus, getTodayMinutes } = await import('../src/engine/storage.js');
+  const store = getDefaultStore('kids');
+  const day = new Date('2026-12-01T12:00:00Z');
+  addPlayedSeconds(store, 14 * 60 + 30, day);
+  assert.equal(getTodayMinutes(store, day), 14);
+  assert.equal(getDailyDosageStatus(store, 15, day).reached, false);
+
+  addPlayedSeconds(store, 30, day);
+  assert.equal(getTodayMinutes(store, day), 15);
+  assert.equal(getDailyDosageStatus(store, 15, day).reached, true);
+});
+

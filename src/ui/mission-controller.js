@@ -55,6 +55,7 @@ export function createMissionController({
   showFreshCuriosity,
   updateDosageBanner,
   consumeGentleOverride = () => null,
+  getSessionLowStimOverride = () => false,
 } = {}) {
   let engine = null;
   let breathTimer = null;
@@ -382,7 +383,7 @@ export function createMissionController({
       1.0;
 
     const effectiveLowStim = Boolean(
-      gentleOverride?.lowStim || appState.store.preferences.lowStim
+      gentleOverride?.lowStim || getSessionLowStimOverride() || appState.store.preferences.lowStim
     );
 
     audio.setMuted(Boolean(appState.store.preferences.muted));

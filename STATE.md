@@ -11,7 +11,7 @@
 
 ## Validações Executadas (`npm run validate`)
 - `npm run lint`: **0 erros** (`eslint` versionado em `devDependencies` em `src/`, `sw.js`, `scripts/` e `tests/`).
-- `npm run test:unit`: **161/161 testes passando** em 28 arquivos (`node --test`).
+- `npm run test:unit`: **165/165 testes passando** em 29 arquivos (`node --test`).
 - `npm run test:e2e`: **0 erros** no Playwright Chromium real (`1280×800`, `390×844`, `844×390` + cenários C-01 exclusão após reload, M-03 `--primary-hover` nos 4 temas, M-04 diálogo gentil de meta diária e M-08 semântica do HUD), com falha estrita caso `playwright` não esteja instalado.
 
 ## Plano de Correção P0 / P1 / P2 — Blocos Implementados

@@ -747,6 +747,11 @@ export class FocusGameEngine {
     // Avanço das fases
     if (this.phase === 'tutorial1') {
       this.tutorialElapsedMs += dtMs;
+      this.autosaveAccMs += dtMs;
+      if (this.autosaveAccMs >= 10000) {
+        this.onAutosave(10);
+        this.autosaveAccMs -= 10000;
+      }
       this.onProgress({
         phase: 'tutorial1',
         pct: Math.min(100, (this.tutorialElapsedMs / this.tutorialDurationMs) * 100),

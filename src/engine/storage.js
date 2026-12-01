@@ -492,7 +492,7 @@ export function getActiveData(registry) {
 
 export function getTodayMinutes(storeData, date = new Date()) {
   const sec = (storeData?.dailySeconds && storeData.dailySeconds[todayKey(date)]) || 0;
-  return Math.round(sec / 60);
+  return Math.floor(sec / 60);
 }
 
 /**

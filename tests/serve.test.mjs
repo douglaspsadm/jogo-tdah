@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 
 import { createStaticServer } from '../scripts/serve.mjs';
@@ -89,7 +90,7 @@ test('Auditoria Bloco 8: index.html declara meta CSP estrita e zero origens exte
 });
 
 test('P2 (serve.mjs): link simbólico interno apontando para fora da raiz retorna 403, arquivo normal 200 e inexistente 404', async (t) => {
-  const tmpBase = fs.mkdtempSync(path.join(process.cwd(), 'tmp-serve-test-'));
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'tmp-serve-test-'));
   const webRoot = path.join(tmpBase, 'root');
   const outsideFile = path.join(tmpBase, 'secret.txt');
   const normalFile = path.join(webRoot, 'index.html');

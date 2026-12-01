@@ -1,7 +1,7 @@
 # Guia de Assets Visuais — Trilha do Foco
 
 > **Status do documento:** catálogo inicial e especificação de produção  
-> **Última atualização:** 30/11/2026  
+> **Última atualização:** 01/12/2026  
 > **Objetivo:** manter consistência visual, técnica, legal e de acessibilidade dos recursos gráficos do jogo.
 
 Este guia define como criar, nomear, armazenar, integrar e validar imagens e outros recursos visuais do **Trilha do Foco**. Ele diferencia referências visuais de assets prontos para produção. Uma imagem encontrada na internet ou enviada como referência não passa a ser automaticamente autorizada para uso no jogo.
@@ -271,12 +271,12 @@ Manter a tabela abaixo atualizada. Um arquivo só deve receber status `PRODUÇÃ
 | `src/assets/guardians/guardian-vagalume-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 188.8 KB; Mundo 1; cache `v15`. |
 | `src/assets/guardians/guardian-manta-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 99.6 KB; Mundo 2; cache `v15`. |
 | `src/assets/guardians/guardian-forest-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 365.5 KB; Mundo 3; cache `v15`. |
-| `src/assets/guardians/guardian-prism-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 233.4 KB; Mundo 4; cache `v22`. |
-| `src/assets/icons/icon.svg` | Ícone PWA vetorial | Vetorial (`any`) | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Ícone escalável do manifesto; cache `v22`. |
-| `src/assets/icons/icon-192.png` | Ícone PWA (`any`) | 192×192 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Uso padrão (`purpose: "any"`); cache `v22`. |
-| `src/assets/icons/icon-512.png` | Ícone PWA (`any`) | 512×512 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Uso padrão e `apple-touch-icon` (`purpose: "any"`); cache `v22`. |
-| `src/assets/icons/icon-192-maskable.png` | Ícone PWA (`maskable`) | 192×192 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Fundo sólido `#0F172A` com arte na *safe zone* de 80%; cache `v22`. |
-| `src/assets/icons/icon-512-maskable.png` | Ícone PWA (`maskable`) | 512×512 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Fundo sólido `#0F172A` com arte na *safe zone* de 80%; cache `v22`. |
+| `src/assets/guardians/guardian-prism-portrait.png` | Retrato de celebração | 512×512 RGBA | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | 233.4 KB; Mundo 4; cache `v23`. |
+| `src/assets/icons/icon.svg` | Ícone PWA vetorial | Vetorial (`any`) | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Ícone escalável do manifesto; cache `v23`. |
+| `src/assets/icons/icon-192.png` | Ícone PWA (`any`) | 192×192 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Uso padrão (`purpose: "any"`); cache `v23`. |
+| `src/assets/icons/icon-512.png` | Ícone PWA (`any`) | 512×512 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Uso padrão e `apple-touch-icon` (`purpose: "any"`); cache `v23`. |
+| `src/assets/icons/icon-192-maskable.png` | Ícone PWA (`maskable`) | 192×192 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Fundo sólido `#0F172A` com arte na *safe zone* de 80%; cache `v23`. |
+| `src/assets/icons/icon-512-maskable.png` | Ícone PWA (`maskable`) | 512×512 PNG | Arte original do projeto | Todos os direitos reservados (`LICENSE`) | `PRODUÇÃO` | Fundo sólido `#0F172A` com arte na *safe zone* de 80%; cache `v23`. |
 
 ### Status permitidos para o catálogo
 
@@ -366,7 +366,7 @@ Todos os 5 novos arquivos abaixo são arte original criada para o projeto (**Tod
 
 ---
 
-## 17. Atualização do Catálogo de Produção (PWA e Cache `v22` · 01/12/2026)
+## 17. Atualização do Catálogo de Produção (PWA e Cache `v23` · 01/12/2026)
 - **Ícones PWA em produção (`src/assets/icons/`):** `icon.svg`, `icon-192.png` (`any`), `icon-512.png` (`any`), `icon-192-maskable.png` (`maskable`, *safe zone* 80%) e `icon-512-maskable.png` (`maskable`, *safe zone* 80%).
 - **Guardiões e retratos reais:** `src/assets/boss-vagalume.png`, `boss-manta.png`, `boss-forest.png`, `boss-prisma.png` e `src/assets/guardians/guardian-vagalume-portrait.png`, `guardian-manta-portrait.png`, `guardian-forest-portrait.png`, `guardian-prism-portrait.png`.
-- **Service Worker:** `sw.js` em `trilha-do-foco-v22` com precache de 100% dos assets e módulos de `src/`.
+- **Service Worker:** `sw.js` em `trilha-do-foco-v23` com precache de 100% dos assets e módulos de `src/`.

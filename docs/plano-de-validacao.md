@@ -404,7 +404,7 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 ## 18. Registro de Execução — Plano de Correção P0–P2 e Validação Reproduzível (01/12/2026)
 
 1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`eslint` versionado em `devDependencies` + `package-lock.json`).
-2. **Suíte unitária e de contratos (`npm run test:unit`):** **161/161 testes passando** em 28 arquivos (`node --test`), cobrindo:
+2. **Suíte unitária e de contratos (`npm run test:unit`):** **165/165 testes passando** em 29 arquivos (`node --test`), cobrindo:
    - **PRIV-01..06 + M-07 (`tests/storage_privacy.test.mjs`):** exclusão persistente verificável (`principal`, `_bak`, `_corrupt`, chave legada), falhas de cota/segurança, IDs robustos e deduplicação na hidratação.
    - **ADP-01..06 + RT SD (`tests/adaptive.test.mjs`):** blocos independentes de 4 estímulos, rejeição de eventos desconhecidos, ausência de dupla penalização e desvio-padrão amostral sobre média exata.
    - **DOS-01..07 (`tests/dosage_retention.test.mjs`):** retenção dos 366 dias de calendário mais recentes, rejeição de datas inválidas, teto de 86.400s/dia e poda imediata em `addPlayedSeconds()`.
