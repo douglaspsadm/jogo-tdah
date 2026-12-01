@@ -1,4 +1,5 @@
 import { AGE_PROFILES } from '../config/profiles.js';
+import { generateLocalId } from './ids.js';
 import { getPilotIdForAvatar, getPilotOption } from './sprites.js';
 
 /**
@@ -92,7 +93,8 @@ export function addCrewMember(registry, { alias, avatar, ageId = 'kids', pilotId
     safeAvatar = CREW_AVATARS[list.length % CREW_AVATARS.length];
   }
   const resolvedPilotId = pilotId || getPilotIdForAvatar(safeAvatar, profile.id);
-  const id = `crew-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const usedIds = new Set(list.map((m) => m?.id).filter(Boolean));
+  const id = generateLocalId('crew', usedIds);
   const entry = {
     id,
     alias: sanitizeAlias(alias, `${profile.badge} ${list.length + 1}`),
@@ -124,7 +126,9 @@ export function getActiveCrewMember(registry) {
 }
 
 /**
- * Remove um tripulante local e todos os seus dados do aparelho (LGPD — eliminação de dados).
+ * Operação pura em memória: calcula o próximo registro sem o tripulante informado.
+ * Para eliminação persistente e verificável no armazenamento local (principal, backup,
+ * quarentena e chave legada), utilize deleteCrewMemberPersisted() em storage.js.
  */
 export function removeCrewMember(registry, targetId) {
   const list = Array.isArray(registry?.list) ? registry.list : [];

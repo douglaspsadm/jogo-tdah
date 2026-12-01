@@ -4,8 +4,10 @@ import {
   createCrewMemberData,
   createCrewRegistry,
   getActiveCrewMember,
+  removeCrewMember,
   sanitizeAlias,
 } from './crew.js';
+import { generateLocalId } from './ids.js';
 import {
   VALID_AGE_IDS,
   VALID_INTEREST_IDS,
@@ -28,23 +30,15 @@ const REGISTRY_CORRUPT_KEY = 'trilha_do_foco_crew_v2_corrupt';
 const LEGACY_KEY = 'trilha_do_foco_state_v1';
 
 let lastStorageLoadStatus = { status: 'empty', hadCorruptData: false };
-let fallbackIdCounter = 0;
 
 export function getLastStorageLoadStatus() {
   return { ...lastStorageLoadStatus };
 }
 
-function generateLocalId(prefix = 'id') {
-  try {
-    if (typeof globalThis.crypto?.randomUUID === 'function') {
-      return `${prefix}_${globalThis.crypto.randomUUID()}`;
-    }
-  } catch {
-    // fallback abaixo
-  }
-  fallbackIdCounter = (fallbackIdCounter + 1) % 1000000;
-  const rand = Math.random().toString(36).slice(2, 10);
-  return `${prefix}_${Date.now()}_${fallbackIdCounter}_${rand}`;
+function mapStorageError(err) {
+  if (err?.name === 'QuotaExceededError') return 'quota_exceeded';
+  if (err?.name === 'SecurityError') return 'security_error';
+  return 'storage_error';
 }
 
 function isSecurityError(err) {
@@ -137,10 +131,15 @@ function hydrateRegistry(parsed) {
     return null;
   }
   const list = [];
+  const usedIds = new Set();
   for (const m of parsed.list) {
     if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+    const rawId =
+      typeof m.id === 'string' && m.id.trim() ? m.id.trim().slice(0, 64) : '';
     const id =
-      typeof m.id === 'string' && m.id.trim() ? m.id.trim().slice(0, 64) : generateLocalId('crew');
+      rawId && !usedIds.has(rawId)
+        ? (usedIds.add(rawId), rawId)
+        : generateLocalId('crew', usedIds);
     const avatar =
       typeof m.avatar === 'string' && m.avatar.trim() ? m.avatar.trim().slice(0, 8) : '🦊';
     list.push({
@@ -298,11 +297,144 @@ export function saveRegistry(
     storage.setItem(REGISTRY_KEY, JSON.stringify(registry));
     return { ok: true };
   } catch (err) {
-    let error = 'storage_error';
-    if (err?.name === 'QuotaExceededError') error = 'quota_exceeded';
-    else if (err?.name === 'SecurityError') error = 'security_error';
-    return { ok: false, error };
+    return { ok: false, error: mapStorageError(err) };
   }
+}
+
+/**
+ * Exclusão persistente e verificável de tripulante local (C-01 / LGPD).
+ * Grava o registro expurgado sem snapshot do estado anterior, remove integralmente
+ * cópias antigas em _bak, _corrupt e chave legada, recria backup expurgado (quando houver cota)
+ * e relê as chaves para confirmar que o ID excluído não sobreviveu em nenhuma delas.
+ */
+export function deleteCrewMemberPersisted(
+  registry,
+  targetId,
+  storage = typeof localStorage !== 'undefined' ? localStorage : null
+) {
+  const removed = removeCrewMember(registry, targetId);
+  if (!removed.ok) {
+    return {
+      ok: false,
+      registry,
+      error: removed.reason || 'not_found',
+      backupDegraded: false,
+    };
+  }
+
+  if (!storage) {
+    return {
+      ok: true,
+      registry: removed.registry,
+      error: null,
+      backupDegraded: false,
+    };
+  }
+
+  const serialized = JSON.stringify(removed.registry);
+
+  // 1. Gravar o novo registro principal expurgado ANTES de remover o backup antigo,
+  //    evitando perda de dados em caso de QuotaExceededError ou SecurityError.
+  try {
+    storage.setItem(REGISTRY_KEY, serialized);
+  } catch (err) {
+    return {
+      ok: false,
+      registry,
+      error: mapStorageError(err),
+      backupDegraded: false,
+    };
+  }
+
+  // 2. Remover integralmente _bak, _corrupt e chave legada (evitando restauração ou vazamento de apelido).
+  const removeKey = (key) => {
+    if (typeof storage.removeItem === 'function') {
+      storage.removeItem(key);
+    }
+  };
+  try {
+    removeKey(REGISTRY_BACKUP_KEY);
+    removeKey(REGISTRY_CORRUPT_KEY);
+    removeKey(LEGACY_KEY);
+  } catch (err) {
+    return {
+      ok: false,
+      registry,
+      error: mapStorageError(err),
+      backupDegraded: false,
+    };
+  }
+
+  // 3. Recriar o backup contendo SOMENTE o registro já expurgado; se faltar cota, manter ausente.
+  let backupDegraded = false;
+  try {
+    storage.setItem(REGISTRY_BACKUP_KEY, serialized);
+  } catch {
+    backupDegraded = true;
+    try {
+      removeKey(REGISTRY_BACKUP_KEY);
+    } catch {
+      // Será detectado na verificação de releitura abaixo
+    }
+  }
+
+  // 4. Reler e verificar que o ID excluído não aparece no principal nem no backup,
+  //    e que _corrupt e chave legada foram removidos integralmente.
+  if (typeof storage.getItem === 'function') {
+    try {
+      const mainRaw = storage.getItem(REGISTRY_KEY);
+      const mainHydrated = mainRaw ? tryParseRegistryRaw(mainRaw) : null;
+      if (!mainHydrated || mainHydrated.list.some((m) => m.id === targetId)) {
+        return {
+          ok: false,
+          registry,
+          error: 'verification_failed',
+          backupDegraded,
+        };
+      }
+
+      const bakRaw = storage.getItem(REGISTRY_BACKUP_KEY);
+      if (bakRaw !== null && bakRaw !== undefined) {
+        const bakHydrated = tryParseRegistryRaw(bakRaw);
+        if (!bakHydrated || bakHydrated.list.some((m) => m.id === targetId)) {
+          return {
+            ok: false,
+            registry,
+            error: 'verification_failed',
+            backupDegraded,
+          };
+        }
+      }
+
+      const corruptRaw = storage.getItem(REGISTRY_CORRUPT_KEY);
+      const legacyRaw = storage.getItem(LEGACY_KEY);
+      if (
+        (corruptRaw !== null && corruptRaw !== undefined) ||
+        (legacyRaw !== null && legacyRaw !== undefined)
+      ) {
+        return {
+          ok: false,
+          registry,
+          error: 'verification_failed',
+          backupDegraded,
+        };
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        registry,
+        error: mapStorageError(err),
+        backupDegraded,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    registry: removed.registry,
+    error: null,
+    backupDegraded,
+  };
 }
 
 export function applyImportedBackupToMemberData(currentData, imported) {
@@ -392,7 +524,8 @@ export function recordCompletedSessionWithMeta(storeData, sessionData, date = ne
   storeData.totals.seconds += durationSec;
   storeData.totals.bossCaptures += bossCaptures;
 
-  const sessionId = generateLocalId('ses');
+  const usedSessionIds = new Set(storeData.sessions.map((s) => s?.id).filter(Boolean));
+  const sessionId = generateLocalId('ses', usedSessionIds);
   storeData.sessions.unshift({
     id: sessionId,
     date: todayKey(date),
@@ -480,8 +613,9 @@ export function setCustomCraft(storeData, craftId, unlockedCrafts = []) {
 export function recordMemorySession(storeData, { level = 3, roundsCompleted = 1 } = {}, date = new Date()) {
   if (!storeData) return null;
   storeData.memoryHistory = Array.isArray(storeData.memoryHistory) ? storeData.memoryHistory : [];
+  const usedMemIds = new Set(storeData.memoryHistory.map((m) => m?.id).filter(Boolean));
   const entry = {
-    id: generateLocalId('mem'),
+    id: generateLocalId('mem', usedMemIds),
     date: todayKey(date),
     level: Math.max(2, Math.min(12, Math.floor(Number(level) || 3))),
     roundsCompleted: Math.max(1, Math.floor(Number(roundsCompleted) || 1)),

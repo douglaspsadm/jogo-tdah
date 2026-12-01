@@ -21,6 +21,7 @@ const ASSETS = [
   './src/engine/crew.js',
   './src/engine/game.js',
   './src/engine/game-renderer.js',
+  './src/engine/ids.js',
   './src/engine/memory.js',
   './src/engine/progress.js',
   './src/engine/sprites.js',

@@ -12,12 +12,12 @@ import {
 import {
   addCrewMember,
   confirmLegacyAgeProfile,
-  removeCrewMember,
   switchCrewMember,
 } from './engine/crew.js';
 import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.js';
 import {
   applyImportedBackupToMemberData,
+  deleteCrewMemberPersisted,
   getLastStorageLoadStatus,
   getTodayMinutes,
   restoreOriginalBiome,
@@ -299,11 +299,24 @@ function renderCrewLists() {
           cancelLabel: 'Cancelar',
         });
         if (!confirmed) return;
-        const removed = removeCrewMember(appState.registry, member.id);
-        if (!removed.ok) return;
-        setRegistry(removed.registry);
-        persistRegistry();
+        const result = deleteCrewMemberPersisted(appState.registry, member.id);
+        if (!result.ok) {
+          renderCrewLists();
+          const errMsg =
+            result.error === 'security_error'
+              ? 'Não foi possível concluir a exclusão: o armazenamento local está bloqueado neste navegador.'
+              : result.error === 'quota_exceeded'
+                ? 'Não foi possível concluir a exclusão: o armazenamento local está sem espaço disponível.'
+                : 'Não foi possível concluir a exclusão deste tripulante no armazenamento local. O perfil foi mantido.';
+          showToast(errMsg, { type: 'alert', durationMs: 7000 });
+          return;
+        }
+        setRegistry(result.registry);
         renderCrewLists();
+        showToast(`Dados locais de "${member.alias}" excluídos deste aparelho.`, {
+          type: 'status',
+          durationMs: 4500,
+        });
         if (!appState.activeCrew) {
           closeModal(el.modalCrew);
           showScreen('age');
