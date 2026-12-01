@@ -129,6 +129,10 @@
           <p id="stage-desc" class="stage-card__desc"></p>
         </div>
 
+        <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
+          ▶ Jogar Fase 1 →
+        </button>
+
         <div id="legacy-age-banner" class="legacy-age-banner" hidden role="region" aria-label="Confirmação de faixa etária">
           <p class="legacy-age-banner__text">
             Agora temos uma trilha dedicada para <strong>15–17 anos (Adolescente)</strong> e outra para
@@ -144,27 +148,28 @@
           </div>
         </div>
 
-        <div id="quick-pilot-bar" class="quick-craft-bar" aria-label="Escolher piloto da nave">
-          <span class="quick-craft-label">🧑‍🚀 Piloto:</span>
-          <div id="quick-pilot-chips" class="quick-craft-chips"></div>
-        </div>
+        <details class="prep-customize-details">
+          <summary class="prep-customize-summary">🎨 Personalizar piloto, nave e cenário</summary>
+          <div class="prep-customize-body">
+            <div id="quick-pilot-bar" class="quick-craft-bar" aria-label="Escolher piloto da nave">
+              <span class="quick-craft-label">🧑‍🚀 Piloto:</span>
+              <div id="quick-pilot-chips" class="quick-craft-chips"></div>
+            </div>
 
-        <div id="quick-craft-bar" class="quick-craft-bar" hidden aria-label="Escolher nave desbloqueada">
-          <span class="quick-craft-label">🚀 Sua Nave:</span>
-          <div id="quick-craft-chips" class="quick-craft-chips"></div>
-        </div>
+            <div id="quick-craft-bar" class="quick-craft-bar" hidden aria-label="Escolher nave desbloqueada">
+              <span class="quick-craft-label">🚀 Sua Nave:</span>
+              <div id="quick-craft-chips" class="quick-craft-chips"></div>
+            </div>
 
-        <div id="quick-biome-bar" class="quick-craft-bar" hidden aria-label="Escolher cenário desbloqueado">
-          <span class="quick-craft-label">🗺️ Cenário:</span>
-          <div id="quick-biome-chips" class="quick-craft-chips"></div>
-          <button id="btn-restore-original-biome" class="btn btn--ghost btn--sm" type="button" hidden>
-            Restaurar bioma original do mundo
-          </button>
-        </div>
-
-        <button id="btn-start-mission" class="btn btn--primary btn--lg" type="button">
-          ▶ Jogar Fase 1 →
-        </button>
+            <div id="quick-biome-bar" class="quick-craft-bar" hidden aria-label="Escolher cenário desbloqueado">
+              <span class="quick-craft-label">🗺️ Cenário:</span>
+              <div id="quick-biome-chips" class="quick-craft-chips"></div>
+              <button id="btn-restore-original-biome" class="btn btn--ghost btn--sm" type="button" hidden>
+                Restaurar bioma original do mundo
+              </button>
+            </div>
+          </div>
+        </details>
 
         <!-- ATALHOS COMPACTOS + CURIOSIDADE COM ÁUDIO -->
         <div class="quick-links-row">

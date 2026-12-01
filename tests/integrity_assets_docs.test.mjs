@@ -21,6 +21,12 @@ test('Etapa 13: integridade de assets, manifest, sw.js e ausência de mojibake U
     assert.ok(sw.includes(rel), `Asset ${rel} deve estar listado em sw.js`);
   }
 
+  const srcCodeFiles = walkFiles('src').filter((f) => /\.(js|css)$/.test(f));
+  for (const file of srcCodeFiles) {
+    const rel = `./${file.replace(/\\/g, '/')}`;
+    assert.ok(sw.includes(rel), `Arquivo de código ${rel} deve estar listado em ASSETS no sw.js`);
+  }
+
   const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
   const html = fs.readFileSync('index.html', 'utf8');
   for (const icon of manifest.icons) {

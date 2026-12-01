@@ -645,7 +645,8 @@ summary:focus-visible {
 }
 
 .btn--sm {
-  min-height: 38px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 6px 12px;
   font-size: 0.86rem;
 }
@@ -747,6 +748,7 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 9px 14px;
   border-radius: 12px;
   background: var(--surface-2);
@@ -1247,82 +1249,6 @@ summary:focus-visible {
   display: none;
 }
 
-@media print {
-  body {
-    background: #FFFFFF !important;
-    color: #0F172A !important;
-  }
-  .topbar,
-  .app-shell,
-  .modal-backdrop {
-    display: none !important;
-  }
-  .print-sheet {
-    display: block !important;
-    padding: 18px 24px;
-    font-family: system-ui, -apple-system, Arial, sans-serif;
-    color: #0F172A;
-  }
-  .print-header {
-    border-bottom: 2px solid #0F172A;
-    padding-bottom: 10px;
-    margin-bottom: 16px;
-  }
-  .print-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.45rem;
-  }
-  .print-disclaimer {
-    font-size: 0.78rem;
-    color: #475569;
-    margin: 6px 0 0;
-  }
-  .print-section {
-    margin-bottom: 18px;
-  }
-  .print-section h2 {
-    font-size: 1.05rem;
-    margin: 0 0 8px;
-  }
-  .print-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-  .print-stat-box {
-    border: 1px solid #94A3B8;
-    border-radius: 8px;
-    padding: 8px;
-    text-align: center;
-    font-size: 0.85rem;
-  }
-  .first-then-grid {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 12px;
-  }
-  .first-then-box {
-    border: 2px dashed #334155;
-    border-radius: 10px;
-    padding: 12px;
-    min-height: 110px;
-  }
-  .first-then-arrow {
-    font-size: 1.8rem;
-    font-weight: 800;
-  }
-  .write-lines {
-    border-bottom: 1px solid #94A3B8;
-    height: 28px;
-  }
-  .print-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.65;
-  }
-}
-
 @media (max-width: 640px) {
   .age-grid,
   .choice-row,
@@ -1484,9 +1410,13 @@ body[data-age-profile='teens_plus'] {
     gap: 6px;
   }
 
-  .hud-btn {
+  .hud-btn,
+  .btn--sm {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  .hud-btn {
     padding: 6px 10px;
     font-size: 0.82rem;
   }
@@ -1668,21 +1598,51 @@ body[data-age-profile='teens_plus'] {
   color: #DC2626;
 }
 
+/* Personalização rápida recolhível no Mapa (W3C COGA — menos carga visual acima da dobra) */
+.prep-customize-details {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 6px 12px;
+}
+
+.prep-customize-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  list-style: none;
+}
+
+.prep-customize-summary::-webkit-details-marker {
+  display: none;
+}
+
+.prep-customize-summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.prep-customize-details[open] .prep-customize-summary::after {
+  content: '▴';
+}
+
+.prep-customize-body {
+  padding-top: 6px;
+}
+
 /* Alvos de toque >= 44x44px (WCAG 2.5.8 / Ergonomia infantil) */
-.btn--sm,
 .craft-chip,
 .interest-chip,
 .hud-btn {
   min-height: 44px;
   min-width: 44px;
-}
-
-@media (max-height: 480px) and (orientation: landscape) {
-  .hud-btn,
-  .btn--sm {
-    min-height: 44px;
-    min-width: 44px;
-  }
 }
 
 .modal-backdrop {
@@ -1754,7 +1714,7 @@ body[data-age-profile='teens_plus'] {
   cursor: pointer;
 }
 
-/* Impressão A4 robusta */
+/* Impressão A4 robusta (bloco unificado) */
 @page {
   size: A4;
   margin: 12mm;
@@ -1766,12 +1726,77 @@ body[data-age-profile='teens_plus'] {
     background: #FFFFFF !important;
     color: #0F172A !important;
   }
+  .topbar,
+  .app-shell,
+  .modal-backdrop,
+  .overlay,
+  .app-toast {
+    display: none !important;
+  }
   .print-sheet {
+    display: block !important;
+    padding: 18px 24px;
+    font-family: system-ui, -apple-system, Arial, sans-serif;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  .print-header {
+    border-bottom: 2px solid #0F172A;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  .print-header h1 {
+    margin: 0 0 4px;
+    font-size: 1.45rem;
+  }
   .print-disclaimer {
+    font-size: 0.78rem;
     color: #1E293B !important;
+    margin: 6px 0 0;
+  }
+  .print-section {
+    margin-bottom: 18px;
+  }
+  .print-section h2 {
+    font-size: 1.05rem;
+    margin: 0 0 8px;
+  }
+  .print-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .print-stat-box {
+    border: 1px solid #94A3B8;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+  .first-then-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+  .first-then-box {
+    border: 2px dashed #334155;
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 110px;
+  }
+  .first-then-arrow {
+    font-size: 1.8rem;
+    font-weight: 800;
+  }
+  .write-lines {
+    border-bottom: 1px solid #94A3B8;
+    height: 28px;
+  }
+  .print-list {
+    margin: 0;
+    padding-left: 20px;
+    line-height: 1.65;
   }
   .print-header,
   .print-section,
@@ -1780,9 +1805,5 @@ body[data-age-profile='teens_plus'] {
   .print-stat-box {
     break-inside: avoid;
     page-break-inside: avoid;
-  }
-  .overlay,
-  .app-toast {
-    display: none !important;
   }
 }

@@ -68,7 +68,8 @@ test('Auditoria Bloco 8: index.html declara meta CSP estrita e zero origens exte
   );
 
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trilha-do-foco-v19"), 'sw.js deve estar na versão v19');
+  const verMatch = sw.match(/trilha-do-foco-v(\d+)/);
+  assert.ok(verMatch && Number(verMatch[1]) >= 19, 'sw.js deve estar na versão v19 ou superior');
 
   const walkJs = (dir) => {
     const out = [];

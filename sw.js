@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v19';
+const CACHE_NAME = 'trilha-do-foco-v20';
 const ASSETS = [
   './',
   './index.html',
@@ -102,7 +102,9 @@ self.addEventListener('fetch', (event) => {
           }
           if (isCacheableResponse(resp)) {
             const clone = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone))
+            );
           }
           return resp;
         })
@@ -118,7 +120,9 @@ self.addEventListener('fetch', (event) => {
         .then((resp) => {
           if (isCacheableResponse(resp)) {
             const clone = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone))
+            );
           }
           return resp;
         })

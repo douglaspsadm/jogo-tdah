@@ -34,7 +34,7 @@ import {
 } from '../src/engine/storage.js';
 import { CRAFT_SKINS, getStageConfig, getUnlockedBiomeIds, STAGES_PER_WORLD } from '../src/engine/campaign.js';
 
-test('Auditoria: ESLint passa sem erros em src/, sw.js, scripts/ e tests/', () => {
+test('Auditoria: ESLint passa sem erros em src/, sw.js, scripts/ e tests/', (t) => {
   const candidates = ['./node_modules/.bin/eslint', 'eslint'];
   let bin = null;
   for (const cand of candidates) {
@@ -46,7 +46,10 @@ test('Auditoria: ESLint passa sem erros em src/, sw.js, scripts/ e tests/', () =
       // tenta próximo candidato
     }
   }
-  if (!bin) return;
+  if (!bin) {
+    t.skip('ESLint não instalado neste ambiente');
+    return;
+  }
   const out = execFileSync(bin, ['src', 'sw.js', 'scripts', 'tests'], { encoding: 'utf8' });
   assert.ok(!out.includes(' error '), `ESLint retornou erros:\n${out}`);
 });
