@@ -14,9 +14,11 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"]):not([hidden])',
 ].join(', ');
 
-let activeModalNode = null;
-let lastFocusedBeforeModal = null;
-let inertTargets = [];
+const modalStack = [];
+
+function getTopModalEntry() {
+  return modalStack.length > 0 ? modalStack[modalStack.length - 1] : null;
+}
 
 function getVisibleFocusables(container) {
   if (!container || typeof container.querySelectorAll !== 'function') return [];
@@ -26,6 +28,8 @@ function getVisibleFocusables(container) {
 }
 
 function handleFocusTrapKeyDown(e) {
+  const top = getTopModalEntry();
+  const activeModalNode = top?.modalNode;
   if (e.key !== 'Tab' || !activeModalNode || activeModalNode.hidden) return;
   const focusables = getVisibleFocusables(activeModalNode);
   if (focusables.length === 0) return;
@@ -42,44 +46,51 @@ function handleFocusTrapKeyDown(e) {
   }
 }
 
-function applyInertToBackground(modalNode, shouldInert) {
-  if (typeof document === 'undefined') return;
-  if (shouldInert) {
-    const isGameOverlay =
-      modalNode.id === 'overlay-rule' || modalNode.id === 'overlay-pause';
-    const targets = isGameOverlay
-      ? [
-          document.querySelector('#screen-game .hud-top'),
-          document.querySelector('#screen-game .hud-controls'),
-        ]
-      : [document.getElementById('topbar'), document.getElementById('app')];
-    inertTargets = targets.filter(Boolean);
-    inertTargets.forEach((node) => {
-      node.inert = true;
-    });
-  } else {
-    inertTargets.forEach((node) => {
-      node.inert = false;
-    });
-    inertTargets = [];
+function computeInertTargets(modalNode, prevTop) {
+  if (typeof document === 'undefined') return [];
+  if (prevTop?.modalNode) {
+    return [prevTop.modalNode];
   }
+  const isGameOverlay =
+    modalNode.id === 'overlay-rule' || modalNode.id === 'overlay-pause';
+  const targets = isGameOverlay
+    ? [
+        document.querySelector('#screen-game .hud-top'),
+        document.querySelector('#screen-game .hud-controls'),
+      ]
+    : [document.getElementById('topbar'), document.getElementById('app')];
+  return targets.filter(Boolean);
 }
 
 export function openAccessibleModal(modalNode, focusTarget = null) {
   if (!modalNode) return;
-  lastFocusedBeforeModal =
-    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+  const prevTop = getTopModalEntry();
+  if (prevTop?.modalNode === modalNode) {
+    modalNode.hidden = false;
+    return;
+  }
+  const lastFocused =
+    typeof document !== 'undefined' &&
+    document.activeElement &&
+    typeof document.activeElement.focus === 'function'
       ? document.activeElement
       : null;
-  activeModalNode = modalNode;
+
+  const inertTargets = computeInertTargets(modalNode, prevTop);
+  inertTargets.forEach((node) => {
+    node.inert = true;
+  });
+
   modalNode.hidden = false;
-  applyInertToBackground(modalNode, true);
-  if (typeof window !== 'undefined') {
+  modalNode.inert = false;
+  modalStack.push({ modalNode, lastFocused, inertTargets });
+
+  if (modalStack.length === 1 && typeof window !== 'undefined') {
     window.addEventListener('keydown', handleFocusTrapKeyDown, true);
   }
   const target =
     focusTarget ||
-    modalNode.querySelector('button:not([disabled]), select:not([disabled]), input:not([disabled])');
+    modalNode.querySelector?.('button:not([disabled]), select:not([disabled]), input:not([disabled])');
   if (target && typeof target.focus === 'function') {
     target.focus();
   }
@@ -88,17 +99,104 @@ export function openAccessibleModal(modalNode, focusTarget = null) {
 export function closeAccessibleModal(modalNode) {
   if (!modalNode) return;
   modalNode.hidden = true;
-  if (activeModalNode === modalNode) {
-    activeModalNode = null;
-    applyInertToBackground(modalNode, false);
-    if (typeof window !== 'undefined') {
+  const idx = modalStack.findIndex((entry) => entry.modalNode === modalNode);
+  if (idx >= 0) {
+    const [removed] = modalStack.splice(idx, 1);
+    removed.inertTargets.forEach((node) => {
+      node.inert = false;
+    });
+    if (modalStack.length === 0 && typeof window !== 'undefined') {
       window.removeEventListener('keydown', handleFocusTrapKeyDown, true);
     }
+    if (removed.lastFocused && typeof removed.lastFocused.focus === 'function') {
+      removed.lastFocused.focus();
+    }
   }
-  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
-    lastFocusedBeforeModal.focus();
-  }
-  lastFocusedBeforeModal = null;
+}
+
+/**
+ * Diálogo de confirmação acessível (role="alertdialog", Focus Trap, Escape e restauração de foco),
+ * substituindo window.confirm() sem bloquear a thread principal.
+ */
+export function openConfirmModal({
+  title = 'Confirmar ação',
+  message = '',
+  confirmLabel = 'Confirmar',
+  cancelLabel = 'Cancelar',
+} = {}) {
+  if (typeof document === 'undefined') return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop modal-backdrop--confirm';
+    backdrop.setAttribute('role', 'alertdialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    const titleId = `confirm-title-${Date.now()}`;
+    const descId = `confirm-desc-${Date.now()}`;
+    backdrop.setAttribute('aria-labelledby', titleId);
+    backdrop.setAttribute('aria-describedby', descId);
+
+    const panel = document.createElement('div');
+    panel.className = 'modal-panel';
+
+    const heading = document.createElement('h2');
+    heading.id = titleId;
+    heading.className = 'heading-md';
+    heading.textContent = String(title);
+
+    const desc = document.createElement('p');
+    desc.id = descId;
+    desc.className = 'lead';
+    desc.textContent = String(message);
+
+    const actions = document.createElement('div');
+    actions.className = 'confirm-modal-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn--ghost';
+    cancelBtn.textContent = String(cancelLabel);
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.className = 'btn btn--primary';
+    confirmBtn.textContent = String(confirmLabel);
+
+    actions.append(cancelBtn, confirmBtn);
+    panel.append(heading, desc, actions);
+    backdrop.appendChild(panel);
+    document.body.appendChild(backdrop);
+
+    let settled = false;
+    const finish = (accepted) => {
+      if (settled) return;
+      settled = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', onKeyDown, true);
+      }
+      closeAccessibleModal(backdrop);
+      backdrop.remove();
+      resolve(accepted);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(false);
+      }
+    };
+
+    cancelBtn.addEventListener('click', () => finish(false));
+    confirmBtn.addEventListener('click', () => finish(true));
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) finish(false);
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', onKeyDown, true);
+    }
+
+    openAccessibleModal(backdrop, cancelBtn);
+  });
 }
 
 let toastTimer = null;

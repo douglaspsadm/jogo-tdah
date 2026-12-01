@@ -66,7 +66,7 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
 
   // A. Progresso da Expedição
   if (nodes.progressExpedition) {
-    nodes.progressExpedition.innerHTML = '';
+    nodes.progressExpedition.textContent = '';
     const expCards = [
       { val: String(expedition.worldsExplored), label: 'Mundos explorados' },
       { val: String(expedition.completedStages), label: 'Fases concluídas' },
@@ -145,7 +145,7 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
     }
   }
 
-  nodes.progressKpis.innerHTML = '';
+  nodes.progressKpis.textContent = '';
   kpis.forEach((k) => nodes.progressKpis.appendChild(buildMetricCardNode(k)));
 
   // Gráfico histórico (3 séries: atenção seletiva, rejeição de distratores, navegação)
@@ -155,7 +155,7 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
   });
 
   // Histórico detalhado de sessões com n/N, duração, fase, bioma, RT±var e d'
-  nodes.progressHistory.innerHTML = '';
+  nodes.progressHistory.textContent = '';
   if (!Array.isArray(store.sessions) || store.sessions.length === 0) {
     const emptyP = document.createElement('p');
     emptyP.className = 'chart-empty';
@@ -213,7 +213,7 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
   // Folha imprimível A4 (Cartão de Apoio & Rotina Primeiro -> Depois)
   const aliasPart = crewAlias ? `Tripulante: ${crewAlias} · ` : '';
   nodes.printMeta.textContent = `${aliasPart}Perfil: ${profile.label} (${profile.badge}) · Gerado em ${new Date().toLocaleDateString('pt-BR')} · Uso educacional local`;
-  nodes.printStats.innerHTML = '';
+  nodes.printStats.textContent = '';
   kpis.slice(0, 4).forEach((k) => {
     const box = document.createElement('div');
     box.className = 'print-stat-box';
@@ -222,7 +222,7 @@ export function renderProgressPanelView({ store, profileId, crewAlias = '', node
     box.append(strong, document.createElement('br'), document.createTextNode(k.label));
     nodes.printStats.appendChild(box);
   });
-  nodes.printPrompts.innerHTML = '';
+  nodes.printPrompts.textContent = '';
   (PRINT_PROMPTS[profile.id] || PRINT_PROMPTS.kids).forEach((txt) => {
     const li = document.createElement('li');
     li.textContent = txt;
