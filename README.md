@@ -10,7 +10,7 @@
 
 ### 1. Motor Adaptativo *Closed-Loop* (Dupla Tarefa)
 - **Navegação contínua + Go/No-Go:** o jogador pilota a nave por zonas de fluxo enquanto identifica símbolos-alvo e inibe distratores com dupla codificação (**forma + cor + detalhe interno**, acessível a daltonismo).
-- **Calibração psicofísica 75%–85%:** a escada adaptativa controla o ritmo e o intervalo de estímulos em tempo real com base no desempenho Go/No-Go, sem *Game Over* punitivo.
+- **Calibração psicofísica 75%–85%:** a escada adaptativa controla o ritmo e o intervalo de estímulos em tempo real em **blocos independentes de 4 estímulos** Go/No-Go, sem *Game Over* punitivo.
 - **Encontro com Guardiões:** na segunda metade de cada missão, o Guardião do mundo aparece no horizonte com aproximação progressiva, histerese suave (`0.72` / `0.62`) e feixe de sintonia sem saltos bruscos de estímulo.
 - **Trocas anunciadas de foco:** fases intermediárias e avançadas introduzem pausas anunciadas para trocar o símbolo-alvo (flexibilidade cognitiva).
 
@@ -25,38 +25,44 @@
 
 ### 3. Quatro Faixas Etárias e Tripulação Local
 - **4 perfis etários:** `kids` (7–10 anos), `teens` (11–14 anos), `teens_plus` (15–17 anos) e `adults` (18+ **Foco & Clareza**, com tema minimalista e reflexão opcional pós-sessão estritamente local).
-- **Até 6 tripulantes independentes no mesmo aparelho:** cada perfil guarda seu próprio avanço, preferências, tempo diário e histórico, com confirmação em 2 passos para criação e **exclusão completa de dados locais** via modal acessível (`LGPD`).
+- **Até 6 tripulantes independentes no mesmo aparelho:** cada perfil guarda seu próprio avanço, preferências, tempo diário (retenção dos 366 dias mais recentes) e histórico, com confirmação em 2 passos para criação e **exclusão persistente e verificável de dados locais** (`deleteCrewMemberPersisted`, removendo cópias em principal, `_bak`, `_corrupt` e chave legada, condicionada à confirmação de escrita no armazenamento local).
 
-### 4. Mini-Modo Memória de Trabalho & Curiosidades com TTS
-- **Memória de Trabalho Visual:** sequências curtas (2 a 4 símbolos, padrão W3C COGA) com reforço gentil e cancelamento seguro ao sair.
-- **Curiosidades personalizadas:** temas escolhidos pelo usuário com leitura em voz alta local em PT-BR (`Web Speech API`).
+### 4. Mini-Modo Memória de Trabalho & Curiosidades com TTS Local
+- **Memória de Trabalho Visual:** sequências curtas (2 a 4 símbolos, padrão W3C COGA) com reforço gentil, registro unitário por rodada concluída e cancelamento seguro ao sair.
+- **Curiosidades personalizadas:** temas escolhidos pelo usuário com leitura em voz alta **exclusivamente quando o aparelho possui voz local PT-BR verificável (`localService === true`)**, sem fallback para vozes remotas/nuvem.
 
 ### 5. Painel de Evolução Local, Backup e Dosagem Saudável
-- **Separação clara:** **A. Progresso da Expedição** (mundos, fases, Guardiões alcançados, insígnias, desbloqueios e próximo destino), **B. Registro de Sessões** (contagens `n/N`, tempo de reação ± variabilidade, `d'` educacional e gráfico SVG acessível com 3 séries) e **C. Memória de Trabalho** (histórico separado).
-- **Backup 100% local:** exportação e importação JSON sanitizada (protegida contra *prototype pollution*, com quarentena `_corrupt` e cópia de segurança `_bak`), além de versão pronta para impressão A4/PDF.
-- **Dosagem saudável configurável (soft limit gentil):** micro-missões de 1 a 4 min (`kids`) ou 1 a 5 min (`11+`), check-in de energia que respeita o modo de baixo estímulo salvo, aviso de higiene do sono noturno e meta diária recomendada (`10` a `30 min/dia`, sem bloqueio punitivo).
+- **Separação clara:** **A. Progresso da Expedição** (mundos, fases, Guardiões alcançados, insígnias, desbloqueios e próximo destino), **B. Registro de Sessões** (contagens `n/N`, percentuais e `d'` recalculados estritamente pelos contadores, tempo de reação ± variabilidade amostral e gráfico SVG acessível com 3 séries) e **C. Memória de Trabalho** (histórico separado).
+- **Backup 100% local:** exportação e importação JSON sanitizada (protegida contra *prototype pollution*, corridas assíncronas e adulteração de métricas, com quarentena `_corrupt` e cópia de segurança `_bak`), além de versão pronta para impressão A4/PDF.
+- **Dosagem saudável configurável (soft limit gentil):** micro-missões de 1 a 4 min (`kids`) ou 1 a 5 min (`11+`), check-in de energia que respeita o modo de baixo estímulo salvo, aviso de higiene do sono noturno e recomendação gentil antes de iniciar nova missão quando a meta diária (`10` a `30 min/dia`) é alcançada, sem bloqueio punitivo.
 
 ### 6. Acessibilidade Cognitiva (W3C COGA / WCAG 2.2 AA) e PWA Offline
 - **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* punitivos, sem perda de vidas, sem cronômetro punitivo em leitura/reflexão e sem anúncios.
-- **Controles híbridos inclusivos:** toque/arrastar, botões na tela (≥ 44×44 px, com suporte a `click` para leitores de tela e *switch access*), teclado (`←`/`→`/`A`/`D`, `Espaço`/`Enter`/`↑`, `P`/`Esc`) e inclinação opcional (com `DeviceOrientationEvent.requestPermission()` no iOS).
-- **Conforto sensorial em 1 toque:** alternância imediata de áudio e **Modo Baixo Estímulo**, reação dinâmica a `prefers-reduced-motion`, **Pausa Segura** com respiração guiada (e auto-pausa ao trocar de aba/app), zoom liberado (WCAG 1.4.4), modais com `inert` + Focus Trap (sem `window.alert`/`window.confirm`), anúncios semânticos via `aria-live`, e filtros offscreen sem dependência de `ctx.filter` (compatível com Safari 18+/iOS).
-- **PWA instalável, CSP estrita e 100% offline:** `manifest.webmanifest` com ícones PNG/SVG (incluindo `icon-192-maskable.png` e `icon-512-maskable.png` com *safe zone* de 80%), `apple-touch-icon`, Content-Security-Policy estrita (HTTP + `<meta>`) e Service Worker (`sw.js v22`) com precache atômico anti-*version-skew* e estratégia *network-first* para código/HTML + *stale-while-revalidate* para imagens.
+- **Controles híbridos inclusivos:** toque/arrastar, botões na tela (≥ 44×44 px, com suporte a `click` para leitores de tela e *switch access*), teclado (`←`/`→`/`A`/`D`, `Espaço`/`Enter`/`↑`, `P`/`Esc`) e inclinação opcional (com `DeviceOrientationEvent.requestPermission()` no iOS e detecção de inclinação sustentada).
+- **Conforto sensorial em 1 toque:** alternância imediata de áudio (com cancelamento de osciladores agendados via `GainNode` mestre) e **Modo Baixo Estímulo**, reação dinâmica a `prefers-reduced-motion`, **Pausa Segura** com respiração guiada (e auto-pausa ao trocar de aba/app), zoom liberado (WCAG 1.4.4), modais com `inert` + Focus Trap (sem `window.alert`/`window.confirm`), semântica completa no HUD (`role="progressbar"`, `aria-label` dinâmico de som), anúncios via `aria-live`, e filtros offscreen sem dependência de `ctx.filter`.
+- **Núcleo offline vs. recursos opcionais do aparelho:** todo o núcleo jogável, armazenamento local, áudio procedural e painel de evolução operam **100% offline** via PWA (`manifest.webmanifest`, `sw.js v23` com precache atômico e `waitUntil` síncrono); recursos opcionais como **leitura em voz alta (TTS)** e **controle por inclinação** dependem do suporte nativo local do aparelho/navegador (voz local PT-BR instalada ou sensor de orientação).
 
 ---
 
 ## Como Rodar, Validar e Testar Localmente
 
-Requisitos: **Node.js 22+** (zero dependências externas de produção).
+Requisitos: **Node.js 22+** (zero dependências externas de produção; `eslint` e `playwright` versionados em `devDependencies` para validação reproduzível).
 
 ```bash
+# Instalar dependências de desenvolvimento (lint + E2E)
+npm ci
+npx playwright install chromium
+
 # Abrir o jogo localmente em http://127.0.0.1:4173
 npm run dev
 
-# Executar a suíte completa de testes automatizados (119 testes em 24 arquivos)
-npm test
+# Executar validação completa (ESLint + suíte unitária + E2E Playwright)
+npm run validate
 
-# Rodar checagem estática ESLint rigorosa em src/, sw.js, scripts/ e tests/
+# Ou executar etapas individuais:
 npm run lint
+npm run test:unit
+npm run test:e2e
 ```
 
 ---
@@ -66,9 +72,10 @@ npm run lint
 ```text
 ├── index.html                    # Casca semântica acessível, meta CSP e folha A4
 ├── manifest.webmanifest          # Manifesto PWA com ícones any e maskable dedicados
-├── sw.js                         # Service Worker offline-first (v22, precache atômico)
+├── sw.js                         # Service Worker offline-first (v23, precache atômico)
 ├── eslint.config.mjs             # Configuração flat ESLint rigorosa
-├── scripts/serve.mjs             # Servidor estático local seguro com headers CSP/nosniff
+├── scripts/serve.mjs             # Servidor estático local seguro com headers CSP/nosniff e proteção realpath
+├── scripts/smoke-e2e.mjs         # Suíte E2E estrita via Playwright (1280x800, 390x844, 844x390 + C-01/M-03/M-04/M-08)
 ├── src/
 │   ├── main.js                   # Ponto de entrada e bindings da aplicação
 │   ├── styles.css                # Design system claro calmo + tema adulto + A4 + landscape
@@ -84,8 +91,8 @@ npm run lint
 │   │   ├── memory-controller.js  # Controlador do Mini-Modo Memória de Trabalho
 │   │   └── progress-panel.js     # Renderização modular do Painel de Evolução e A4
 │   ├── assets/                   # Sprites 2D, 4 biomas WebP, 4 retratos de Guardiões e ícones PWA
-│   └── engine/                   # Motor adaptativo, gameplay Canvas, game-renderer.js, campanha, celebração, memória, áudio, TTS e storage
-├── tests/                        # 24 arquivos de testes automatizados (119 testes no Node test runner)
+│   └── engine/                   # Motor adaptativo, gameplay Canvas, game-renderer.js, ids.js, campanha, celebração, memória, áudio, TTS local e storage
+├── tests/                        # Suíte de testes unitários e de regressão (Node test runner — ver STATE.md)
 └── docs/                         # GDD, decisões de design, guia de assets, plano de validação e 5 pesquisas base
 ```
 

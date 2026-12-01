@@ -8,12 +8,12 @@ Desenvolver um jogo digital neuroafirmativo, offline-first, baseado em evidênci
 1. **Zero *Dark Patterns*:** proibido implementar *loot boxes*, *streaks* que punem faltas, perda de "vidas", cronômetros punitivos em leitura/reflexão, *FOMO*, anúncios ou rolagem infinita.
 2. **Posicionamento Regulatório (Brasil):** ferramenta estritamente **educacional, lúdica e de bem-estar** (não diagnóstica e não substitutiva de psicoterapia/medicação), respeitando **ANVISA RDC nº 657/2022**, **CFP Res. 31/2022**, **LGPD**, **Lei nº 14.254/2021** e **ECA Digital (Lei nº 15.211/2025)**.
 3. **Acessibilidade Cognitiva (W3C COGA) e Ergonomia Real:**
-   - Máximo de 1 a 3 elementos/instruções por tela fora do gameplay ativo.
+   - Máximo de 1 a 3 instruções ou decisões principais por tela fora do gameplay ativo.
    - Tipografia *sans-serif* limpa, sem itálico, alto contraste e fundos limpos atrás de texto.
    - Controles alternativos obrigatórios: suporte a **toque/setas/teclado/botões na tela** além de acelerômetro/inclinação (mitigando náusea, fadiga e limitações motoras).
    - Controle sensorial em 1 toque (áudio, redução de movimento/efeitos, contraste) e **Pausa Segura** sempre acessível.
    - Tolerância a daltonismo: nunca depender apenas de cor para distinguir alvos de distratores (usar **forma + cor + ícone/padrão**).
-4. **Dosagem Saudável:** micro-missões de 3–5 minutos com encerramento gentil (*wrap-up*) e teto diário configurável para prevenir hiperestimulação e *Internet Gaming Disorder* (IGD).
+4. **Dosagem Saudável:** micro-missões curtas (**1–4 min em `kids` e 1–5 min em `11+`**) com encerramento gentil (*wrap-up*) e teto diário configurável para prevenir hiperestimulação e *Internet Gaming Disorder* (IGD).
 5. **Privacidade e Offline-First:** zero cadastro obrigatório, armazenamento 100% local (IndexedDB/localStorage), zero envio de dados pessoais ou áudio infantil à nuvem, zero *chatbot* aberto de IA para menores.
 
 ## 1.1 Avaliação Obrigatória de Novas Ideias (`guardiao-padrao-ouro`)

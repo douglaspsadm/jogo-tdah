@@ -152,7 +152,7 @@ A auditoria deve seguir os requisitos de acessibilidade já adotados pelo projet
 - [ ] Contraste entre alvo, cenário, pista e interface é suficiente.
 - [ ] Textos não são incorporados em imagens de fundo.
 - [ ] Instruções são curtas, concretas e apresentadas no momento necessário.
-- [ ] A tela não acumula elementos desnecessários fora da área de jogo ativo; respeitar a diretriz interna de 1–3 elementos por tela quando aplicável.
+- [ ] A tela não acumula elementos desnecessários fora da área de jogo ativo; respeitar a diretriz interna de 1–3 instruções ou decisões principais por tela quando aplicável.
 
 ### 6.3 Movimento e áudio
 
@@ -401,11 +401,18 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 
 ---
 
-## 18. Registro de Execução — Etapas 11 a 14 e Auditoria Técnica (Rodadas 1–3 · 01/12/2026)
+## 18. Registro de Execução — Plano de Correção P0–P2 e Validação Reproduzível (01/12/2026)
 
-1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`; `alert` e `confirm` removidos dos globals).
-2. **Suíte unitária e de contratos (`npm test`):** **119/119 testes passando** em 24 arquivos (`node --test`). Esta suíte valida lógica determinística, segurança, persistência, invariantes matemáticos e integridade de arquivos — **não** substitui validação E2E em navegador real nem benchmark em hardware físico.
-3. **Smoke E2E (`npm run test:e2e` / `scripts/smoke-e2e.mjs`):** script versionado com suporte a `1280×800`, `390×844` e `844×390`. *Limitação do ambiente atual (§14.8):* o pacote npm `playwright` não está instalado nesta VM; o script trata a ausência com saída limpa e instruções claras para execução em ambiente com Playwright.
+1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`eslint` versionado em `devDependencies` + `package-lock.json`).
+2. **Suíte unitária e de contratos (`npm run test:unit`):** **161/161 testes passando** em 28 arquivos (`node --test`), cobrindo:
+   - **PRIV-01..06 + M-07 (`tests/storage_privacy.test.mjs`):** exclusão persistente verificável (`principal`, `_bak`, `_corrupt`, chave legada), falhas de cota/segurança, IDs robustos e deduplicação na hidratação.
+   - **ADP-01..06 + RT SD (`tests/adaptive.test.mjs`):** blocos independentes de 4 estímulos, rejeição de eventos desconhecidos, ausência de dupla penalização e desvio-padrão amostral sobre média exata.
+   - **DOS-01..07 (`tests/dosage_retention.test.mjs`):** retenção dos 366 dias de calendário mais recentes, rejeição de datas inválidas, teto de 86.400s/dia e poda imediata em `addPlayedSeconds()`.
+   - **MET-01..06 + Memória unitária (`tests/progress_data_integrity.test.mjs`):** recálculo estrito de percentuais e `d'` pelos contadores e registro unitário (`roundsCompleted: 1`) na Memória de Trabalho.
+   - **M-02, M-03, M-04, M-08 (`tests/ui_races_hud_tilt.test.mjs`):** inclinação sustentada (`tiltEngaged`), `--primary-hover` nos 4 temas, `getDailyDosageStatus()` e semântica ARIA do HUD.
+   - **M-05, M-09, TTS, Symlink (`tests/sw_lifecycle.test.mjs`, `tests/audio_tts.test.mjs`, `tests/serve.test.mjs`):** `waitUntil` síncrono no `sw.js v23`, cancelamento de osciladores via `GainNode` mestre, TTS estritamente local (`localService === true`) e proteção contra travessia por link simbólico (`fs.realpath`).
+3. **Smoke E2E estrito (`npm run test:e2e` / `scripts/smoke-e2e.mjs`):** executado em Playwright Chromium real (`1280×800`, `390×844` e `844×390` + cenários C-01 exclusão após reload, M-03 `--primary-hover` nos 4 temas, M-04 diálogo gentil de meta diária e M-08 semântica do HUD) com falha obrigatória caso `playwright` não esteja instalado.
+4. **Pendências para selo final:** validação manual em hardware físico (leitor de tela, zoom 200%, reduced motion, inclinação real, áudio e benchmark de 60 fps em Android de entrada).
 
 ---
 
@@ -415,12 +422,12 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 
 | ID | Fluxo Validado | Critérios de Aceite Observáveis |
 |---|---|---|
-| **E2E-01** | Onboarding e tripulação | Criar tripulante em cada uma das 4 faixas (`kids`, `teens`, `teens_plus`, `adults`), confirmar criação em 2 passos, verificar tema adulto e `Nave Limpa` padrão em `15–17`/`18+`, e excluir tripulante via modal acessível `openConfirmModal` (`role="alertdialog"`, sem `window.confirm`). |
+| **E2E-01** | Onboarding e tripulação | Criar tripulante em cada uma das 4 faixas (`kids`, `teens`, `teens_plus`, `adults`), confirmar criação em 2 passos, verificar tema adulto e `Nave Limpa` padrão em `15–17`/`18+`, e excluir tripulante via modal acessível `openConfirmModal` (`role="alertdialog"`, sem `window.confirm`) com verificação pós-reload (C-01). |
 | **E2E-02** | Ciclo completo de missão, pausa e troca de foco | Iniciar missão, atravessar aquecimento (`tutorial1`), escolher símbolo-alvo (`intro2`), responder Go/No-Go, acionar Pausa Segura (`P`/`Esc`/botão), retomar sem duplicação de `rAF`, atravessar troca de foco (`rule_switch`) e concluir em `celebration → summary`. |
 | **E2E-03** | Persistência após reload e resiliência de storage | Recarregar a página após concluir fase e alterar preferências (`lowStim`, bioma, nave, limite diário); confirmar restauração integral via `localStorage` e recuperação automática via `_bak` + quarentena `_corrupt` quando `trilha_do_foco_crew_v2` é corrompido. |
-| **E2E-04** | Exportação e importação de backup JSON | Exportar `.json`, limpar storage ou criar novo perfil, importar o backup e confirmar restauração de fase, insígnias, sessões, Memória de Trabalho e totais; testar rejeição segura de JSON inválido e payload > 512 KB. |
-| **E2E-05** | Acessibilidade, teclado e zoom 200% | Navegar por teclado (`Tab`/`Shift+Tab`/`Enter`/`Esc`) verificando Focus Trap e `inert` em modais, alvos táteis `>= 44×44 px` em retrato/paisagem, reflow sem scroll horizontal sob zoom 200%, `prefers-reduced-motion` dinâmico e pré-visualização `@media print` A4. |
-| **E2E-06** | Offline real e atualização de Service Worker | Carregar online, registrar `sw.js v22`, ativar modo offline no navegador, recarregar a página e completar uma missão + abrir Painel de Evolução; simular atualização de versão de cache verificando limpeza de caches antigos sem perda de dados locais. |
+| **E2E-04** | Exportação, importação e corridas assíncronas | Exportar `.json`, limpar storage ou criar novo perfil, importar o backup e confirmar restauração de fase, insígnias, sessões, Memória de Trabalho e totais; testar rejeição segura de JSON inválido, payload > 512 KB e cancelamento seguro sob troca de perfil durante leitura assíncrona (M-06). |
+| **E2E-05** | Acessibilidade, teclado e zoom 200% | Navegar por teclado (`Tab`/`Shift+Tab`/`Enter`/`Esc`) verificando Focus Trap e `inert` em modais, alvos táteis `>= 44×44 px` em retrato/paisagem, reflow sem scroll horizontal sob zoom 200%, `prefers-reduced-motion` dinâmico, semântica do HUD (`role="progressbar"`, M-08) e pré-visualização `@media print` A4. |
+| **E2E-06** | Offline real e atualização de Service Worker | Carregar online, registrar `sw.js v23`, ativar modo offline no navegador, recarregar a página e completar uma missão + abrir Painel de Evolução; simular atualização de versão de cache verificando limpeza de caches antigos sem perda de dados locais. |
 
 ### 19.2 Protocolo Objetivo de Benchmark em Dispositivo Real (Hardware Físico)
 

@@ -15,7 +15,7 @@ O design do **Trilha do Foco** traduz diretamente cinco mecanismos consolidados 
 | **Gestão de Interferência (*Interference Management*)** | *NeuroRacer* (Anguera & Gazzaley, *Nature*, 2013); Gazzaley, Clapp & Nobre | **Dupla tarefa simultânea:** manter a nave nas **Zonas de Fluxo** (rede de alerta / controle visuomotor contínuo) **enquanto** responde a estímulos *Go/No-Go* (rede executiva / resolução de conflito). |
 | **Modulação *Top-Down* (Amplificação + Supressão)** | Gazzaley & Nobre; EEG de Teta Frontal Medial (MFT, 4–7 Hz; Gallen et al., 2021) | Treina separadamente **amplificação** (clicar rápido no símbolo-alvo = reduzir omissões) e **supressão** (ignorar distratores visuais = reduzir falsos alarmes). |
 | **Escada Psicofísica *Closed-Loop* (75%–85%)** | Mishra & Gazzaley (2014); Stamatis et al. (*Translational Psychiatry*, 2024) | O algoritmo ajusta velocidade e cadência continuamente para manter o jogador na **zona ótima de 75%–85% de sucesso**, monitorando **$d'$ (sensibilidade discriminativa)**, tempo de reação e precisão de navegação — **sem *Game Over***. |
-| **BKT com Deslize Impulsivo $P(S)$ e Esquecimento $P(F)$** | Benchmarks *pyBKT* (AUC 0,83–0,85); aversão ao atraso (Mies et al., 2018) | Impede que um único clique impulsivo regrida o progresso; usa feedback imediato **informacional** (evitando o efeito de superjustificação de Deci, Koestner & Ryan, 1999, $d = -0{,}40$). |
+| **BKT com Deslize Impulsivo $P(S)$ e Esquecimento $P(F)$** | Benchmarks *pyBKT* (AUC 0,83–0,85); aversão ao atraso (Mies et al., 2018) | **Sinal experimental interno (`state.mastery`):** calculado em memória sem controlar velocidade, progressão ou revisão nesta versão (que usa a escada 75%–85% em blocos independentes de 4 estímulos). Mantém feedback imediato **informacional** (evitando o efeito de superjustificação de Deci, Koestner & Ryan, 1999, $d = -0{,}40$). |
 | **Superação do Hiato de Transferência (*Near* → *Far*)** | EAGG (Westwood et al., 2023); Oh et al. (2024); Lee et al. (2025); Lin et al. (2025) | Reconhece que treino cognitivo abstrato (*bottom-up*) não basta sozinho: acopla **regulação emocional explícita (Pausa Segura)**, **troca de regra (flexibilidade cognitiva)** e **Ponte para o Cotidiano** (micro-ação real fora da tela). |
 
 ---
@@ -41,6 +41,7 @@ Antes de jogar (leva menos de 10 segundos):
 - **4 Mundos / Biomas (fonte única `src/config/worlds.js`) + Constelações Infinitas:** *Vale dos Vagalumes* (`river`), *Ilhas das Nuvens* (`clouds`), *Bosque dos Ventos* (`forest`) e *Nebulosa Calma* (`nebula`), evitando fadiga de cenário único.
 - **Duração da Micro-Missão:** `1 min`, `3 min`, `4 min` (para todas as faixas) e `5 min` (apenas `11+`).
 - **Controles Acessíveis:** Toque/Arrastar, Botões `◀ ▶` (≥ 44×44 px) e Teclado ativos por padrão; **Inclinar aparelho (acelerômetro)** disponível apenas como **opção voluntária** (eliminando náusea vestibular e atendendo limitações motoras).
+- **Leitura em Voz Alta (TTS Local Condicional):** os botões `🔊 Ouvir` aparecem exclusivamente quando o navegador disponibiliza voz PT-BR local verificável (`localService === true`), sem fallback para vozes remotas/nuvem.
 
 ### Tela 3 — Gameplay 2.5D (Onboarding Escalonado + Dupla Tarefa)
 O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
@@ -53,14 +54,15 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
 3. **Missão Adaptativa em Ciclo Fechado:**
    - O jogador mantém a nave passando pelas Zonas de Fluxo enquanto símbolos surgem em perspectiva acima da pista (proporção Go/No-Go progressiva `D-016`: 50% no Mundo 1, até 60% para `kids` e 65% para `11+` no Mundo 3+).
    - Deve acionar **`ALVO`** (botão grande no canto inferior direito ou tecla `Espaço`) **apenas** quando aparecer o símbolo-alvo, inibindo o clique nos distratores.
-   - **Escada Psicofísica (75%–85% em blocos de 4 estímulos):**
-     - Acurácia recente `> 85%` → aumenta suavemente velocidade e frequência.
+   - **Escada Psicofísica (75%–85% em blocos independentes de 4 estímulos):**
+     - Ao completar 4 estímulos válidos, calcula a acurácia exclusivamente sobre esse bloco e limpa integralmente o buffer após a decisão (inclusive na faixa de manutenção 75%–85%, sem carregar resultados do bloco anterior):
+     - Acurácia `> 85%` → aumenta suavemente velocidade e frequência.
      - Acurácia entre `75% e 85%` → mantém na zona ótima de calibração.
-     - Acurácia `< 75%` ou 2 cliques impulsivos seguidos → desacelera suavemente e ativa o **Modo Foco (*Greyscale Shift*)**: o cenário de fundo fica dessaturado (versão pré-renderizada sem `ctx.filter`), deixando em cor viva apenas o alvo, a trilha e a nave!
+     - Acurácia `< 75%` ou 2 cliques impulsivos seguidos (sem duplicar redução já aplicada pela escada) → desacelera suavemente e ativa o **Modo Foco (*Greyscale Shift*)**: o cenário de fundo fica dessaturado (versão pré-renderizada sem `ctx.filter`), deixando em cor viva apenas o alvo, a trilha e a nave!
    - **Troca de Foco Anunciada:** nas fases que habilitam troca de foco, um aviso pausa a pista e anuncia o novo símbolo-alvo, exercitando flexibilidade cognitiva sem surpresa punitiva.
 
 ### Tela 4 — HUD Ultralimpo e Pausa Segura
-- **HUD mínimo:** apenas botão **Pausa Segura (`❚❚`)**, lembrete visual do símbolo-alvo, barra de progresso suave (sem contagem regressiva ansiosa), botão **1-toque Modo Foco (`◐`)** e **1-toque Som (`🔊/🔇`)**.
+- **HUD mínimo:** apenas botão **Pausa Segura (`❚❚`)**, lembrete visual do símbolo-alvo, barra de progresso semântica (`role="progressbar"`, sem contagem regressiva ansiosa), botão **1-toque Modo Foco (`◐`)** e **1-toque Som (`🔊/🔇` com `aria-label` dinâmico e cancelamento de osciladores agendados)**.
 - **Pausa Segura (sempre acessível + auto-pausa em background e após 28s de inatividade):** abre um círculo animado de **respiração visual guiada (ritmo 4-4)**, lembrete corporal (*"alongue ombros e mãos"*) e opção de retomar ou encerrar gentilmente sem perder o progresso salvo.
 
 ### Tela 5 — Encerramento Gentil + Ponte para a Vida Real
@@ -69,17 +71,17 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
   - *Fluxo na Trilha (%)* — precisão visuomotora (`n de N`)
   - *Atenção Seletiva (%)* — amplificação / taxa de acertos (`n de N`)
   - *Controle do Impulso (%)* — supressão / rejeição correta de distratores (`n de N`)
-  - Para `teens`, `teens_plus` e `adults`: *Tempo de Reação Médio (ms ± DP amostral)*
+  - Para `teens`, `teens_plus` e `adults`: *Tempo de Reação Médio (ms ± DP amostral sobre média exata)*
   - Para `adults` (18+): *Discriminação ($d'$)* — métrica educacional de Teoria de Detecção de Sinal (`>= 4` alvos e `>= 4` distratores)
 - **Check-in Emocional 1 Toque (`D-015`) e Ponte para o Cotidiano:** 1 micro-ação concreta fora da tela (`dailyTips` curados sem repetição imediata).
-- **Contador de Dosagem Diária (soft limit gentil):** exibe minutos focados hoje frente à meta recomendada da faixa etária (`10`–`30 min/dia`), sugerindo descanso sem bloqueio punitivo.
+- **Contador de Dosagem Diária (soft limit gentil):** exibe minutos focados hoje frente à meta recomendada da faixa etária (`10`–`30 min/dia`) e apresenta recomendação gentil antes de iniciar nova missão quando a meta é alcançada, sem bloqueio punitivo.
 
 ---
 
 ## 3. O Que É Proibido no Jogo (Regras Inegociáveis)
 - **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* que punem faltas, sem perda de vidas, sem cronômetro regressivo estressante, sem anúncios, sem *FOMO*.
 - **Zero *chatbot* aberto de IA** conversando com crianças ou adolescentes (diretrizes APA e American Psychiatric Association, 2025–2026).
-- **Zero coleta de dados na nuvem:** tudo roda 100% offline no aparelho (PWA + `localStorage`), em conformidade com LGPD (Art. 14) e ECA Digital (Lei nº 15.211/2025).
+- **Zero coleta de dados na nuvem:** o núcleo do jogo opera 100% offline no aparelho (PWA + `localStorage`), projetado com práticas alinhadas à LGPD (incluindo Art. 14) e ao ECA Digital (Lei nº 15.211/2025) — o que representa desenho técnico de privacidade local, não certificação jurídica formal.
 - **Zero dependência exclusiva de cor ou acelerômetro:** acessível para daltonismo e limitações motoras; sem aceleração sonora estressante ou flashes fotossensíveis.
 
 ---
@@ -158,4 +160,4 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
   - `rtVariabilityMs`: desvio padrão **amostral** (`n - 1`) para `rts.length >= 3` (`null` abaixo de 3).
   - `dPrime`: Teoria de Detecção de Sinal (correção log-linear `+0.5 / +1`), exigindo `MIN_DPRIME_TRIALS_PER_TYPE = 4` alvos e 4 distratores (`null` abaixo disso).
 - **Observação regulatória (ANVISA RDC 657/2022 / CFP Res. 31/2022):** a faixa 75–85% é referência teórica da literatura usada apenas como parâmetro interno de calibração adaptativa — nunca promessa clínica ou diagnóstica.
-- **Recursos Implementados (Etapas 10–14 + Auditoria Técnica Rodadas 1–3):** Painel de Evolução (Expedição + Insígnias + Registro de Sessões + Memória de Trabalho separada), Cartão A4 PDF (`beforeprint` + `@page`), check-in de energia gentil (`D-013`), check-in emocional 1 toque e `dailyTips` curados (`D-015`), proporção Go/No-Go progressiva (`D-016`), continuidade adaptativa conservadora (`D-017`), critério anti-AFK + pausa por inatividade (28s), `inert` + Focus Trap, toast acessível sem `alert()`, ícones PWA `maskable` dedicados e `sw.js v22`.
+- **Recursos Implementados (Etapas 10–14 + Auditoria Técnica Rodadas 1–3 + Plano de Correção P0–P2):** Painel de Evolução (Expedição + Insígnias + Registro de Sessões com métricas recalculadas pelos contadores + Memória de Trabalho unitária), exclusão persistente verificável (`deleteCrewMemberPersisted`), retenção dos 366 dias mais recentes, Cartão A4 PDF (`beforeprint` + `@page`), check-in de energia gentil (`D-013`), check-in emocional 1 toque e `dailyTips` curados (`D-015`), proporção Go/No-Go progressiva (`D-016`), continuidade adaptativa conservadora (`D-017`), critério anti-AFK + pausa por inatividade (28s) com `tiltEngaged`, `inert` + Focus Trap, toast acessível sem `alert()`, TTS estritamente local (`localService === true`), cancelamento de áudio via `GainNode` mestre, ícones PWA `maskable` dedicados e `sw.js v23`.

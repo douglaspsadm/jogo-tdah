@@ -1473,7 +1473,7 @@ el.inputImportJson.addEventListener('change', async (e) => {
 
   const opToken = ++importOpToken;
   const capturedCrewId = appState.activeCrew?.id || null;
-  const controlsToLock = [el.inputImportJson, el.btnExportJson, el.btnCrewModal].filter(Boolean);
+  const controlsToLock = [el.inputImportJson, el.btnExportJson, el.btnChangeAge].filter(Boolean);
   controlsToLock.forEach((ctrl) => {
     ctrl.disabled = true;
   });

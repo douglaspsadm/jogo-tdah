@@ -1,6 +1,6 @@
-# Análise Integrada das 3 Pesquisas e da Gravação de Tela — Base para o Desenvolvimento do Jogo TDAH
+# Análise Integrada das 3 Pesquisas Iniciais e da Gravação de Tela — Base para o Desenvolvimento do Jogo TDAH
 
-Este documento consolida a análise crítica das **3 pesquisas científicas e de mercado** da pasta `Pesquisa` e a **dissecação técnica da gravação de tela** do jogo de referência (`EndeavorRx` — versão demo, 5m06s, 2340×1080 @ 60fps), convertendo todos os achados em **decisões concretas de Game Design, Arquitetura e Conformidade Legal** para desenvolver um jogo próprio, gratuito/acessível, neuroafirmativo e em português brasileiro.
+Este documento consolida a análise crítica das **3 pesquisas científicas e de mercado iniciais** (`docs/pesquisas/01..03`, posteriormente complementadas pelas pesquisas `04` e `05` no acervo de 5 documentos do repositório) e a **dissecação técnica da gravação de tela** do jogo de referência (`EndeavorRx` — versão demo, 5m06s, 2340×1080 @ 60fps), convertendo todos os achados em **decisões concretas de Game Design, Arquitetura e Conformidade Legal** para desenvolver um jogo próprio, gratuito/acessível, neuroafirmativo e em português brasileiro.
 
 ---
 
@@ -67,7 +67,7 @@ A gravação analisada (`Screen_Recording_20261130_065527_Ende...`, 2340×1080 l
 | **Mecânica Núcleo** | Dupla tarefa adaptativa (*tracking* motor + discriminação *Go/No-Go*) com ajuste *closed-loop* sem *Game Over*. | Manter o princípio científico de dupla tarefa + adaptação *closed-loop*, **adicionando modos de flexibilidade cognitiva (troca de regra anunciada) e memória de trabalho** para reduzir monotonia e ampliar funções executivas. |
 | **Controles e Ergonomia** | Apenas inclinação (*Tilt*) + toque no botão `Target`. | **Controles híbridos configuráveis:** Arrastar/Botões na tela (padrão acessível), Teclado/Setas (desktop/tablet) **e** Inclinação opcional — eliminando náusea vestibular e atendendo limitações motoras. |
 | **Acessibilidade Visual (Daltonismo)** | Criaturas quase idênticas diferenciadas principalmente por cor (vermelho/amarelo/azul). | **Dupla codificação obrigatória:** todo alvo e distrator combina **Forma Geométrica Única + Cor de Alto Contraste + Ícone/Padrão** (ex.: Estrela Dourada vs. Losango Roxo vs. Círculo Azul). |
-| **Sobrecarga Sensorial** | Aceleração de áudio e efeitos 3D pesados (trava em Android básico). | **2D/2.5D leve em Canvas/WebGL (60fps até em Android de entrada)** + **Modo Baixo Estímulo em 1 toque** (inspirado no *greyscale shift* observado em 04:00, reduzindo saturação do fundo para destacar alvos) + controle independente de som/efeitos. |
+| **Sobrecarga Sensorial** | Aceleração de áudio e efeitos 3D pesados (trava em Android básico). | **2D/2.5D leve em Canvas 2D (meta mensurável de 60 fps em Android de entrada, pendente de benchmark em hardware físico)** + **Modo Baixo Estímulo em 1 toque** (inspirado no *greyscale shift* observado em 04:00, reduzindo saturação do fundo para destacar alvos) + controle independente de som/efeitos. |
 | **Transferência para a Vida Real** | Apenas treino abstrato de atenção; sem módulo emocional ou rotina. | **Ciclo Completo de 5 minutos:** (1) Check-in rápido de Energia/Conforto (5s) → (2) Micro-missão jogável (3–4 min) com **Botão de Pausa Segura** (respiração visual 60s) → (3) Encerramento gentil com **Ponte para o Cotidiano** (ex.: 1 micro-ação de foco/calma fora da tela). |
 | **Dosagem & Ética** | Bloqueio rígido e assinatura cara em inglês. | **100% em PT-BR, gratuito/aberto, offline-first (PWA)**, teto diário configurável com *wrap-up* gentil, zero *dark patterns*, zero cadastro obrigatório. |
 
@@ -90,7 +90,7 @@ O motor de dificuldade ajusta em janelas móveis (a cada 10–15 segundos ou 5 e
    - Queda de precisão ou rajada de erros impulsivos → reduz ritmo automaticamente, ativa **suporte de saliência visual** (dessaturação suave do fundo para destacar o alvo) e nunca exibe tela de derrota.
 
 ### 3.3 Stack Técnica Recomendada (MVP Offline-First)
-- **Frontend / Engine:** Web App **PWA (HTML5 Canvas 2D + ES Modules Vanilla JS ou TypeScript + Vite)** — leve, zero dependência pesada, roda a 60fps em qualquer celular Android de entrada, tablet ou desktop, 100% offline via Service Worker.
+- **Frontend / Engine:** Web App **PWA (HTML5 Canvas 2D + ES Modules Vanilla JS)** — arquitetura leve, zero dependência pesada de produção, projetada com **meta mensurável de 60 fps (p95 ≤ 20 ms) em Android de entrada, tablet e desktop (pendente de medição em aparelho físico conforme `docs/plano-de-validacao.md §19.2`)**, 100% offline via Service Worker.
 - **Persistência:** `IndexedDB` / `localStorage` com salvamento contínuo (à prova de bloqueio de tela) + exportação/importação local em JSON (sem servidor, privacidade total).
 - **Áudio:** Web Audio API procedural suave (tons calmos sem estresse) + opção de mudo em 1 toque.
 - **Testes:** `node --test` para lógica pura do motor adaptativo (*closed-loop* / BKT) + Playwright para validação visual e de responsividade (Mobile landscape/portrait e Desktop).
