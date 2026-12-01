@@ -9,10 +9,15 @@ export function isTtsSupported() {
 }
 
 const PTBR_VOICE_HINTS = ['luciana', 'francisca', 'maria', 'vitoria', 'vitória', 'camila', 'fernanda'];
+let cachedVoice = null;
+let voicesListenerBound = false;
 
-function pickPtBrVoice() {
+function resolvePtBrVoiceFromList() {
   if (!isTtsSupported()) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
+  const voices =
+    typeof window.speechSynthesis.getVoices === 'function'
+      ? window.speechSynthesis.getVoices() || []
+      : [];
   const ptBr = voices.filter(
     (v) => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith('pt-br')
   );
@@ -21,6 +26,27 @@ function pickPtBrVoice() {
     PTBR_VOICE_HINTS.some((h) => `${v.name} ${v.voiceURI}`.toLowerCase().includes(h))
   );
   return preferred || ptBr[0];
+}
+
+function bindVoicesChangedListener() {
+  if (voicesListenerBound || !isTtsSupported()) return;
+  voicesListenerBound = true;
+  try {
+    if (typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', () => {
+        cachedVoice = resolvePtBrVoiceFromList();
+      });
+    }
+  } catch {
+    // Ignora navegadores sem EventTarget em speechSynthesis
+  }
+}
+
+function pickPtBrVoice() {
+  bindVoicesChangedListener();
+  const resolved = resolvePtBrVoiceFromList();
+  if (resolved) cachedVoice = resolved;
+  return cachedVoice;
 }
 
 export function stopSpeaking() {

@@ -89,7 +89,7 @@ export function aggregateProgress(sessions = [], totals = null) {
   let navCount = 0;
   let sumDPrime = 0;
   let dPrimeCount = 0;
-  let bestPeak = 1.0;
+  let bestPeak = null;
   let totalBoss = 0;
 
   for (const s of sessions) {
@@ -111,7 +111,11 @@ export function aggregateProgress(sessions = [], totals = null) {
       sumDPrime += sm.dPrime;
       dPrimeCount += 1;
     }
-    if (typeof sm.peakSpeedRatio === 'number' && sm.peakSpeedRatio > bestPeak) {
+    if (
+      typeof sm.peakSpeedRatio === 'number' &&
+      Number.isFinite(sm.peakSpeedRatio) &&
+      (bestPeak === null || sm.peakSpeedRatio > bestPeak)
+    ) {
       bestPeak = sm.peakSpeedRatio;
     }
     totalBoss += Number(sm.bossCaptures) || 0;
@@ -150,7 +154,7 @@ export function aggregateProgress(sessions = [], totals = null) {
     avgImpulse: impulseCount > 0 ? Math.round(sumImpulse / impulseCount) : null,
     avgNavigation: navCount > 0 ? Math.round(sumNav / navCount) : null,
     avgDPrime: dPrimeCount > 0 ? +(sumDPrime / dPrimeCount).toFixed(2) : null,
-    bestPeakRatio: +bestPeak.toFixed(1),
+    bestPeakRatio: bestPeak !== null ? +bestPeak.toFixed(1) : null,
     totalBossCaptures: resolvedBoss,
     trendPoints,
   };

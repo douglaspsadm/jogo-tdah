@@ -129,7 +129,13 @@ export function pickCuriosity({ interests = [], profileId = 'kids', seenIds = []
   const candidates = pool.length > 0 ? pool : CURIOSITIES;
 
   const unseen = candidates.filter((c) => !seenIds.includes(c.id));
-  const finalPool = unseen.length > 0 ? unseen : candidates;
+  const poolExhausted = unseen.length === 0;
+  let finalPool = unseen;
+  if (poolExhausted) {
+    const lastSeenId = Array.isArray(seenIds) && seenIds.length > 0 ? seenIds[seenIds.length - 1] : null;
+    const withoutLast = candidates.filter((c) => c.id !== lastSeenId);
+    finalPool = withoutLast.length > 0 ? withoutLast : candidates;
+  }
   const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
   const topicMeta = INTEREST_TOPICS.find((t) => t.id === chosen.topic) || INTEREST_TOPICS[0];
 
@@ -144,5 +150,6 @@ export function pickCuriosity({ interests = [], profileId = 'kids', seenIds = []
     topicLabel: topicMeta.label,
     topicIcon: topicMeta.icon,
     text,
+    poolExhausted,
   };
 }

@@ -139,15 +139,19 @@ export function preloadSprites() {
   if (typeof Image === 'undefined') {
     return Promise.resolve({});
   }
-  if (preloadPromise) return preloadPromise;
-
   const entries = [
     ...Object.entries(SPRITE_PATHS),
     ...Object.entries(GUARDIAN_PORTRAIT_PATHS).map(([id, src]) => [`portrait-${id}`, src]),
     ...Object.entries(BIOME_BG_PATHS).map(([id, src]) => [getBiomeBackgroundKey(id), src]),
   ];
+  const missing = entries.filter(([key]) => !loadedImages.has(key));
+  if (missing.length === 0) {
+    return Promise.resolve(entries.map(([key]) => key));
+  }
+  if (preloadPromise) return preloadPromise;
+
   preloadPromise = Promise.all(
-    entries.map(
+    missing.map(
       ([key, src]) =>
         new Promise((resolve) => {
           const img = new Image();
@@ -162,7 +166,9 @@ export function preloadSprites() {
           img.src = src;
         })
     )
-  );
+  ).finally(() => {
+    preloadPromise = null;
+  });
   return preloadPromise;
 }
 

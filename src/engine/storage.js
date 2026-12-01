@@ -24,7 +24,7 @@ export function getDefaultStore(ageId = 'kids') {
   return createCrewMemberData(ageId);
 }
 
-function computeTotalsFromSessions(sessions = []) {
+export function computeTotalsFromSessions(sessions = []) {
   let seconds = 0;
   let bossCaptures = 0;
   for (const s of sessions) {
@@ -106,21 +106,39 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
     const legacyRaw = storage.getItem(LEGACY_KEY);
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw);
-      const ageId = legacy.selectedAge || 'kids';
+      const ageId = legacy?.selectedAge || 'kids';
       const res = addCrewMember(createCrewRegistry(), {
         alias: 'Tripulante 1',
         avatar: '🦊',
         ageId,
       });
       if (res.ok) {
-        const legacySessions = Array.isArray(legacy.sessions) ? legacy.sessions : [];
+        const defaults = createCrewMemberData(ageId);
+        const legacySessions = Array.isArray(legacy?.sessions) ? legacy.sessions : [];
         res.entry.data = {
-          ...res.entry.data,
-          ...legacy,
+          ...defaults,
+          ...(legacy && typeof legacy === 'object' ? legacy : {}),
           ageId,
           ageConfirmed: ageId !== 'adults',
-          currentStage: Math.max(1, Number(legacy.currentStage) || 1),
-          totals: normalizeTotals(legacy.totals, legacySessions),
+          currentStage: Math.max(1, Number(legacy?.currentStage) || 1),
+          badges: Array.isArray(legacy?.badges) ? legacy.badges : defaults.badges,
+          interests:
+            Array.isArray(legacy?.interests) && legacy.interests.length > 0
+              ? legacy.interests
+              : defaults.interests,
+          seenCuriosities: Array.isArray(legacy?.seenCuriosities)
+            ? legacy.seenCuriosities
+            : defaults.seenCuriosities,
+          preferences: {
+            ...defaults.preferences,
+            ...(legacy?.preferences && typeof legacy.preferences === 'object' ? legacy.preferences : {}),
+          },
+          dailySeconds:
+            legacy?.dailySeconds && typeof legacy.dailySeconds === 'object'
+              ? legacy.dailySeconds
+              : defaults.dailySeconds,
+          sessions: legacySessions,
+          totals: normalizeTotals(legacy?.totals, legacySessions),
         };
         saveRegistry(res.registry, storage);
         return res.registry;
@@ -163,7 +181,7 @@ export function addPlayedSeconds(storeData, seconds, date = new Date()) {
   return getTodayMinutes(storeData, date);
 }
 
-export function recordCompletedSession(storeData, sessionData, date = new Date()) {
+export function recordCompletedSessionWithMeta(storeData, sessionData, date = new Date()) {
   const sm = sessionData?.summary;
   // Não grava sessões encerradas no tutorial (zero estímulos apresentados), preservando o limite de 40 sessões
   if (
@@ -173,7 +191,7 @@ export function recordCompletedSession(storeData, sessionData, date = new Date()
     sm.targetsShown === 0 &&
     sm.distractorsShown === 0
   ) {
-    return storeData;
+    return { recorded: false, sessionId: null, storeData };
   }
 
   storeData.sessions = Array.isArray(storeData.sessions) ? storeData.sessions : [];
@@ -185,15 +203,20 @@ export function recordCompletedSession(storeData, sessionData, date = new Date()
   storeData.totals.seconds += durationSec;
   storeData.totals.bossCaptures += bossCaptures;
 
+  const sessionId = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   storeData.sessions.unshift({
-    id: `${Date.now()}`,
+    id: sessionId,
     date: todayKey(date),
     ...sessionData,
   });
   if (storeData.sessions.length > 40) {
     storeData.sessions.length = 40;
   }
-  return storeData;
+  return { recorded: true, sessionId, storeData };
+}
+
+export function recordCompletedSession(storeData, sessionData, date = new Date()) {
+  return recordCompletedSessionWithMeta(storeData, sessionData, date).storeData;
 }
 
 /**

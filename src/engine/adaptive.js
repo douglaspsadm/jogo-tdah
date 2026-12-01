@@ -93,6 +93,7 @@ export function createAdaptiveState(profile) {
     pLearn: 0.12,
     pForget: 0.03,
     recentEvents: [],
+    eventsSinceStaircaseAdjust: 0,
     consecutiveImpulsive: 0,
     zoneStreak: 0,
     // Progressão de Perseguição ao Guardião ("Boss") — entra nos ~50% finais da missão
@@ -272,11 +273,13 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   if (state.recentEvents.length > 8) {
     state.recentEvents.shift();
   }
+  state.eventsSinceStaircaseAdjust = (state.eventsSinceStaircaseAdjust || 0) + 1;
 
-  // Escada psicofísica calibrada em 75%–85% com degraus realmente perceptíveis
-  if (state.recentEvents.length >= 4) {
+  // Escada psicofísica calibrada em 75%–85% em blocos de 4 estímulos (sem integral windup)
+  if (state.recentEvents.length >= 4 && state.eventsSinceStaircaseAdjust >= 4) {
     const recentAccuracy =
       state.recentEvents.filter((e) => e.isCorrect).length / state.recentEvents.length;
+    state.eventsSinceStaircaseAdjust = 0;
 
     if (recentAccuracy > state.targetAccuracyHigh) {
       state.speed = Math.min(state.maxSpeed, +(state.speed + 0.095).toFixed(3));
@@ -284,6 +287,7 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
         state.minSpawnIntervalMs,
         Math.round(state.spawnIntervalMs * 0.90)
       );
+      state.recentEvents = state.recentEvents.slice(-2);
     } else if (recentAccuracy < state.targetAccuracyLow) {
       state.speed = Math.max(state.minSpeed, +(state.speed - 0.085).toFixed(3));
       state.spawnIntervalMs = Math.min(
@@ -292,6 +296,7 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
       );
       state.focusShiftActive = true;
       state.focusShiftTimerMs = 5000;
+      state.recentEvents = state.recentEvents.slice(-2);
     }
   }
 

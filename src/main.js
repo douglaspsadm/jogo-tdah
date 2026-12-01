@@ -22,10 +22,11 @@ import { createMemoryState, generateMemoryRound, submitMemoryChoice } from './en
 import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.js';
 import {
   addPlayedSeconds,
+  computeTotalsFromSessions,
   getActiveData,
   getTodayMinutes,
   loadRegistry,
-  recordCompletedSession,
+  recordCompletedSessionWithMeta,
   restoreOriginalBiome,
   saveRegistry,
   saveSessionReflection,
@@ -225,6 +226,12 @@ const el = {
 
 function showScreen(name) {
   stopSpeaking();
+  if (name !== 'memory') {
+    cancelMemorySequence();
+  }
+  if (name !== 'game') {
+    clearInterval(breathTimer);
+  }
   Object.entries(screens).forEach(([key, node]) => {
     node.classList.toggle('screen--active', key === name);
   });
@@ -393,6 +400,10 @@ if (el.btnCreateCrew) {
     if (!pendingAgeId) return;
     const chosen = pendingAgeId;
     pendingAgeId = null;
+    el.btnCreateCrew.disabled = true;
+    el.ageGrid?.querySelectorAll('.age-card').forEach((card) => {
+      card.setAttribute('aria-pressed', 'false');
+    });
     createAndEnterCrew(chosen);
   });
 }
@@ -404,7 +415,10 @@ function showFreshCuriosity(mode) {
     profileId,
     seenIds: store.seenCuriosities,
   });
-  if (!store.seenCuriosities.includes(item.id)) {
+  if (item.poolExhausted) {
+    store.seenCuriosities = [item.id];
+    saveStore(store);
+  } else if (!store.seenCuriosities.includes(item.id)) {
     store.seenCuriosities.push(item.id);
     if (store.seenCuriosities.length > 30) store.seenCuriosities.shift();
     saveStore(store);
@@ -551,7 +565,7 @@ function renderWorldMap() {
 function updateDosagePill() {
   if (!currentProfile || !el.dailyDosagePill) return;
   const minsToday = getTodayMinutes(store);
-  const limit = currentProfile.dailyLimitMin;
+  const limit = Number(store.preferences?.dailyLimitMin) || currentProfile.dailyLimitMin;
   el.dailyDosagePill.textContent = `${minsToday} / ${limit} min hoje`;
 }
 
@@ -719,6 +733,48 @@ function handleLegacyAgeConfirmation(chosenAgeId) {
 el.btnConfirmAdult?.addEventListener('click', () => handleLegacyAgeConfirmation('adults'));
 el.btnSwitchTeenPlus?.addEventListener('click', () => handleLegacyAgeConfirmation('teens_plus'));
 
+function nearestSupportedDailyLimit(val, fallback) {
+  const validLimits = [10, 15, 20, 25, 30];
+  const num = Number(val);
+  if (!Number.isFinite(num)) return validLimits.includes(fallback) ? fallback : 15;
+  return validLimits.reduce((best, cur) =>
+    Math.abs(cur - num) < Math.abs(best - num) ? cur : best
+  );
+}
+
+function syncPreferencesToDom() {
+  if (!currentProfile || !store) return;
+  const lowStim = Boolean(store.preferences.lowStim);
+  document.body.dataset.lowStim = String(lowStim);
+
+  el.prepAgeBadge.textContent = activeCrew
+    ? `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`
+    : `${currentProfile.badge}`;
+  el.selectDuration.value = String(
+    [60, 180, 240, 300].includes(Number(store.preferences.durationSec))
+      ? Number(store.preferences.durationSec)
+      : currentProfile.defaultDurationSec
+  );
+  if (el.selectDailyLimit) {
+    const normalizedLimit = nearestSupportedDailyLimit(
+      store.preferences.dailyLimitMin,
+      currentProfile.dailyLimitMin
+    );
+    store.preferences.dailyLimitMin = normalizedLimit;
+    el.selectDailyLimit.value = String(normalizedLimit);
+  }
+  el.chkLowStim.checked = lowStim;
+  el.chkTilt.checked = Boolean(store.preferences.tiltEnabled);
+  audio.setMuted(Boolean(store.preferences.muted));
+  if (el.btnLowStimToggle) {
+    el.btnLowStimToggle.setAttribute('aria-pressed', String(lowStim));
+  }
+  if (el.btnMuteToggle) {
+    el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.muted)));
+    el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
+  }
+}
+
 function syncActiveCrewToUI() {
   activeCrew = getActiveCrewMember(registry);
   store = getActiveData(registry);
@@ -729,23 +785,7 @@ function syncActiveCrewToUI() {
   selectedStage = store.currentStage;
   viewedWorld = getWorldNumberForStage(store.currentStage);
 
-  el.prepAgeBadge.textContent = activeCrew
-    ? `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`
-    : `${currentProfile.badge}`;
-  el.selectDuration.value = String(
-    [60, 180, 240, 300].includes(store.preferences.durationSec)
-      ? store.preferences.durationSec
-      : currentProfile.defaultDurationSec
-  );
-  if (el.selectDailyLimit) {
-    const validLimits = [10, 15, 20, 25, 30];
-    const savedLimit = store.preferences.dailyLimitMin;
-    el.selectDailyLimit.value = String(
-      validLimits.includes(savedLimit) ? savedLimit : currentProfile.dailyLimitMin
-    );
-  }
-  el.chkLowStim.checked = Boolean(store.preferences.lowStim);
-  el.chkTilt.checked = Boolean(store.preferences.tiltEnabled);
+  syncPreferencesToDom();
 
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
@@ -792,11 +832,11 @@ function renderEnergyChoices() {
     btn.innerHTML = `<span class="energy-btn__icon">${st.icon}</span><span>${st.label}</span>`;
     btn.addEventListener('click', () => {
       selectedEnergy = st.id;
-      // Apenas ativa baixo estímulo quando sugerido; nunca desliga a preferência já salva pelo usuário
-      if (st.suggestLowStim) {
+      // Ativa baixo estímulo quando sugerido pelo estado de energia ou pelo banner noturno (21h–5h); nunca desliga preferência já salva
+      if (st.suggestLowStim || (el.sleepHygieneBanner && !el.sleepHygieneBanner.hidden)) {
         store.preferences.lowStim = true;
-        el.chkLowStim.checked = true;
       }
+      syncPreferencesToDom();
       saveStore(store);
       audio.playZoneHit();
       renderInterests();
@@ -814,6 +854,8 @@ function renderPrepControls() {
 }
 
 el.btnOpenSettings.addEventListener('click', () => {
+  renderStagePrep();
+  syncPreferencesToDom();
   openModal(el.modalSettings, el.btnCloseSettings);
 });
 
@@ -860,6 +902,7 @@ el.btnCloseSettings.addEventListener('click', () => {
       store.preferences.dailyLimitMin = parsedLimit;
     }
   }
+  syncPreferencesToDom();
   saveStore(store);
   renderStagePrep();
   closeModal(el.modalSettings);
@@ -879,7 +922,11 @@ if (el.btnSettingsRestoreBiome) {
     restoreOriginalBiome(store);
     saveStore();
     audio.playZoneHit();
-    renderStagePrep();
+    const stageCfg = getStageConfig(selectedStage);
+    if (el.selectBiome) {
+      el.selectBiome.value = stageCfg.originalBiome;
+    }
+    el.btnSettingsRestoreBiome.hidden = true;
   });
 }
 
@@ -1001,10 +1048,9 @@ function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
 function startMission() {
   if (!currentProfile) return;
 
-  store.preferences.lowStim = el.chkLowStim.checked;
-  store.preferences.tiltEnabled = el.chkTilt.checked;
   store.preferences.durationSec =
-    Number(el.selectDuration.value) || currentProfile.defaultDurationSec;
+    Number(store.preferences.durationSec) || currentProfile.defaultDurationSec;
+  syncPreferencesToDom();
 
   const custom = resolveMissionCustomization({
     stage: selectedStage,
@@ -1019,9 +1065,9 @@ function startMission() {
   const stageConfig = custom.stageConfig;
   const craftSkin = custom.selectedCraft;
 
-  audio.setMuted(store.preferences.muted);
-  el.btnLowStimToggle.setAttribute('aria-pressed', String(store.preferences.lowStim));
-  el.btnMuteToggle.setAttribute('aria-pressed', String(store.preferences.muted));
+  audio.setMuted(Boolean(store.preferences.muted));
+  el.btnLowStimToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.lowStim)));
+  el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.muted)));
   el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
 
   showScreen('game');
@@ -1092,6 +1138,7 @@ function startMission() {
       }
     },
     onComplete: (result) => {
+      engine = null;
       let unlockedItem = null;
       if (result.completedFully && stageConfig.stage === store.currentStage) {
         unlockedItem = stageConfig.unlock;
@@ -1105,8 +1152,8 @@ function startMission() {
           el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
         }
       }
-      recordCompletedSession(store, result);
-      lastRecordedSessionId = store.sessions[0]?.id || null;
+      const recordedMeta = recordCompletedSessionWithMeta(store, result);
+      lastRecordedSessionId = recordedMeta.sessionId;
       saveStore(store);
       renderCelebration(result, stageConfig.title, unlockedItem);
       showScreen('celebration');
@@ -1249,7 +1296,8 @@ function renderSummary(result, unlockedItem = null) {
   cards.forEach((c) => el.summaryMetrics.appendChild(buildMetricCardNode(c)));
 
   if (el.summaryReflectionBox) {
-    const allowReflection = canUsePostSessionReflection(currentProfile.id);
+    const allowReflection =
+      canUsePostSessionReflection(currentProfile.id) && Boolean(lastRecordedSessionId);
     el.summaryReflectionBox.hidden = !allowReflection;
     if (allowReflection && el.inputAdultReflection) {
       el.inputAdultReflection.value = '';
@@ -1314,7 +1362,11 @@ el.modalCrew.addEventListener('click', (e) => {
 });
 el.btnNewCrewFromModal.addEventListener('click', () => {
   closeModal(el.modalCrew);
+  pendingAgeId = null;
+  selectedHomePilotId = 'raposa';
+  homePilotTouched = false;
   renderCrewLists();
+  renderAgeSelector();
   showScreen('age');
 });
 el.btnStartMission.addEventListener('click', startMission);
@@ -1332,8 +1384,8 @@ el.btnFinishEarly.addEventListener('click', () => {
 
 el.btnLowStimToggle.addEventListener('click', () => {
   store.preferences.lowStim = !store.preferences.lowStim;
+  syncPreferencesToDom();
   saveStore(store);
-  el.btnLowStimToggle.setAttribute('aria-pressed', String(store.preferences.lowStim));
   if (engine) engine.setLowStim(store.preferences.lowStim);
 });
 
@@ -1648,9 +1700,11 @@ el.inputImportJson.addEventListener('change', async (e) => {
     store.preferences = { ...store.preferences, ...imported.preferences };
     store.dailySeconds = { ...store.dailySeconds, ...imported.dailySeconds };
     store.sessions = imported.sessions;
-    if (imported.totals) {
-      store.totals = imported.totals;
+    store.totals = imported.totals || computeTotalsFromSessions(imported.sessions);
+    if (activeCrew && imported.preferences?.pilotId) {
+      activeCrew.avatar = getPilotOption(imported.preferences.pilotId).avatar;
     }
+    syncPreferencesToDom();
     saveStore(store);
     applyAgeProfileTheme();
     renderCrewLists();

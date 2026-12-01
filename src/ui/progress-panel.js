@@ -93,7 +93,7 @@ export function renderProgressPanelView({ store, profileId, nodes }) {
     { val: agg.avgNavigation !== null ? `${agg.avgNavigation}%` : '—', label: 'Navegação Média' },
     { val: agg.bestPeakRatio !== null ? `${agg.bestPeakRatio}x` : '—', label: 'Melhor Ritmo' },
   ];
-  if (agg.avgDPrime !== null) {
+  if (profile.showDPrime && agg.avgDPrime !== null) {
     kpis.push({
       val: agg.avgDPrime.toFixed(2),
       label: "d' Médio",
@@ -144,8 +144,8 @@ export function renderProgressPanelView({ store, profileId, nodes }) {
       item.append(head, metricsLine);
 
       const extras = [];
-      if (row.rtText) extras.push(`TR ${row.rtText}`);
-      if (row.dPrimeText) extras.push(row.dPrimeText);
+      if (profile.showReactionMs && row.rtText) extras.push(`TR ${row.rtText}`);
+      if (profile.showDPrime && row.dPrimeText) extras.push(row.dPrimeText);
       if (row.peakText) extras.push(`Ritmo ${row.peakText}`);
 
       if (extras.length > 0) {

@@ -228,6 +228,30 @@ export class FocusGameEngine {
     }
   }
 
+  clearInputs() {
+    this.pointerActive = false;
+    this.buttonDir = 0;
+    this.keys.left = false;
+    this.keys.right = false;
+  }
+
+  handleBossCaptured() {
+    this.triggerBossCaptureFx();
+    this.pendingBossSwitchMs = 850;
+  }
+
+  checkAndTriggerBossCapture() {
+    if (this.phase === 'mission' && this.adaptive.bossCharge >= 1) {
+      this.adaptive.bossCaptures += 1;
+      this.adaptive.bossCharge = 0;
+      this.adaptive.bossProximity = 0.25;
+      this.adaptive.bossLockOn = false;
+      this.handleBossCaptured();
+      return true;
+    }
+    return false;
+  }
+
   advanceLevelAndSwitchTarget(reason = 'progress') {
     if (this.switchesRemaining <= 0) return;
     this.switchesRemaining -= 1;
@@ -235,6 +259,7 @@ export class FocusGameEngine {
     this.targetIndex = (this.targetIndex + 1 + Math.floor(Math.random() * (SPECIMENS.length - 1))) % SPECIMENS.length;
     this.activeSpecimen = null;
     this.phase = 'rule_switch';
+    this.clearInputs();
     this.paused = true;
     audio.playRuleSwitch();
     this.onPhaseChange('rule_switch', {
@@ -272,12 +297,6 @@ export class FocusGameEngine {
       this.rafId = null;
     }
     this.pendingBossSwitchMs = 0;
-    if (this.pendingTimers) {
-      for (const timerId of this.pendingTimers) {
-        clearTimeout(timerId);
-      }
-      this.pendingTimers.clear();
-    }
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.handleResize);
       window.removeEventListener('orientationchange', this.handleResize);
@@ -296,10 +315,7 @@ export class FocusGameEngine {
     const now = performance.now();
     if (nextPaused && !this.paused) {
       this.pausedAt = now;
-      this.pointerActive = false;
-      this.buttonDir = 0;
-      this.keys.left = false;
-      this.keys.right = false;
+      this.clearInputs();
     } else if (!nextPaused && this.paused) {
       if (this.pausedAt !== null && this.activeSpecimen) {
         this.activeSpecimen.spawnedAt += Math.max(0, now - this.pausedAt);
@@ -351,11 +367,19 @@ export class FocusGameEngine {
   }
 
   handleKeyDown(e) {
+    if (this.paused) return;
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp') {
       if (e.repeat) return;
-      if (!this.paused && this.phase === 'mission') {
+      const tag = e.target?.tagName ? String(e.target.tagName).toUpperCase() : '';
+      if (
+        (e.key === ' ' || e.key === 'Enter') &&
+        (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA')
+      ) {
+        return;
+      }
+      if (this.phase === 'mission') {
         e.preventDefault();
         this.triggerTargetAction();
       }
@@ -370,8 +394,14 @@ export class FocusGameEngine {
   handleOrientation(e) {
     if (!this.tiltEnabled || this.paused) return;
     const isLandscape = window.innerWidth > window.innerHeight;
-    const raw = isLandscape ? e.beta : e.gamma;
+    let raw = isLandscape ? e.beta : e.gamma;
     if (typeof raw !== 'number' || Number.isNaN(raw)) return;
+    if (isLandscape) {
+      const angle = window.screen?.orientation?.angle ?? window.orientation ?? 0;
+      if (angle === 270 || angle === -90) {
+        raw = -raw;
+      }
+    }
     const clamped = Math.max(-24, Math.min(24, raw));
     this.targetPlayerX = (clamped / 24) * 0.82;
   }
@@ -448,8 +478,7 @@ export class FocusGameEngine {
         color: '#34D399',
       });
       if (bossCapturedNow) {
-        this.triggerBossCaptureFx();
-        this.pendingBossSwitchMs = 850;
+        this.handleBossCaptured();
       } else {
         this.feedbackBanner = {
           text: this.adaptive.bossLockOn ? 'Sintonia ativa! Conexão carregando!' : 'Foco certeiro!',
@@ -523,14 +552,7 @@ export class FocusGameEngine {
     tickAdaptiveTimers(this.adaptive, dtMs);
 
     // Verifica captura do Guardião por sustentação contínua do feixe
-    if (this.phase === 'mission' && this.adaptive.bossCharge >= 1) {
-      this.adaptive.bossCaptures += 1;
-      this.adaptive.bossCharge = 0;
-      this.adaptive.bossProximity = 0.25;
-      this.adaptive.bossLockOn = false;
-      this.triggerBossCaptureFx();
-      this.pendingBossSwitchMs = 850;
-    }
+    this.checkAndTriggerBossCapture();
 
     const effSpeed = getEffectiveSpeed(this.adaptive);
     const pace = getPaceInfo(this.adaptive);
@@ -605,6 +627,7 @@ export class FocusGameEngine {
       });
       if (this.tutorialElapsedMs >= this.tutorialDurationMs) {
         this.phase = 'intro2';
+        this.clearInputs();
         this.paused = true;
         this.onPhaseChange('intro2', { target: this.getCurrentTarget() });
         return;
@@ -678,6 +701,7 @@ export class FocusGameEngine {
         zObj.hit = hit;
         if (this.phase === 'mission') {
           recordZoneEvent(this.adaptive, hit);
+          this.checkAndTriggerBossCapture();
         }
         if (hit) {
           this.playerGlow = 1;
@@ -725,12 +749,15 @@ export class FocusGameEngine {
         spec.z += dtSec * (0.38 + effSpeed * 0.44);
         if (spec.z >= 1.0) {
           const isTarget = spec.specimen.id === this.getCurrentTarget().id;
-          recordStimulusOutcome(
+          const { bossCapturedNow } = recordStimulusOutcome(
             this.adaptive,
             isTarget ? 'omission' : 'correct_rejection',
             null
           );
           this.activeSpecimen = null;
+          if (bossCapturedNow) {
+            this.handleBossCaptured();
+          }
         }
       }
     }

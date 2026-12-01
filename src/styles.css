@@ -51,9 +51,27 @@ i {
 
 button:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mt-12 {
+  margin-top: 12px;
 }
 
 /* Topbar limpa estilo Lume */
@@ -199,7 +217,7 @@ input:focus-visible {
 /* Seletor de Idade */
 .age-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -618,6 +636,12 @@ input:focus-visible {
 
 .btn:active {
   transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .btn--sm {
@@ -1209,7 +1233,13 @@ input:focus-visible {
 }
 
 .file-btn {
+  position: relative;
   cursor: pointer;
+}
+
+.file-btn:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Impressão A4 */
@@ -1351,7 +1381,7 @@ input:focus-visible {
 
 .celebration-meta {
   font-size: 0.92rem;
-  color: var(--muted, #475569);
+  color: var(--text-muted);
   margin: 0.25rem 0 1rem;
 }
 
@@ -1508,7 +1538,7 @@ body[data-age-profile='teens_plus'] {
   margin: 10px 0 0;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--surface-alt);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   font-size: 0.9rem;
   font-weight: 600;
@@ -1523,7 +1553,7 @@ body[data-age-profile='teens_plus'] {
   margin: 8px 0 0;
   font-size: 0.8rem;
   line-height: 1.45;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .history-item--detailed {
@@ -1547,14 +1577,14 @@ body[data-age-profile='teens_plus'] {
 
 .history-item__extra {
   font-size: 0.82rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .history-item__reflection {
   margin: 4px 0 0;
   padding: 8px 10px;
   border-left: 3px solid var(--primary);
-  background: var(--surface-alt);
+  background: var(--surface-2);
   border-radius: 6px;
   font-size: 0.85rem;
   color: var(--text);
@@ -1564,7 +1594,7 @@ body[data-age-profile='teens_plus'] {
   margin-top: 16px;
   padding: 14px 16px;
   border-radius: 14px;
-  background: var(--surface-alt);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   text-align: left;
 }
@@ -1601,7 +1631,7 @@ body[data-age-profile='teens_plus'] {
 
 .reflection-box__hint {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .sr-only {
@@ -1639,7 +1669,7 @@ body[data-age-profile='teens_plus'] {
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface);
-  color: var(--muted);
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 1rem;
 }
