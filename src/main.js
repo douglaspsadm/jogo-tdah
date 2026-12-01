@@ -62,7 +62,6 @@ let selectedHomePilotId = 'raposa';
 let homePilotTouched = false;
 let pendingAgeId = null;
 let quotaWarned = false;
-let lastFocusedBeforeModal = null;
 let lastMapCuriosityText = '';
 let lastSummaryCuriosityText = '';
 let engine = null;
@@ -1654,6 +1653,7 @@ function renderProgressPanel() {
   renderProgressPanelView({
     store,
     profileId,
+    crewAlias: activeCrew?.alias || '',
     nodes: {
       progressExpedition: el.progressExpedition,
       progressNextDestination: el.progressNextDestination,

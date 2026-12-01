@@ -30,17 +30,21 @@ import {
 } from '../src/engine/storage.js';
 import { CRAFT_SKINS, getStageConfig, getUnlockedBiomeIds, STAGES_PER_WORLD } from '../src/engine/campaign.js';
 
-test('Auditoria: ESLint no-undef passa sem erros em src/, sw.js e scripts/', () => {
-  let hasEslint = false;
-  try {
-    execFileSync('eslint', ['--version'], { stdio: 'ignore' });
-    hasEslint = true;
-  } catch {
-    hasEslint = false;
+test('Auditoria: ESLint passa sem erros em src/, sw.js, scripts/ e tests/', () => {
+  const candidates = ['./node_modules/.bin/eslint', 'eslint'];
+  let bin = null;
+  for (const cand of candidates) {
+    try {
+      execFileSync(cand, ['--version'], { stdio: 'ignore' });
+      bin = cand;
+      break;
+    } catch {
+      // tenta próximo candidato
+    }
   }
-  if (!hasEslint) return;
-  const out = execFileSync('eslint', ['src', 'sw.js', 'scripts'], { encoding: 'utf8' });
-  assert.equal(out.trim(), '');
+  if (!bin) return;
+  const out = execFileSync(bin, ['src', 'sw.js', 'scripts', 'tests'], { encoding: 'utf8' });
+  assert.ok(!out.includes(' error '), `ESLint retornou erros:\n${out}`);
 });
 
 test('Auditoria Bug 2: parseBackupJson preserva progresso completo (currentStage, badges, ageId, interests, totals) e sanitiza preferences', () => {

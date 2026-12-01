@@ -329,7 +329,7 @@ export function buildProgressSvg(trendPoints, options = {}) {
       <span><i class="dot dot--band"></i> Faixa de calibração adaptativa (75–85%)</span>
     </div>
     <p class="chart-note">
-      A faixa 75–85% indica apenas a zona em que o motor ajusta automaticamente o ritmo do jogo — não é uma meta normativa universal para todas as métricas.
+      A faixa 75–85% indica apenas a zona em que o motor ajusta automaticamente o ritmo do jogo — não é uma meta normativa universal. As médias combinam sessões válidas de durações distintas registradas localmente neste aparelho (uso educacional).
     </p>
   `;
 }

@@ -28,7 +28,7 @@ export const AGE_PROFILES = {
       step2: 'Agora, toque em ALVO só quando aparecer o símbolo brilhando!',
       ruleSwitch: 'Novo símbolo mágico! Agora toque só neste:',
       finishTitle: 'Mandou muito bem, Explorador!',
-      finishSubtitle: 'Seu cérebro treinou foco e calma hoje. Que tal beber água ou esticar os braços?',
+      finishSubtitle: 'Você praticou foco e calma nesta travessia hoje. Que tal beber água ou esticar os braços?',
       dailyTip: 'Dica fora da tela: escolha UMA brincadeira ou tarefa de cada vez.',
     },
   },

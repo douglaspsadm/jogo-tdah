@@ -66,15 +66,19 @@ test('resumo da sessão calcula navegação, atenção seletiva, impulso e tempo
   recordZoneEvent(state, false);
   recordStimulusOutcome(state, 'hit', 400);
   recordStimulusOutcome(state, 'hit', 500);
+  recordStimulusOutcome(state, 'hit', 450);
+  recordStimulusOutcome(state, 'hit', 450);
+  recordStimulusOutcome(state, 'correct_rejection', null);
   recordStimulusOutcome(state, 'correct_rejection', null);
   recordStimulusOutcome(state, 'false_alarm', 300);
+  recordStimulusOutcome(state, 'false_alarm', 310);
 
   const summary = summarizeSession(state);
   assert.equal(summary.navigationAccuracy, 67);
   assert.equal(summary.selectiveAttention, 100);
   assert.equal(summary.impulseControl, 50);
   assert.equal(summary.avgReactionMs, 450);
-  assert.equal(summary.rtVariabilityMs, 50);
+  assert.equal(summary.rtVariabilityMs, 41);
   assert.ok(typeof summary.dPrime === 'number' && summary.dPrime > 0);
 });
 

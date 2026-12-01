@@ -64,8 +64,15 @@ export function inverseNormalCdf(p) {
   );
 }
 
+export const MIN_DPRIME_TRIALS_PER_TYPE = 4;
+
 export function computeDPrime(hits, targetsShown, falseAlarms, distractorsShown) {
-  if (targetsShown === 0 || distractorsShown === 0) return null;
+  if (
+    targetsShown < MIN_DPRIME_TRIALS_PER_TYPE ||
+    distractorsShown < MIN_DPRIME_TRIALS_PER_TYPE
+  ) {
+    return null;
+  }
   const hitRate = (hits + 0.5) / (targetsShown + 1);
   const faRate = (falseAlarms + 0.5) / (distractorsShown + 1);
   const dPrime = inverseNormalCdf(hitRate) - inverseNormalCdf(faRate);
@@ -237,7 +244,7 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
         state.bossCharge = Math.min(1, +(state.bossCharge + 0.16).toFixed(3));
       }
     }
-    if (typeof reactionTimeMs === 'number' && reactionTimeMs > 0) {
+    if (typeof reactionTimeMs === 'number' && reactionTimeMs >= 150) {
       state.metrics.reactionTimesMs.push(reactionTimeMs);
     }
   } else if (outcome === 'omission') {
@@ -346,9 +353,9 @@ export function summarizeSession(state) {
     rts.length > 0 ? Math.round(rts.reduce((sum, v) => sum + v, 0) / rts.length) : null;
 
   let rtSdMs = null;
-  if (rts.length >= 2 && avgRtMs !== null) {
+  if (rts.length >= 3 && avgRtMs !== null) {
     const variance =
-      rts.reduce((sum, v) => sum + (v - avgRtMs) ** 2, 0) / rts.length;
+      rts.reduce((sum, v) => sum + (v - avgRtMs) ** 2, 0) / (rts.length - 1);
     rtSdMs = Math.round(Math.sqrt(variance));
   }
 

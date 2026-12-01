@@ -1,3 +1,12 @@
+const STRICT_RULES = {
+  'no-undef': 'error',
+  'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+  eqeqeq: ['error', 'always'],
+  'no-unreachable': 'error',
+  'no-duplicate-imports': 'error',
+  'no-shadow': 'warn',
+};
+
 export default [
   {
     files: ['src/**/*.js'],
@@ -28,9 +37,7 @@ export default [
         console: 'readonly',
       },
     },
-    rules: {
-      'no-undef': 'error',
-    },
+    rules: STRICT_RULES,
   },
   {
     files: ['sw.js'],
@@ -45,22 +52,24 @@ export default [
         URL: 'readonly',
       },
     },
-    rules: {
-      'no-undef': 'error',
-    },
+    rules: STRICT_RULES,
   },
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'tests/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
       globals: {
         process: 'readonly',
         console: 'readonly',
+        performance: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        URL: 'readonly',
+        Buffer: 'readonly',
       },
     },
-    rules: {
-      'no-undef': 'error',
-    },
+    rules: STRICT_RULES,
   },
 ];

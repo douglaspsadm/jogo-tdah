@@ -14,7 +14,7 @@ import {
 
 const PRINT_PROMPTS = {
   kids: [
-    'O que deixou seu cérebro mais calmo durante a trilha de hoje?',
+    'O que deixou você mais calmo durante a trilha de hoje?',
     'Quando a nave ficou mais rápida, o que te ajudou a não clicar antes da hora?',
     'Combinado fora da tela: escolha UMA tarefa curta para fazer antes da próxima pausa.',
   ],
@@ -58,7 +58,7 @@ export function buildMetricCardNode({ val, label, sub = '' }) {
   return card;
 }
 
-export function renderProgressPanelView({ store, profileId, nodes }) {
+export function renderProgressPanelView({ store, profileId, crewAlias = '', nodes }) {
   const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
   const isAdult = profile.id === 'adults';
   const expedition = buildExpeditionProgress(store);
@@ -93,12 +93,20 @@ export function renderProgressPanelView({ store, profileId, nodes }) {
     { val: agg.avgNavigation !== null ? `${agg.avgNavigation}%` : '—', label: 'Navegação Média' },
     { val: agg.bestPeakRatio !== null ? `${agg.bestPeakRatio}x` : '—', label: 'Melhor Ritmo' },
   ];
-  if (profile.showDPrime && agg.avgDPrime !== null) {
-    kpis.push({
-      val: agg.avgDPrime.toFixed(2),
-      label: "d' Médio",
-      sub: 'métrica educacional',
-    });
+  if (profile.showDPrime) {
+    if (agg.avgDPrime !== null) {
+      kpis.push({
+        val: agg.avgDPrime.toFixed(2),
+        label: "d' Médio",
+        sub: 'métrica educacional',
+      });
+    } else if (agg.totalSessions > 0) {
+      kpis.push({
+        val: '—',
+        label: "d' Médio",
+        sub: 'amostra insuficiente (< 4 alvos e 4 distratores)',
+      });
+    }
   }
 
   nodes.progressKpis.innerHTML = '';
@@ -167,7 +175,8 @@ export function renderProgressPanelView({ store, profileId, nodes }) {
   }
 
   // Folha imprimível A4 (Cartão de Apoio & Rotina Primeiro -> Depois)
-  nodes.printMeta.textContent = `Perfil: ${profile.label} (${profile.badge}) · Gerado em ${new Date().toLocaleDateString('pt-BR')}`;
+  const aliasPart = crewAlias ? `Tripulante: ${crewAlias} · ` : '';
+  nodes.printMeta.textContent = `${aliasPart}Perfil: ${profile.label} (${profile.badge}) · Gerado em ${new Date().toLocaleDateString('pt-BR')} · Uso educacional local`;
   nodes.printStats.innerHTML = '';
   kpis.slice(0, 4).forEach((k) => {
     const box = document.createElement('div');
