@@ -33,7 +33,12 @@ import {
   getPilotOption,
   preloadSprites,
 } from './engine/sprites.js';
-import { isTtsSupported, speakPtBr, stopSpeaking } from './engine/tts.js';
+import {
+  hasLocalPtBrVoice,
+  onTtsVoicesChange,
+  speakPtBr,
+  stopSpeaking,
+} from './engine/tts.js';
 import {
   canSelectStage,
   getWorldMeta,
@@ -417,29 +422,54 @@ function showFreshCuriosity(mode) {
     persistRegistry();
   }
   const titleText = `${item.topicIcon} Descoberta · ${item.topicLabel}`;
-  const ttsOk = isTtsSupported();
 
   if (mode === 'map') {
     lastMapCuriosityText = item.text;
     el.mapCuriosityBox.hidden = false;
     el.mapCuriosityTitle.textContent = titleText;
     el.mapCuriosityText.textContent = item.text;
-    el.btnSpeakMapCuriosity.hidden = !ttsOk;
   } else {
     lastSummaryCuriosityText = item.text;
     el.summaryCuriosity.hidden = false;
     el.summaryCuriosityTitle.textContent = titleText;
     el.summaryCuriosityText.textContent = item.text;
-    el.btnSpeakSummaryCuriosity.hidden = !ttsOk;
   }
+  syncTtsButtons();
 }
 
+function syncTtsButtons() {
+  const localTtsOk = hasLocalPtBrVoice();
+  const unavailableTitle =
+    'Leitura em voz alta indisponível: este aparelho não possui voz local PT-BR compatível (sem envio à nuvem).';
+  [el.btnSpeakMapCuriosity, el.btnSpeakSummaryCuriosity].forEach((btn) => {
+    if (!btn) return;
+    btn.hidden = !localTtsOk;
+    btn.disabled = !localTtsOk;
+    btn.title = localTtsOk ? 'Ouvir leitura local em PT-BR' : unavailableTitle;
+  });
+}
+
+onTtsVoicesChange(() => syncTtsButtons());
+syncTtsButtons();
+
 el.btnSpeakMapCuriosity.addEventListener('click', () => {
-  if (lastMapCuriosityText) speakPtBr(lastMapCuriosityText);
+  if (lastMapCuriosityText && !speakPtBr(lastMapCuriosityText)) {
+    syncTtsButtons();
+    showToast(
+      'Este aparelho não possui uma voz local PT-BR compatível para leitura offline.',
+      { type: 'status' }
+    );
+  }
 });
 
 el.btnSpeakSummaryCuriosity.addEventListener('click', () => {
-  if (lastSummaryCuriosityText) speakPtBr(lastSummaryCuriosityText);
+  if (lastSummaryCuriosityText && !speakPtBr(lastSummaryCuriosityText)) {
+    syncTtsButtons();
+    showToast(
+      'Este aparelho não possui uma voz local PT-BR compatível para leitura offline.',
+      { type: 'status' }
+    );
+  }
 });
 
 function renderInterests() {

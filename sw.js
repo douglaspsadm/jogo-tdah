@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v22';
+const CACHE_NAME = 'trilha-do-foco-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -101,15 +101,18 @@ self.addEventListener('fetch', (event) => {
     // Network-first para código/HTML com fallback 100% offline (inclusive em respostas 5xx)
     event.respondWith(
       fetch(event.request)
-        .then((resp) => {
+        .then(async (resp) => {
           if (resp && resp.status >= 500) {
             return matchCachedDoc(event.request);
           }
           if (isCacheableResponse(resp)) {
             const clone = resp.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone))
-            );
+            try {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, clone);
+            } catch {
+              // Falha de gravação no cache não impede entregar a resposta da rede
+            }
           }
           return resp;
         })
@@ -118,21 +121,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate para imagens e assets estáticos
+  // Stale-while-revalidate para imagens e assets estáticos:
+  // cria a promessa de atualização e registra event.waitUntil() de forma síncrona.
+  const updatePromise = fetch(event.request)
+    .then(async (resp) => {
+      if (isCacheableResponse(resp)) {
+        const clone = resp.clone();
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, clone);
+        } catch {
+          // Falha pontual de gravação no cache mantém a cópia anterior intacta
+        }
+      }
+      return resp;
+    })
+    .catch(() => null);
+
+  event.waitUntil(updatePromise.then(() => undefined));
+
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then((cached) => {
-      const net = fetch(event.request)
-        .then((resp) => {
-          if (isCacheableResponse(resp)) {
-            const clone = resp.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone))
-            );
-          }
-          return resp;
-        })
-        .catch(() => cached || Response.error());
-      return cached || net;
+      if (cached) return cached;
+      return updatePromise.then((resp) => resp || Response.error());
     })
   );
 });

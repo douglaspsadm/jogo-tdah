@@ -28,6 +28,7 @@ const SECURITY_HEADERS = {
 
 export function createStaticServer(rootDir = ROOT) {
   const resolvedRoot = path.resolve(rootDir);
+  const realRoot = fs.realpathSync(resolvedRoot);
   return http.createServer((req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0];
     let decodedUrl = cleanUrl;
@@ -47,18 +48,31 @@ export function createStaticServer(rootDir = ROOT) {
       return;
     }
 
-    fs.readFile(fullPath, (err, data) => {
-      if (err) {
+    fs.realpath(fullPath, (realErr, realTarget) => {
+      if (realErr) {
         res.writeHead(404, SECURITY_HEADERS);
         res.end('Not found');
         return;
       }
-      const ext = path.extname(fullPath);
-      res.writeHead(200, {
-        ...SECURITY_HEADERS,
-        'Content-Type': MIME[ext] || 'application/octet-stream',
+      if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) {
+        res.writeHead(403, SECURITY_HEADERS);
+        res.end('Forbidden');
+        return;
+      }
+
+      fs.readFile(realTarget, (err, data) => {
+        if (err) {
+          res.writeHead(404, SECURITY_HEADERS);
+          res.end('Not found');
+          return;
+        }
+        const ext = path.extname(realTarget);
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'Content-Type': MIME[ext] || 'application/octet-stream',
+        });
+        res.end(data);
       });
-      res.end(data);
     });
   });
 }

@@ -1,12 +1,34 @@
 /**
  * Áudio procedural suave via Web Audio API (offline, sem arquivos externos).
- * Sem aceleração estressante de trilha sonora; mudo em 1 toque.
+ * Sem aceleração estressante de trilha sonora; mudo imediato em 1 toque com
+ * GainNode mestre e cancelamento explícito de osciladores agendados (M-09).
  */
 
 export class GentleAudio {
   constructor() {
     this.ctx = null;
+    this.masterGain = null;
+    this.masterGainCtx = null;
+    this.activeNodes = new Set();
     this.muted = false;
+  }
+
+  ensureMasterGain(ctx) {
+    if (!ctx) return null;
+    if (this.masterGain && this.masterGainCtx === ctx) {
+      return this.masterGain;
+    }
+    try {
+      const master = ctx.createGain();
+      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      master.gain.setValueAtTime(this.muted ? 0 : 1, now);
+      master.connect(ctx.destination);
+      this.masterGain = master;
+      this.masterGainCtx = ctx;
+      return master;
+    } catch {
+      return null;
+    }
   }
 
   ensureContext() {
@@ -33,24 +55,73 @@ export class GentleAudio {
         // iOS/autoplay pode rejeitar resume síncrono
       }
     }
+    if (this.ctx.state === 'running') {
+      const master = this.ensureMasterGain(this.ctx);
+      if (master) {
+        const now = Number.isFinite(this.ctx.currentTime) ? this.ctx.currentTime : 0;
+        if (typeof master.gain.cancelScheduledValues === 'function') {
+          master.gain.cancelScheduledValues(now);
+        }
+        master.gain.setValueAtTime(1, now);
+      }
+    }
     return this.ctx;
+  }
+
+  stopAllActiveNodes() {
+    const now = this.ctx && Number.isFinite(this.ctx.currentTime) ? this.ctx.currentTime : 0;
+    for (const entry of this.activeNodes) {
+      const { osc, gain } = entry;
+      try {
+        osc.onended = null;
+      } catch {
+        // Ignora
+      }
+      try {
+        if (typeof osc.stop === 'function') {
+          osc.stop(now);
+        }
+      } catch {
+        // Oscilador já finalizado ou não iniciado
+      }
+      try {
+        if (typeof osc.disconnect === 'function') osc.disconnect();
+        if (typeof gain.disconnect === 'function') gain.disconnect();
+      } catch {
+        // Ignora caso já desconectado
+      }
+    }
+    this.activeNodes.clear();
   }
 
   setMuted(muted) {
     this.muted = Boolean(muted);
-    if (
-      this.muted &&
-      this.ctx &&
-      this.ctx.state === 'running' &&
-      typeof this.ctx.suspend === 'function'
-    ) {
-      try {
-        const res = this.ctx.suspend();
-        if (res && typeof res.catch === 'function') {
-          res.catch(() => {});
+    if (this.muted) {
+      if (this.masterGain && this.masterGainCtx === this.ctx && this.ctx) {
+        try {
+          const now = Number.isFinite(this.ctx.currentTime) ? this.ctx.currentTime : 0;
+          if (typeof this.masterGain.gain.cancelScheduledValues === 'function') {
+            this.masterGain.gain.cancelScheduledValues(now);
+          }
+          this.masterGain.gain.setValueAtTime(0, now);
+        } catch {
+          // Ignora falha pontual no ganho mestre
         }
-      } catch {
-        // Ignora falha pontual de suspend
+      }
+      this.stopAllActiveNodes();
+      if (
+        this.ctx &&
+        this.ctx.state === 'running' &&
+        typeof this.ctx.suspend === 'function'
+      ) {
+        try {
+          const res = this.ctx.suspend();
+          if (res && typeof res.catch === 'function') {
+            res.catch(() => {});
+          }
+        } catch {
+          // Ignora falha pontual de suspend
+        }
       }
     }
   }
@@ -58,7 +129,15 @@ export class GentleAudio {
   scheduleTone(ctx, freq, durationSec, volume, type, delaySec) {
     if (this.muted || !ctx || ctx.state !== 'running') return;
     try {
-      const startAt = ctx.currentTime + Math.max(0, Number.isFinite(delaySec) ? delaySec : 0);
+      const master = this.ensureMasterGain(ctx);
+      if (!master) return;
+      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      if (typeof master.gain.cancelScheduledValues === 'function') {
+        master.gain.cancelScheduledValues(now);
+      }
+      master.gain.setValueAtTime(1, now);
+
+      const startAt = now + Math.max(0, Number.isFinite(delaySec) ? delaySec : 0);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
@@ -70,8 +149,12 @@ export class GentleAudio {
       gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(master);
+
+      const entry = { osc, gain };
+      this.activeNodes.add(entry);
       osc.onended = () => {
+        this.activeNodes.delete(entry);
         try {
           osc.disconnect();
           gain.disconnect();

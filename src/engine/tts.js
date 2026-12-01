@@ -1,52 +1,92 @@
 /**
- * Leitura em voz alta (TTS) local em PT-BR via Web Speech API do navegador.
- * Pensado para crianças que ainda estão aprendendo a ler e para redução de carga de leitura.
- * 100% local no aparelho, sem envio de áudio à nuvem.
+ * Leitura em voz alta (TTS) estritamente local em PT-BR via Web Speech API do navegador.
+ * Garantia real de privacidade: seleciona SOMENTE vozes PT-BR com localService === true,
+ * sem fallback automático para vozes remotas/nuvem.
  */
-
-export function isTtsSupported() {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
-}
 
 const PTBR_VOICE_HINTS = ['luciana', 'francisca', 'maria', 'vitoria', 'vitória', 'camila', 'fernanda'];
 let cachedVoice = null;
 let voicesListenerBound = false;
+const voiceChangeListeners = new Set();
 
-function resolvePtBrVoiceFromList() {
-  if (!isTtsSupported()) return null;
+export function isTtsApiAvailable() {
+  return typeof window !== 'undefined' && Boolean(window.speechSynthesis);
+}
+
+export function resolvePtBrVoiceFromList() {
+  if (!isTtsApiAvailable()) return null;
   const voices =
     typeof window.speechSynthesis.getVoices === 'function'
       ? window.speechSynthesis.getVoices() || []
       : [];
-  const ptBr = voices.filter(
-    (v) => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith('pt-br')
+  const localPtBr = voices.filter(
+    (v) =>
+      v &&
+      v.localService === true &&
+      typeof v.lang === 'string' &&
+      v.lang.replace('_', '-').toLowerCase().startsWith('pt-br')
   );
-  if (!ptBr.length) return null;
-  const preferred = ptBr.find((v) =>
-    PTBR_VOICE_HINTS.some((h) => `${v.name} ${v.voiceURI}`.toLowerCase().includes(h))
+  if (!localPtBr.length) return null;
+  const preferred = localPtBr.find((v) =>
+    PTBR_VOICE_HINTS.some((h) => `${v.name || ''} ${v.voiceURI || ''}`.toLowerCase().includes(h))
   );
-  return preferred || ptBr[0];
+  return preferred || localPtBr[0];
 }
 
 function bindVoicesChangedListener() {
-  if (voicesListenerBound || !isTtsSupported()) return;
+  if (voicesListenerBound || !isTtsApiAvailable()) return;
   voicesListenerBound = true;
+  const handleVoicesChanged = () => {
+    cachedVoice = resolvePtBrVoiceFromList();
+    voiceChangeListeners.forEach((cb) => {
+      try {
+        cb(Boolean(cachedVoice));
+      } catch {
+        // Ignora erro em listener isolado
+      }
+    });
+  };
   try {
     if (typeof window.speechSynthesis.addEventListener === 'function') {
-      window.speechSynthesis.addEventListener('voiceschanged', () => {
-        cachedVoice = resolvePtBrVoiceFromList();
-      });
+      window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
     }
   } catch {
     // Ignora navegadores sem EventTarget em speechSynthesis
   }
 }
 
-function pickPtBrVoice() {
+export function onTtsVoicesChange(callback) {
+  if (typeof callback !== 'function') return () => {};
+  bindVoicesChangedListener();
+  voiceChangeListeners.add(callback);
+  return () => {
+    voiceChangeListeners.delete(callback);
+  };
+}
+
+export function resetTtsCacheForTests() {
+  cachedVoice = null;
+  voicesListenerBound = false;
+  voiceChangeListeners.clear();
+}
+
+function pickLocalPtBrVoice() {
   bindVoicesChangedListener();
   const resolved = resolvePtBrVoiceFromList();
-  if (resolved) cachedVoice = resolved;
+  cachedVoice = resolved;
   return cachedVoice;
+}
+
+export function hasLocalPtBrVoice() {
+  return Boolean(pickLocalPtBrVoice());
+}
+
+/**
+ * Retorna true apenas quando a API está disponível E existe uma voz PT-BR
+ * verificavelmente local (localService === true).
+ */
+export function isTtsSupported() {
+  return hasLocalPtBrVoice();
 }
 
 let stuckGuardTimerId = null;
@@ -60,7 +100,7 @@ function clearStuckGuardTimer() {
 
 export function stopSpeaking() {
   clearStuckGuardTimer();
-  if (!isTtsSupported()) return;
+  if (!isTtsApiAvailable()) return;
   try {
     window.speechSynthesis.cancel();
   } catch {
@@ -70,7 +110,9 @@ export function stopSpeaking() {
 
 export function speakPtBr(text, { rate = 0.88 } = {}) {
   const clean = String(text ?? '').trim();
-  if (!clean || !isTtsSupported()) return false;
+  if (!clean || !isTtsApiAvailable()) return false;
+  const voice = pickLocalPtBrVoice();
+  if (!voice) return false;
   try {
     clearStuckGuardTimer();
     window.speechSynthesis.cancel();
@@ -78,8 +120,7 @@ export function speakPtBr(text, { rate = 0.88 } = {}) {
     utter.lang = 'pt-BR';
     utter.rate = rate;
     utter.pitch = 1.02;
-    const voice = pickPtBrVoice();
-    if (voice) utter.voice = voice;
+    utter.voice = voice;
     utter.onend = () => clearStuckGuardTimer();
     utter.onerror = () => clearStuckGuardTimer();
 
@@ -88,7 +129,7 @@ export function speakPtBr(text, { rate = 0.88 } = {}) {
     stuckGuardTimerId = setTimeout(() => {
       stuckGuardTimerId = null;
       try {
-        if (isTtsSupported() && window.speechSynthesis.speaking) {
+        if (isTtsApiAvailable() && window.speechSynthesis.speaking) {
           window.speechSynthesis.cancel();
         }
       } catch {

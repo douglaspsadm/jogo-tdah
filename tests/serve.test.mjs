@@ -87,3 +87,48 @@ test('Auditoria Bloco 8: index.html declara meta CSP estrita e zero origens exte
     assert.ok(sw.includes(`'${relJs}'`), `sw.js ASSETS deve incluir ${relJs} (anti-version-skew)`);
   }
 });
+
+test('P2 (serve.mjs): link simbólico interno apontando para fora da raiz retorna 403, arquivo normal 200 e inexistente 404', async (t) => {
+  const tmpBase = fs.mkdtempSync(path.join(process.cwd(), 'tmp-serve-test-'));
+  const webRoot = path.join(tmpBase, 'root');
+  const outsideFile = path.join(tmpBase, 'secret.txt');
+  const normalFile = path.join(webRoot, 'index.html');
+  const symlinkPath = path.join(webRoot, 'leak.txt');
+
+  fs.mkdirSync(webRoot, { recursive: true });
+  fs.writeFileSync(outsideFile, 'segredo-externo', 'utf8');
+  fs.writeFileSync(normalFile, '<h1>ok</h1>', 'utf8');
+
+  let symlinkCreated = false;
+  try {
+    fs.symlinkSync(outsideFile, symlinkPath);
+    symlinkCreated = true;
+  } catch {
+    symlinkCreated = false;
+  }
+
+  const server = createStaticServer(webRoot);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    const okRes = await fetch(`${base}/index.html`);
+    assert.equal(okRes.status, 200);
+
+    const missingRes = await fetch(`${base}/arquivo-que-nao-existe.txt`);
+    assert.equal(missingRes.status, 404);
+
+    if (!symlinkCreated) {
+      t.skip('Sistema de arquivos não permitiu criar link simbólico');
+      return;
+    }
+
+    const symRes = await fetch(`${base}/leak.txt`);
+    assert.equal(symRes.status, 403);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  }
+});
+
