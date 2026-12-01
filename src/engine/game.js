@@ -5,6 +5,7 @@ import {
   createAdaptiveState,
   getEffectiveSpeed,
   getPaceInfo,
+  recordEffectiveSpeedPeak,
   recordStimulusOutcome,
   recordZoneEvent,
   summarizeSession,
@@ -20,6 +21,20 @@ import {
   preloadSprites,
   prewarmBiomeGrayscale,
 } from './sprites.js';
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
 
 /**
  * Desenha um símbolo com dupla codificação (forma geométrica distinta + cor + detalhe interno)
@@ -157,6 +172,7 @@ export class FocusGameEngine {
     this.pendingBossSwitchMs = 0;
     this.inactivityMs = 0;
     this.inactivityThresholdMs = 28000;
+    this.lastTiltRaw = null;
     this.skyGradCache = null;
     this.waterGradCache = null;
     this.beamGradCache = null;
@@ -520,6 +536,7 @@ export class FocusGameEngine {
 
   handleKeyDown(e) {
     if (this.paused) return;
+    this.markUserActivity();
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp') {
@@ -554,18 +571,26 @@ export class FocusGameEngine {
         raw = -raw;
       }
     }
+    if (this.lastTiltRaw === null) {
+      this.lastTiltRaw = raw;
+    } else if (Math.abs(raw - this.lastTiltRaw) > 1.5) {
+      this.lastTiltRaw = raw;
+      this.markUserActivity();
+    }
     const clamped = Math.max(-24, Math.min(24, raw));
     this.targetPlayerX = (clamped / 24) * 0.82;
   }
 
   handlePointerDown(e) {
     if (this.paused) return;
+    this.markUserActivity();
     this.pointerActive = true;
     this.updatePointerX(e);
   }
 
   handlePointerMove(e) {
     if (!this.pointerActive || this.paused) return;
+    this.markUserActivity();
     this.updatePointerX(e);
   }
 
@@ -608,6 +633,7 @@ export class FocusGameEngine {
 
   triggerTargetAction() {
     if (this.paused || this.phase !== 'mission') return;
+    this.markUserActivity();
     if (!this.activeSpecimen || this.activeSpecimen.resolved) {
       this.audio.playGentleNudge();
       return;
@@ -721,6 +747,7 @@ export class FocusGameEngine {
     this.checkAndTriggerBossCapture();
 
     const effSpeed = getEffectiveSpeed(this.adaptive);
+    recordEffectiveSpeedPeak(this.adaptive);
     const pace = getPaceInfo(this.adaptive);
 
     // Transição suave do Greyscale Shift: entra no MODO PERSEGUIÇÃO TURBO (igual 03:58/04:16/04:34 do vídeo)
@@ -919,7 +946,12 @@ export class FocusGameEngine {
             isTarget ? `Alvo à frente: ${specimen.name}.` : `Distrator: ${specimen.name}.`,
             { minIntervalMs: 1400 }
           );
-          const chaseSpawnFactor = this.adaptive.bossLockOn ? 0.72 : 1;
+          const profileChaseFactor =
+            typeof this.profile?.chaseSpawnFactor === 'number' &&
+            Number.isFinite(this.profile.chaseSpawnFactor)
+              ? this.profile.chaseSpawnFactor
+              : 0.72;
+          const chaseSpawnFactor = this.adaptive.bossLockOn ? profileChaseFactor : 1;
           this.specimenSpawnTimerMs = Math.max(
             620,
             Math.round(this.adaptive.spawnIntervalMs * chaseSpawnFactor)
@@ -927,7 +959,12 @@ export class FocusGameEngine {
         }
       } else {
         const spec = this.activeSpecimen;
-        const specAdvanceRate = Math.min(1.05, 0.38 + effSpeed * 0.44);
+        const maxAdvanceRate =
+          typeof this.profile?.maxSpecimenAdvanceRate === 'number' &&
+          Number.isFinite(this.profile.maxSpecimenAdvanceRate)
+            ? this.profile.maxSpecimenAdvanceRate
+            : 1.05;
+        const specAdvanceRate = Math.min(maxAdvanceRate, 0.38 + effSpeed * 0.44);
         spec.z += dtSec * specAdvanceRate;
         if (spec.z >= 1.0) {
           const isTarget = spec.specimen.id === this.getCurrentTarget().id;
@@ -1296,7 +1333,7 @@ export class FocusGameEngine {
 
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.beginPath();
-      ctx.roundRect(bx, by, boxW, boxH, 16);
+      drawRoundedRect(ctx, bx, by, boxW, boxH, 16);
       ctx.fill();
       ctx.fillStyle = this.feedbackBanner.color;
       ctx.textAlign = 'center';

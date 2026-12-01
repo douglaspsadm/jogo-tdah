@@ -173,20 +173,26 @@ export function activateBossChase(state) {
 
 /**
  * Velocidade efetiva atual (base controlada pela escada + rampa contínua de aproximação ao Guardião).
+ * Função pura: não muta state.metrics.peakSpeed.
  */
 export function getEffectiveSpeed(state) {
   if (!state.bossActive) {
-    if (state.speed > state.metrics.peakSpeed) {
-      state.metrics.peakSpeed = +state.speed.toFixed(3);
-    }
     return +state.speed.toFixed(3);
   }
   const chaseFactor = Math.max(0, Math.min(1, (state.bossProximity - 0.42) / 0.30));
   const eff = state.speed + state.turboBonus * chaseFactor;
-  if (eff > state.metrics.peakSpeed) {
-    state.metrics.peakSpeed = +eff.toFixed(3);
-  }
   return +eff.toFixed(3);
+}
+
+/**
+ * Registra explicitamente o pico de velocidade efetiva no estado da sessão.
+ */
+export function recordEffectiveSpeedPeak(state) {
+  const eff = getEffectiveSpeed(state);
+  if (eff > state.metrics.peakSpeed) {
+    state.metrics.peakSpeed = eff;
+  }
+  return state.metrics.peakSpeed;
 }
 
 /**
@@ -260,6 +266,7 @@ export function recordZoneEvent(state, hit) {
     }
   }
   updateBossState(state);
+  recordEffectiveSpeedPeak(state);
 }
 
 /**
@@ -322,6 +329,8 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   }
   state.eventsSinceStaircaseAdjust = (state.eventsSinceStaircaseAdjust || 0) + 1;
 
+  let staircaseReduced = false;
+
   // Escada psicofísica calibrada em 75%–85% em blocos de 4 estímulos (sem integral windup)
   if (state.recentEvents.length >= 4 && state.eventsSinceStaircaseAdjust >= 4) {
     const recentAccuracy =
@@ -337,6 +346,7 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
       state.recentEvents = state.recentEvents.slice(-2);
     } else if (recentAccuracy < state.targetAccuracyLow) {
       state.speed = Math.max(state.minSpeed, +(state.speed - 0.085).toFixed(3));
+      staircaseReduced = true;
       state.spawnIntervalMs = Math.min(
         state.maxSpawnIntervalMs,
         Math.round(state.spawnIntervalMs * 1.10)
@@ -350,13 +360,17 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   if (state.consecutiveImpulsive >= 2) {
     state.focusShiftActive = true;
     state.focusShiftTimerMs = 5500;
-    state.speed = Math.max(state.minSpeed, +(state.speed - 0.06).toFixed(3));
+    if (!staircaseReduced) {
+      state.speed = Math.max(state.minSpeed, +(state.speed - 0.06).toFixed(3));
+    }
+    state.consecutiveImpulsive = 0;
   }
 
   // Invariantes explícitos de estabilidade numérica
   state.speed = Math.max(state.minSpeed, Math.min(state.maxSpeed, state.speed));
   state.mastery = Math.max(0.05, Math.min(0.98, state.mastery));
   state.metrics.peakSpeed = Math.max(state.metrics.peakSpeed, state.initialSpeed, state.speed);
+  recordEffectiveSpeedPeak(state);
 
   // Verifica captura do Guardião (clímax de vitória!)
   let bossCapturedNow = false;

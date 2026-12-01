@@ -497,3 +497,187 @@ test('Auditoria Bloco 5: createScreenController dispara hooks onExit isolados po
   modalA.hidden = false;
   assert.equal(controller.isAnyModalOpen(), true);
 });
+
+test('Auditoria Bloco 1 (Motor): teclado, pointer, tilt e ALVO zeram inactivityMs ([C-01])', () => {
+  const noop = () => {};
+  const fakeCtx = {
+    setTransform: noop,
+    clearRect: noop,
+    save: noop,
+    restore: noop,
+    fillRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    fill: noop,
+    stroke: noop,
+    arc: noop,
+    arcTo: noop,
+    ellipse: noop,
+    fillText: noop,
+    measureText: () => ({ width: 50 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+  };
+  const fakeCanvas = {
+    getContext: () => fakeCtx,
+    getBoundingClientRect: () => ({ width: 390, height: 700, left: 0, top: 0 }),
+    addEventListener: noop,
+    removeEventListener: noop,
+  };
+  const engine = new FocusGameEngine(fakeCanvas, {
+    profile: AGE_PROFILES.kids,
+    stageConfig: getStageConfig(1, 'kids'),
+    tiltEnabled: true,
+  });
+  engine.phase = 'mission';
+  engine.paused = false;
+
+  engine.inactivityMs = 15000;
+  engine.handleKeyDown({ key: 'ArrowLeft', repeat: false, preventDefault: noop });
+  assert.equal(engine.inactivityMs, 0);
+
+  engine.inactivityMs = 15000;
+  engine.handlePointerDown({ clientX: 195 });
+  assert.equal(engine.inactivityMs, 0);
+
+  engine.inactivityMs = 15000;
+  engine.handlePointerMove({ clientX: 210 });
+  assert.equal(engine.inactivityMs, 0);
+
+  engine.inactivityMs = 15000;
+  engine.triggerTargetAction();
+  assert.equal(engine.inactivityMs, 0);
+
+  engine.destroy();
+});
+
+test('Auditoria Bloco 1 (Motor): render() com feedbackBanner funciona sem ctx.roundRect ([A-01])', () => {
+  let arcToCalls = 0;
+  const noop = () => {};
+  const fakeCtxNoRoundRect = {
+    setTransform: noop,
+    clearRect: noop,
+    save: noop,
+    restore: noop,
+    fillRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    fill: noop,
+    stroke: noop,
+    arc: noop,
+    arcTo: () => {
+      arcToCalls += 1;
+    },
+    ellipse: noop,
+    translate: noop,
+    rotate: noop,
+    scale: noop,
+    fillText: noop,
+    measureText: () => ({ width: 60 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+  };
+  const fakeCanvas = {
+    getContext: () => fakeCtxNoRoundRect,
+    getBoundingClientRect: () => ({ width: 390, height: 700, left: 0, top: 0 }),
+    addEventListener: noop,
+    removeEventListener: noop,
+  };
+  const engine = new FocusGameEngine(fakeCanvas, {
+    profile: AGE_PROFILES.kids,
+    stageConfig: getStageConfig(1, 'kids'),
+  });
+  engine.width = 390;
+  engine.height = 700;
+  engine.feedbackBanner = { text: 'Foco certeiro!', color: '#34D399', timerMs: 800 };
+
+  assert.doesNotThrow(() => engine.render());
+  assert.equal(arcToCalls, 4);
+  engine.destroy();
+});
+
+test('Auditoria Bloco 1 (Motor): getEffectiveSpeed é pura e não muta peakSpeed ([M-01])', async () => {
+  const { recordEffectiveSpeedPeak } = await import('../src/engine/adaptive.js');
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  state.speed = 1.2;
+  const peakBefore = state.metrics.peakSpeed;
+  const eff = getEffectiveSpeed(state);
+  assert.equal(eff, 1.2);
+  assert.equal(state.metrics.peakSpeed, peakBefore);
+
+  recordEffectiveSpeedPeak(state);
+  assert.equal(state.metrics.peakSpeed, 1.2);
+});
+
+test('Auditoria Bloco 1 (Motor): janela de avanço de estímulo respeita maxSpecimenAdvanceRate de kids ([A-02])', () => {
+  const noop = () => {};
+  const fakeCtx = {
+    setTransform: noop,
+    clearRect: noop,
+    save: noop,
+    restore: noop,
+    fillRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    fill: noop,
+    stroke: noop,
+    arc: noop,
+    arcTo: noop,
+    ellipse: noop,
+    fillText: noop,
+    measureText: () => ({ width: 50 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+  };
+  const fakeCanvas = {
+    getContext: () => fakeCtx,
+    getBoundingClientRect: () => ({ width: 390, height: 700, left: 0, top: 0 }),
+    addEventListener: noop,
+    removeEventListener: noop,
+  };
+  const engine = new FocusGameEngine(fakeCanvas, {
+    profile: AGE_PROFILES.kids,
+    stageConfig: getStageConfig(1, 'kids'),
+  });
+  engine.phase = 'mission';
+  engine.paused = false;
+  engine.adaptive.speed = 1.5; // 0.38 + 1.5 * 0.44 = 1.04 > 0.78 (teto kids)
+  engine.activeSpecimen = {
+    specimen: engine.getCurrentTarget(),
+    lane: 0,
+    z: 0.1,
+    spawnedAt: performance.now(),
+    resolved: false,
+    screenX: 195,
+    screenY: 200,
+  };
+
+  engine.update(500); // 0.5s * 0.78 = 0.39 -> z = 0.49
+  assert.ok(
+    Math.abs(engine.activeSpecimen.z - 0.49) < 0.01,
+    `Esperado z ~= 0.49 com teto kids 0.78, obteve ${engine.activeSpecimen.z}`
+  );
+  engine.destroy();
+});
+
+test('Auditoria Bloco 1 (Motor): sem penalização dupla em 2 falsos alarmes no 4º estímulo do bloco ([M-08])', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  state.speed = 0.9;
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'hit', 400);
+  recordStimulusOutcome(state, 'false_alarm', 300);
+  // 4º estímulo fecha bloco com 50% (< 75%) E é o 2º falso alarme consecutivo
+  recordStimulusOutcome(state, 'false_alarm', 300);
+
+  // Deve aplicar apenas a redução da escada (-0.085 -> 0.815), não -0.085 - 0.06 (0.755)
+  assert.equal(state.speed, 0.815);
+  assert.equal(state.focusShiftActive, true);
+  assert.equal(state.focusShiftTimerMs, 5500);
+  assert.equal(state.consecutiveImpulsive, 0);
+});
