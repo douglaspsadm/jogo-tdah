@@ -49,7 +49,17 @@ function pickPtBrVoice() {
   return cachedVoice;
 }
 
+let stuckGuardTimerId = null;
+
+function clearStuckGuardTimer() {
+  if (stuckGuardTimerId !== null) {
+    clearTimeout(stuckGuardTimerId);
+    stuckGuardTimerId = null;
+  }
+}
+
 export function stopSpeaking() {
+  clearStuckGuardTimer();
   if (!isTtsSupported()) return;
   try {
     window.speechSynthesis.cancel();
@@ -62,6 +72,7 @@ export function speakPtBr(text, { rate = 0.88 } = {}) {
   const clean = String(text ?? '').trim();
   if (!clean || !isTtsSupported()) return false;
   try {
+    clearStuckGuardTimer();
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(clean);
     utter.lang = 'pt-BR';
@@ -69,9 +80,29 @@ export function speakPtBr(text, { rate = 0.88 } = {}) {
     utter.pitch = 1.02;
     const voice = pickPtBrVoice();
     if (voice) utter.voice = voice;
+    utter.onend = () => clearStuckGuardTimer();
+    utter.onerror = () => clearStuckGuardTimer();
+
+    // Timeout defensivo para liberar fila caso Safari iOS / Android Chrome trave após cancel() consecutivo
+    const guardMs = Math.max(8000, Math.min(25000, clean.length * 140));
+    stuckGuardTimerId = setTimeout(() => {
+      stuckGuardTimerId = null;
+      try {
+        if (isTtsSupported() && window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {
+        // Ignora falha silenciosa
+      }
+    }, guardMs);
+    if (typeof stuckGuardTimerId?.unref === 'function') {
+      stuckGuardTimerId.unref();
+    }
+
     window.speechSynthesis.speak(utter);
     return true;
   } catch {
+    clearStuckGuardTimer();
     return false;
   }
 }

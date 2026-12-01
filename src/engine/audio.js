@@ -14,11 +14,24 @@ export class GentleAudio {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
-        this.ctx = new AudioCtx();
+        try {
+          this.ctx = new AudioCtx();
+        } catch {
+          this.ctx = null;
+          return null;
+        }
       }
     }
-    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
-      this.ctx.resume().catch(() => {});
+    if (!this.ctx || this.ctx.state === 'closed') return null;
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      try {
+        const res = this.ctx.resume();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {});
+        }
+      } catch {
+        // iOS/autoplay pode rejeitar resume síncrono
+      }
     }
     return this.ctx;
   }
@@ -28,31 +41,45 @@ export class GentleAudio {
   }
 
   playTone(freq, durationSec = 0.12, volume = 0.08, type = 'sine', delaySec = 0) {
+    if (
+      !Number.isFinite(freq) ||
+      freq <= 0 ||
+      !Number.isFinite(durationSec) ||
+      durationSec <= 0 ||
+      !Number.isFinite(volume) ||
+      volume <= 0
+    ) {
+      return;
+    }
     const ctx = this.ensureContext();
-    if (!ctx) return;
-    const startAt = ctx.currentTime + Math.max(0, delaySec);
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    if (!ctx || ctx.state === 'closed') return;
+    try {
+      const startAt = ctx.currentTime + Math.max(0, Number.isFinite(delaySec) ? delaySec : 0);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, startAt);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startAt);
 
-    gain.gain.setValueAtTime(0.001, startAt);
-    gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
+      gain.gain.setValueAtTime(0.001, startAt);
+      gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.onended = () => {
-      try {
-        osc.disconnect();
-        gain.disconnect();
-      } catch {
-        // Ignora caso já desconectado
-      }
-    };
-    osc.start(startAt);
-    osc.stop(startAt + durationSec + 0.02);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignora caso já desconectado
+        }
+      };
+      osc.start(startAt);
+      osc.stop(startAt + durationSec + 0.02);
+    } catch {
+      // Ignora falha pontual de agendamento em Web Audio restrito
+    }
   }
 
   playZoneHit() {

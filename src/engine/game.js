@@ -122,6 +122,14 @@ export function getGoProbability(stage = 1, profileId = 'kids') {
   return s >= 11 ? 0.65 : 0.6;
 }
 
+const ALLOWED_PHASE_TRANSITIONS = Object.freeze({
+  tutorial1: new Set(['intro2', 'complete']),
+  intro2: new Set(['mission', 'complete']),
+  mission: new Set(['rule_switch', 'complete']),
+  rule_switch: new Set(['mission', 'complete']),
+  complete: new Set([]),
+});
+
 export class FocusGameEngine {
   constructor(canvas, options) {
     this.canvas = canvas;
@@ -151,8 +159,13 @@ export class FocusGameEngine {
     this.inactivityThresholdMs = 28000;
     this.skyGradCache = null;
     this.waterGradCache = null;
+    this.beamGradCache = null;
     this.bannerLayoutCache = null;
+    this.cachedHudBottom = 68;
     this.resizeReflowTimer = null;
+    this.listenersBound = false;
+    this.handleOrientationChange = null;
+    this.completed = false;
 
     const startMult =
       typeof options.speedStartMultiplier === 'number' && Number.isFinite(options.speedStartMultiplier)
@@ -183,11 +196,24 @@ export class FocusGameEngine {
     this.selectedBiome = this.biome.id;
     this.selectedCraft = this.craftSkin.id || 'classic';
     this.worldGuardian = this.bossConfig.key;
-    this.reducedMotion = Boolean(
-      this.lowStim ||
-        (typeof window !== 'undefined' &&
-          window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
-    );
+    this.reducedMotionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    this.reducedMotion = Boolean(this.lowStim || this.reducedMotionQuery?.matches);
+    this.reducedMotionListenerBound = false;
+    this.handleReducedMotionChange = (e) => {
+      this.reducedMotion = Boolean(this.lowStim || e?.matches);
+    };
+    if (this.reducedMotionQuery) {
+      if (typeof this.reducedMotionQuery.addEventListener === 'function') {
+        this.reducedMotionQuery.addEventListener('change', this.handleReducedMotionChange);
+        this.reducedMotionListenerBound = true;
+      } else if (typeof this.reducedMotionQuery.addListener === 'function') {
+        this.reducedMotionQuery.addListener(this.handleReducedMotionChange);
+        this.reducedMotionListenerBound = true;
+      }
+    }
     this.switchesRemaining = this.stageConfig.ruleSwitches || 0;
     this.switchesDone = 0;
     // Distribui marcos de troca igualmente ao longo da fase (somente se ruleSwitches > 0)
@@ -248,6 +274,14 @@ export class FocusGameEngine {
     this.loop = this.loop.bind(this);
   }
 
+  transitionPhase(nextPhase) {
+    if (this.phase === nextPhase) return true;
+    const allowed = ALLOWED_PHASE_TRANSITIONS[this.phase];
+    if (!allowed || !allowed.has(nextPhase)) return false;
+    this.phase = nextPhase;
+    return true;
+  }
+
   markUserActivity() {
     this.inactivityMs = 0;
   }
@@ -295,10 +329,10 @@ export class FocusGameEngine {
       // mas só ocorre em fases que já habilitam troca de alvo para o perfil atual.
       if ((this.stageConfig.ruleSwitches || 0) <= 0) return;
     }
+    if (!this.transitionPhase('rule_switch')) return;
     this.switchesDone += 1;
     this.targetIndex = (this.targetIndex + 1 + Math.floor(Math.random() * (SPECIMENS.length - 1))) % SPECIMENS.length;
     this.activeSpecimen = null;
-    this.phase = 'rule_switch';
     this.clearInputs();
     this.paused = true;
     this.audio.playRuleSwitch();
@@ -311,26 +345,32 @@ export class FocusGameEngine {
   }
 
   start() {
+    if (this.running || this.completed) return;
     this.running = true;
     this.pausedAt = null;
     preloadSprites().then(() => prewarmBiomeGrayscale(this.biome.id));
     this.handleResize();
-    this.handleOrientationChange = () => {
-      this.handleResize();
-      clearTimeout(this.resizeReflowTimer);
-      this.resizeReflowTimer = setTimeout(() => {
-        if (this.running && !this.completed) this.handleResize();
-      }, 120);
-    };
-    window.addEventListener('resize', this.handleResize);
-    window.addEventListener('orientationchange', this.handleOrientationChange);
-    window.addEventListener('keydown', this.handleKeyDown);
-    window.addEventListener('keyup', this.handleKeyUp);
-    window.addEventListener('deviceorientation', this.handleOrientation);
-    this.canvas.addEventListener('pointerdown', this.handlePointerDown);
-    window.addEventListener('pointermove', this.handlePointerMove);
-    window.addEventListener('pointerup', this.handlePointerUp);
-    window.addEventListener('pointercancel', this.handlePointerUp);
+    if (!this.listenersBound) {
+      this.handleOrientationChange = () => {
+        this.handleResize();
+        clearTimeout(this.resizeReflowTimer);
+        this.resizeReflowTimer = setTimeout(() => {
+          if (this.running && !this.completed) this.handleResize();
+        }, 120);
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('resize', this.handleResize);
+        window.addEventListener('orientationchange', this.handleOrientationChange);
+        window.addEventListener('keydown', this.handleKeyDown);
+        window.addEventListener('keyup', this.handleKeyUp);
+        window.addEventListener('deviceorientation', this.handleOrientation);
+        window.addEventListener('pointermove', this.handlePointerMove);
+        window.addEventListener('pointerup', this.handlePointerUp);
+        window.addEventListener('pointercancel', this.handlePointerUp);
+      }
+      this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+      this.listenersBound = true;
+    }
 
     this.onPhaseChange('tutorial1', { target: this.getCurrentTarget() });
     this.lastTime = performance.now();
@@ -348,19 +388,31 @@ export class FocusGameEngine {
       this.resizeReflowTimer = null;
     }
     this.pendingBossSwitchMs = 0;
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('resize', this.handleResize);
-      if (this.handleOrientationChange) {
-        window.removeEventListener('orientationchange', this.handleOrientationChange);
+    if (this.listenersBound) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('resize', this.handleResize);
+        if (this.handleOrientationChange) {
+          window.removeEventListener('orientationchange', this.handleOrientationChange);
+        }
+        window.removeEventListener('keydown', this.handleKeyDown);
+        window.removeEventListener('keyup', this.handleKeyUp);
+        window.removeEventListener('deviceorientation', this.handleOrientation);
+        window.removeEventListener('pointermove', this.handlePointerMove);
+        window.removeEventListener('pointerup', this.handlePointerUp);
+        window.removeEventListener('pointercancel', this.handlePointerUp);
       }
-      window.removeEventListener('keydown', this.handleKeyDown);
-      window.removeEventListener('keyup', this.handleKeyUp);
-      window.removeEventListener('deviceorientation', this.handleOrientation);
-      window.removeEventListener('pointermove', this.handlePointerMove);
-      window.removeEventListener('pointerup', this.handlePointerUp);
-      window.removeEventListener('pointercancel', this.handlePointerUp);
+      this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+      this.handleOrientationChange = null;
+      this.listenersBound = false;
     }
-    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    if (this.reducedMotionQuery && this.reducedMotionListenerBound) {
+      if (typeof this.reducedMotionQuery.removeEventListener === 'function') {
+        this.reducedMotionQuery.removeEventListener('change', this.handleReducedMotionChange);
+      } else if (typeof this.reducedMotionQuery.removeListener === 'function') {
+        this.reducedMotionQuery.removeListener(this.handleReducedMotionChange);
+      }
+      this.reducedMotionListenerBound = false;
+    }
   }
 
   setPaused(paused) {
@@ -384,10 +436,7 @@ export class FocusGameEngine {
 
   setLowStim(lowStim) {
     this.lowStim = Boolean(lowStim);
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-    this.reducedMotion = Boolean(this.lowStim || prefersReduced);
+    this.reducedMotion = Boolean(this.lowStim || this.reducedMotionQuery?.matches);
   }
 
   setTiltEnabled(enabled) {
@@ -400,8 +449,7 @@ export class FocusGameEngine {
   }
 
   continueFromOverlay() {
-    if (this.phase === 'intro2' || this.phase === 'rule_switch') {
-      this.phase = 'mission';
+    if ((this.phase === 'intro2' || this.phase === 'rule_switch') && this.transitionPhase('mission')) {
       this.paused = false;
       this.specimenSpawnTimerMs = 900;
       this.lastTime = performance.now();
@@ -425,7 +473,7 @@ export class FocusGameEngine {
   }
 
   handleResize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min((typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1, 2);
     const rect = this.canvas.getBoundingClientRect();
     this.width = Math.max(320, Math.round(rect.width));
     this.height = Math.max(240, Math.round(rect.height));
@@ -434,7 +482,19 @@ export class FocusGameEngine {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.skyGradCache = null;
     this.waterGradCache = null;
+    this.beamGradCache = null;
     this.bannerLayoutCache = null;
+
+    let hudBottom = 68;
+    if (typeof document !== 'undefined') {
+      const hudTop = document.querySelector('#screen-game .hud-top');
+      if (hudTop && typeof hudTop.getBoundingClientRect === 'function') {
+        const hudRect = hudTop.getBoundingClientRect();
+        if (hudRect.height > 0) hudBottom = Math.max(hudBottom, Math.round(hudRect.bottom));
+      }
+    }
+    this.cachedHudBottom = hudBottom;
+
     if (this.running && !this.completed && this.paused) {
       this.render();
     }
@@ -712,7 +772,7 @@ export class FocusGameEngine {
         bossLockOn: false,
       });
       if (this.tutorialElapsedMs >= this.tutorialDurationMs) {
-        this.phase = 'intro2';
+        if (!this.transitionPhase('intro2')) return;
         this.clearInputs();
         this.paused = true;
         this.onPhaseChange('intro2', { target: this.getCurrentTarget() });
@@ -884,7 +944,7 @@ export class FocusGameEngine {
   completeMission(completedFully = true) {
     if (this.completed || !this.running) return;
     this.completed = true;
-    this.phase = 'complete';
+    this.transitionPhase('complete');
     this.paused = true;
     this.destroy();
     if (this.autosaveAccMs > 0) {
@@ -1089,10 +1149,15 @@ export class FocusGameEngine {
 
       if (this.adaptive.bossLockOn) {
         ctx.save();
-        const beamGrad = ctx.createLinearGradient(px, py - 10, boss.x, boss.y);
-        beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
-        beamGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.85)');
-        beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0.78)');
+        const bKey = `${Math.round(px / 4)}:${Math.round((py - 10) / 4)}:${Math.round(boss.x / 4)}:${Math.round(boss.y / 4)}`;
+        if (!this.beamGradCache || this.beamGradCache.key !== bKey) {
+          const grad = ctx.createLinearGradient(px, py - 10, boss.x, boss.y);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
+          grad.addColorStop(0.5, 'rgba(52, 211, 153, 0.85)');
+          grad.addColorStop(1, 'rgba(253, 224, 71, 0.78)');
+          this.beamGradCache = { key: bKey, grad };
+        }
+        const beamGrad = this.beamGradCache.grad;
 
         const innerW = isCalm ? 3.5 : 4.5 + Math.sin(this.animTime * 4) * 1.1;
         if (!isCalm) {
@@ -1200,14 +1265,7 @@ export class FocusGameEngine {
 
       const { lines, boxW, boxH } = this.bannerLayoutCache;
       const bx = (w - boxW) / 2;
-      let hudBottom = 68;
-      if (typeof document !== 'undefined') {
-        const hudTop = document.querySelector('#screen-game .hud-top');
-        if (hudTop && typeof hudTop.getBoundingClientRect === 'function') {
-          const rect = hudTop.getBoundingClientRect();
-          if (rect.height > 0) hudBottom = Math.max(hudBottom, Math.round(rect.bottom));
-        }
-      }
+      const hudBottom = this.cachedHudBottom || 68;
       const by = Math.min(h - boxH - 16, Math.max(78, hudBottom + 10));
 
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';

@@ -130,3 +130,148 @@ test('Etapa 12: CSP, acessibilidade, PWA manifest e Service Worker atendem requi
   assert.equal(manifest.scope, './');
   assert.ok(manifest.icons.every((i) => !String(i.purpose || '').includes('any maskable')));
 });
+
+test('Auditoria Bloco 2: FocusGameEngine tem start/destroy/setPaused/completeMission idempotentes e FSM explícita', () => {
+  const origWindow = globalThis.window;
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+
+  const addedListeners = [];
+  const removedListeners = [];
+  let rafCalls = 0;
+
+  globalThis.window = {
+    devicePixelRatio: 2,
+    addEventListener: (ev, fn) => addedListeners.push([ev, fn]),
+    removeEventListener: (ev, fn) => removedListeners.push([ev, fn]),
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  };
+  globalThis.requestAnimationFrame = () => {
+    rafCalls += 1;
+    return rafCalls;
+  };
+  globalThis.cancelAnimationFrame = () => {};
+
+  try {
+    let completeCalls = 0;
+    const engine = new FocusGameEngine(createFakeCanvas(), {
+      profile: AGE_PROFILES.kids,
+      stageConfig: getStageConfig(1),
+      onComplete: () => {
+        completeCalls += 1;
+      },
+    });
+
+    // FSM bloqueia transição inválida (tutorial1 -> rule_switch)
+    assert.equal(engine.transitionPhase('rule_switch'), false);
+    assert.equal(engine.phase, 'tutorial1');
+
+    // start() chamado 2x registra listeners e agenda rAF apenas 1x
+    engine.start();
+    const listenersAfterFirstStart = addedListeners.length;
+    engine.start();
+    assert.equal(addedListeners.length, listenersAfterFirstStart);
+    assert.equal(rafCalls, 1);
+
+    // setPaused(true) / setPaused(false) repetidos não duplicam rAF
+    engine.setPaused(true);
+    engine.setPaused(true);
+    engine.rafId = null;
+    engine.setPaused(false);
+    engine.setPaused(false);
+    assert.equal(rafCalls, 2);
+
+    // completeMission() chamado 2x dispara onComplete apenas 1x
+    engine.completeMission(true);
+    engine.completeMission(true);
+    assert.equal(completeCalls, 1);
+    assert.equal(engine.phase, 'complete');
+
+    // destroy() chamado 2x é idempotente e não remove listeners novamente
+    const removedAfterComplete = removedListeners.length;
+    engine.destroy();
+    engine.destroy();
+    assert.equal(removedListeners.length, removedAfterComplete);
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = origCancel;
+  }
+});
+
+test('Auditoria Bloco 2: FocusGameEngine reage dinamicamente a prefers-reduced-motion e não chama getBoundingClientRect() em render()', () => {
+  const origWindow = globalThis.window;
+  const origDocument = globalThis.document;
+
+  let mqlHandler = null;
+  let mqlRemoved = false;
+  let hudRectCalls = 0;
+
+  globalThis.window = {
+    devicePixelRatio: 3,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: (ev, fn) => {
+        if (ev === 'change') mqlHandler = fn;
+      },
+      removeEventListener: (ev, fn) => {
+        if (ev === 'change' && fn === mqlHandler) mqlRemoved = true;
+      },
+    }),
+  };
+  globalThis.document = {
+    querySelector: (sel) => {
+      if (sel === '#screen-game .hud-top') {
+        return {
+          getBoundingClientRect: () => {
+            hudRectCalls += 1;
+            return { height: 56, bottom: 84 };
+          },
+        };
+      }
+      return null;
+    },
+  };
+
+  try {
+    const engine = new FocusGameEngine(createFakeCanvas(), {
+      profile: AGE_PROFILES.kids,
+      stageConfig: getStageConfig(1),
+      lowStim: false,
+    });
+
+    assert.equal(engine.reducedMotion, false);
+    assert.equal(typeof mqlHandler, 'function');
+
+    // Evento dinâmico change atualiza reducedMotion
+    mqlHandler({ matches: true });
+    assert.equal(engine.reducedMotion, true);
+    mqlHandler({ matches: false });
+    assert.equal(engine.reducedMotion, false);
+
+    // handleResize cacheia hudBottom (1 leitura) e limita dpr <= 2
+    engine.handleResize();
+    assert.equal(hudRectCalls, 1);
+    assert.equal(engine.cachedHudBottom, 84);
+    assert.equal(engine.canvas.width, 390 * 2);
+
+    // render() com feedbackBanner ativo NÃO chama getBoundingClientRect()
+    engine.feedbackBanner = { text: 'Foco certeiro!', color: '#34D399', timerMs: 800 };
+    engine.render();
+    engine.render();
+    assert.equal(hudRectCalls, 1);
+
+    // destroy() remove listener de prefers-reduced-motion
+    engine.destroy();
+    assert.equal(mqlRemoved, true);
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.document = origDocument;
+  }
+});
