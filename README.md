@@ -40,7 +40,7 @@
 - **Zero *dark patterns*:** sem *loot boxes*, sem *streaks* punitivos, sem perda de vidas, sem cronômetro punitivo em leitura/reflexão e sem anúncios.
 - **Controles híbridos inclusivos:** toque/arrastar, botões na tela (≥ 44×44 px, com suporte a `click` para leitores de tela e *switch access*), teclado (`←`/`→`/`A`/`D`, `Espaço`/`Enter`/`↑`, `P`/`Esc`) e inclinação opcional (com `DeviceOrientationEvent.requestPermission()` no iOS).
 - **Conforto sensorial em 1 toque:** alternância imediata de áudio e **Modo Baixo Estímulo**, reação dinâmica a `prefers-reduced-motion`, **Pausa Segura** com respiração guiada (e auto-pausa ao trocar de aba/app), zoom liberado (WCAG 1.4.4), modais com `inert` + Focus Trap (sem `window.alert`/`window.confirm`), anúncios semânticos via `aria-live`, e filtros offscreen sem dependência de `ctx.filter` (compatível com Safari 18+/iOS).
-- **PWA instalável, CSP estrita e 100% offline:** `manifest.webmanifest` com ícones PNG/SVG, `apple-touch-icon`, Content-Security-Policy estrita (HTTP + `<meta>`) e Service Worker (`sw.js v19`) com precache atômico anti-*version-skew* e estratégia *network-first* para código/HTML + *stale-while-revalidate* para imagens.
+- **PWA instalável, CSP estrita e 100% offline:** `manifest.webmanifest` com ícones PNG/SVG (incluindo `icon-192-maskable.png` e `icon-512-maskable.png` com *safe zone* de 80%), `apple-touch-icon`, Content-Security-Policy estrita (HTTP + `<meta>`) e Service Worker (`sw.js v22`) com precache atômico anti-*version-skew* e estratégia *network-first* para código/HTML + *stale-while-revalidate* para imagens.
 
 ---
 
@@ -52,7 +52,7 @@ Requisitos: **Node.js 22+** (zero dependências externas de produção).
 # Abrir o jogo localmente em http://127.0.0.1:4173
 npm run dev
 
-# Executar a suíte completa de testes automatizados (105 testes em 23 arquivos)
+# Executar a suíte completa de testes automatizados (119 testes em 24 arquivos)
 npm test
 
 # Rodar checagem estática ESLint rigorosa em src/, sw.js, scripts/ e tests/
@@ -65,8 +65,8 @@ npm run lint
 
 ```text
 ├── index.html                    # Casca semântica acessível, meta CSP e folha A4
-├── manifest.webmanifest          # Manifesto PWA com ícones instaláveis
-├── sw.js                         # Service Worker offline-first (v19, precache atômico)
+├── manifest.webmanifest          # Manifesto PWA com ícones any e maskable dedicados
+├── sw.js                         # Service Worker offline-first (v22, precache atômico)
 ├── eslint.config.mjs             # Configuração flat ESLint rigorosa
 ├── scripts/serve.mjs             # Servidor estático local seguro com headers CSP/nosniff
 ├── src/
@@ -74,17 +74,18 @@ npm run lint
 │   ├── styles.css                # Design system claro calmo + tema adulto + A4 + landscape
 │   ├── state/app-state.js        # Fonte única de verdade (SSOT) em memória
 │   ├── config/
-│   │   ├── worlds.js             # Fonte única dos 4 Mundos, Biomas e Guardiões
+│   │   ├── worlds.js             # Fonte única dos 4 Mundos, Biomas, Guardiões e STAGES_PER_WORLD
 │   │   └── profiles.js           # 4 faixas etárias, estados de energia, dicas e símbolos
-│   ├── data/curiosities.js       # Curiosidades por interesse e faixa etária
+│   ├── data/curiosities.js       # Curiosidades por interesse e 4 faixas etárias (com rng)
 │   ├── ui/
 │   │   ├── a11y-modal.js         # Modais empilháveis (inert + Focus Trap), confirm e toast
-│   │   ├── screen-controller.js  # Navegação e hooks isolados onExit por tela
+│   │   ├── screen-controller.js  # Navegação, foco/scroll e hooks isolados onExit por tela
 │   │   ├── mission-controller.js # Ciclo completo de missão, overlays, celebração e resumo
+│   │   ├── memory-controller.js  # Controlador do Mini-Modo Memória de Trabalho
 │   │   └── progress-panel.js     # Renderização modular do Painel de Evolução e A4
 │   ├── assets/                   # Sprites 2D, 4 biomas WebP, 4 retratos de Guardiões e ícones PWA
-│   └── engine/                   # Motor adaptativo, gameplay Canvas, campanha, celebração, memória, áudio, TTS e storage
-├── tests/                        # 23 arquivos de testes automatizados (105 testes no Node test runner)
+│   └── engine/                   # Motor adaptativo, gameplay Canvas, game-renderer.js, campanha, celebração, memória, áudio, TTS e storage
+├── tests/                        # 24 arquivos de testes automatizados (119 testes no Node test runner)
 └── docs/                         # GDD, decisões de design, guia de assets, plano de validação e 5 pesquisas base
 ```
 

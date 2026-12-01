@@ -4,18 +4,18 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 + Auditoria Técnica (Blocos 1–9 anteriores + Rodada 2: Blocos 1, 3, 4 e 5) concluídos e validados** em `feat/desenvolvimento`.
+- **Marco atual:** **Etapas 0 a 14 + Auditoria Técnica (Rodada 1: Blocos 1–9 + Rodada 2: Blocos 1, 3, 4 e 5 + Rodada 3: Blocos 1–6) concluídos e validados** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v21` (precache atômico de 100% de `src/` incluindo `memory-controller.js` e `game-renderer.js`, `event.waitUntil()` protegendo `cache.put()`, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html`).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v22` (precache atômico de 100% de `src/` incluindo `memory-controller.js`, `game-renderer.js` e ícones `maskable` dedicados `icon-192-maskable.png` e `icon-512-maskable.png`, `event.waitUntil()` protegendo `cache.put()`, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html`).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
 - **Referências visuais (Drive — NÃO copiar para `src/assets/`):** pasta `biomas telas e etc` (`id: 1pOOWXZixejNfZPnWQgTUwZS5FTHbC6Tr`) com 25 imagens de referência de direção de arte.
 
 ## Validações Executadas
-- `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`; `alert` e `confirm` removidos dos globals).
-- `npm test`: **112/112 testes passando** em 23 arquivos (zero falhas).
+- `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/`).
+- `npm test`: **119/119 testes passando** em 24 arquivos (zero falhas), incluindo `tests/audit_round3_regressions.test.mjs`.
 - `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (com falha estrita em `CI=true`/`--strict` quando `playwright` faltar) + plano modular `E2E-01`..`E2E-06` e protocolo de benchmark em dispositivo real documentados em `docs/plano-de-validacao.md §19`.
 
-## Etapas Concluídas (0 a 14 + Auditoria Técnica Blocos 1–9)
+## Etapas Concluídas (0 a 14 + Auditoria Técnica Rodadas 1–3)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
 - [x] **Etapa 11 — Correções de Bugs Técnicos (17 itens consolidados):**
   - `store.preferences` como fonte única em `startMission()` + `syncPreferencesToDom()` (`data-low-stim`, `audio.setMuted`, `dailyLimitMin` normalizado, recálculo de `totals` na importação).
@@ -34,32 +34,19 @@
   - `getStageConfig(stage, profileId)` com textos adaptados às 4 faixas e **zero jargão para `kids` (fases 1–25)** + `0` trocas de foco para `kids` no Mundo 1; todos os campos de perfil conectados (`enableRuleSwitch`, `showDPrime`, `guideName`, `welcomeTitle`, `copy.ruleSwitch`).
   - Insígnias (`store.badges`) visíveis na seção A do Painel de Evolução; critério anti-AFK (`didMeetStageCompletionCriteria`) + pausa gentil por inatividade (28s); celebração fiel a `bossCaptures`/`isReplay`/AFK; reset automático de `selectedBiomeId` na estreia de novos Mundos; desacoplamento entre `switchMilestones` e captura do Guardião; tutorial 6s em fases 2+/sessões 1 min e teto seguro de `spec.z`; `kids` sem oferta de 5 min (`300s`).
   - Pareceres `guardiao-padrao-ouro` (`D-013`..`D-017`) registrados e implementados: check-in de energia gentil opcional (`D-013`), histórico separado de Memória de Trabalho com backup (`D-014`), acervo curado `dailyTips` + check-in emocional 1 toque sem texto aberto para `< 18` (`D-015`), proporção Go/No-Go progressiva (`D-016`) e continuidade adaptativa conservadora `[1.0, 1.12]` (`D-017`).
-- [x] **Auditoria Técnica — Bloco 1 (`[A-04]`, `[M-01]`, `[M-02]`, `[D-02]`, `[N-A02]`, `[N-A04]`):**
-  - `src/engine/progress.js` e `src/engine/storage.js`: `safeJsonParse()`, `sanitizeDailySeconds()`, invariantes relacionais em `sanitizeSessionRecord()`, quarentena `_corrupt`, backup `_bak`, `getLastStorageLoadStatus()`, tratamento de `SecurityError`, schema estrito e `generateLocalId()`.
-- [x] **Auditoria Técnica — Bloco 2 (`[A-03]`, `[M-05]`, `[N-A03]`, `[N-M01]`, `[N-M04]`):**
-  - `src/engine/game.js`, `src/engine/audio.js`, `src/engine/tts.js`: FSM explícita (`ALLOWED_PHASE_TRANSITIONS`), idempotência de lifecycle, `prefers-reduced-motion` dinâmico, cache de `cachedHudBottom`/`beamGradCache` e hardening Web Audio / TTS iOS.
-- [x] **Auditoria Técnica — Bloco 3 (`[D-01]`, `[N-A05]`, `[N-D02]`):**
-  - `src/engine/adaptive.js` e `src/config/profiles.js`: `computeDPrime` blindado contra extremos/NaN, filtro de RTs outliers `[150, 10000]ms`, invariantes explícitos de velocidade/mastery/peakSpeed, proteção `initialSpeed <= 0` e injeção determinística de `rng` em `pickDailyTip()`.
-- [x] **Auditoria Técnica — Bloco 4 (`[A-01]`):**
-  - `src/state/app-state.js` consolidado como SSOT único em memória (`setRegistry`, `refreshActiveState`, `persistRegistry`); estado global paralelo e `saveStore()` removidos de `src/main.js`.
-- [x] **Auditoria Técnica — Bloco 5 (`[A-02]`, `[M-06]`, `[M-07]`, `[D-04]`, `[N-M06]`):**
-  - Criados `src/ui/screen-controller.js` e `src/ui/mission-controller.js`, enxugando `src/main.js`.
-- [x] **Auditoria Técnica — Bloco 6 (`[M-09]`, `[N-A02]`, `[N-M02]`, `[N-M03]`):**
-  - `src/styles.css`, `src/ui/a11y-modal.js` (`openConfirmModal` + empilhamento seguro de modais), `src/ui/progress-panel.js` (`textContent = ''`).
-- [x] **Auditoria Técnica — Bloco 7 (`[M-03]`, `[M-04]`, `[M-08]`, `[M-10]`, `[D-03]`, `[N-A03]`):**
-  - `window.confirm()` substituído por `openConfirmModal()`, `setLowStimPreference()` centralizado, camada semântica throttled (`announceEvent`) no Canvas, soft limit gentil explícito, `getSpriteLoadStatus()` com retry em `sprites.js`, e `URL.revokeObjectURL` em `try/finally`.
-- [x] **Auditoria Técnica — Bloco 8 (`[A-05]`, `[N-A01]`, `[N-C02]`):**
-  - `sw.js v19` (precache atômico anti-*version-skew*, `isCacheableResponse` bloqueando 4xx/5xx/opacas) e CSP estrita em `scripts/serve.mjs` e `<meta http-equiv="Content-Security-Policy">` em `index.html`.
-- [x] **Auditoria Técnica — Bloco 9 (`[A-06]`, `[D-06]`, `[D-07]`, `[D-08]`, `[M-11]`, `[M-12]`, `[N-A06]`, `[N-M05]`):**
-  - `eslint.config.mjs` sem `alert`/`confirm` nos globals; `README.md` e `docs/GDD-trilha-do-foco.md` alinhados ao enquadramento regulatório (ANVISA RDC 657/2022, CFP Res. 31/2022, LGPD Art. 14, ECA Digital) e às 4 faixas etárias vigentes; `docs/plano-de-validacao.md` atualizado com cenários `E2E-01`..`E2E-06` e protocolo de benchmark em hardware físico.
-- [x] **Auditoria Técnica Rodada 2 — Bloco 1 (`[C-01]`, `[A-01]`, `[A-02]`, `[M-01]`, `[M-08]`):**
-  - `markUserActivity()` em todos os meios de entrada (`game.js`), fallback `drawRoundedRect` sem `ctx.roundRect`, `maxSpecimenAdvanceRate`/`chaseSpawnFactor` por perfil em `profiles.js`, `getEffectiveSpeed()` 100% pura + `recordEffectiveSpeedPeak()` e eliminação de penalização dupla em `recordStimulusOutcome()`.
-- [x] **Auditoria Técnica Rodada 2 — Bloco 3 (`[A-04]`, `[M-03]`, `[M-04]`, `[M-05]`, `[M-06]`):**
-  - Recálculo seguro de `inert` e `getVisibleFocusables()` sem `offsetParent` em `a11y-modal.js`, fechamento de overlays em `onExitByScreen.game`, `chkTilt` sem race condition no iOS e ressincronização ao fechar Ajustes, `AudioContext.suspend()` ao mutar e proteção contra osciladores empilhados em `suspended`, `profile.showDPrime` em `renderSummary()`, remoção total de `.innerHTML` e inclusão de `d' Médio` em `printStats`.
-- [x] **Auditoria Técnica Rodada 2 — Bloco 4 (`[A-05]`, `[M-07]`, `[M-09]`, `[B-03]`, `[B-04]`):**
-  - `sw.js v20` com `event.waitUntil()` em `cache.put()` e auditoria de 100% dos `.js`/`.css` de `src/`, `#btn-start-mission` acima da dobra + `<details class="prep-customize-details">` no Mapa, consolidação de `.btn--sm`/`@media print`/`@media landscape` e `min-height: 44px` em `.toggle-chip`, rigor de `smoke-e2e.mjs` (`CI=true`/`--strict`) e `t.skip` no teste ESLint, e sincronização de `docs/GDD-trilha-do-foco.md §7`.
-- [x] **Auditoria Técnica Rodada 2 — Bloco 5 (Refatoração Pura):**
-  - Extração de `src/ui/memory-controller.js` (`createMemoryController`) de `src/main.js` e `src/engine/game-renderer.js` (`renderFrame`, `drawSpecimenShape`, `drawRoundedRect`, `drawBiomeCover`, `renderBiomeBackdrop`, `renderBoss`, `renderPlayer`) de `src/engine/game.js`, com reexportação retrocompatível de `drawSpecimenShape` e `sw.js v21`.
+- [x] **Auditoria Técnica Rodada 1 (Blocos 1–9) e Rodada 2 (Blocos 1, 3, 4 e 5):** concluídos e consolidados em `feat/desenvolvimento`.
+- [x] **Auditoria Técnica Rodada 3 — Bloco 1 (`[C-01]`, `[C-02]`, `[A-04]`, `[A-05]`, `[B-02]`, `[M-02]`):**
+  - Guarda de `phase` em `setPaused(false)`, botão secundário `"Encerrar missão agora"` em `#overlay-rule` e `Escape` seguro; paridade cinemática lateral escalada com `effSpeed` e limite de salto de `lane` em alta velocidade; cota estrita de `ruleSwitches` + espaçamento mínimo de `10s`; `setButtonHold(side, active)` sem corte cruzado + zero falso positivo de inatividade em entrada sustentada; `consumeBossCaptureIfReady()` encapsulado e `referenceInitialSpeed` em `createAdaptiveState`.
+- [x] **Auditoria Técnica Rodada 3 — Bloco 2 (`[A-02]`, `[A-06]`, `[M-01]`, `[M-02]`, `[A-03]`, `[B-01]`):**
+  - `applyImportedBackupToMemberData()` sem merge sujo + `selectedAge`/`totals` normalizados em `parseBackupJson()`; `skipBackupSnapshot` no autosave de 10s; `chkTilt` persistido em `finally` sem corrida ao fechar Ajustes; fechamento não destrutivo de Ajustes em `summary`; `lowStim` noturno/energia com escopo de sessão; `aggregateProgress()` ponderado por denominadores com `totalMinutes: 0` em 0s; `setStorageWarningHandler()` desacoplado e toast de `getLastStorageLoadStatus()` no boot.
+- [x] **Auditoria Técnica Rodada 3 — Bloco 3 (`[A-01]`, `[A-03]`, `[M-03]`, `[M-04]`, `[M-07]`):**
+  - Overlays roláveis e compactos em Mobile Landscape; topbar ativa na tela de Energia; `tabindex="-1"`, `scrollTo(0, 0)` e foco silencioso em transições de tela; foco restaurado apenas em nós conectados/visíveis, IDs incrementais em `openConfirmModal`, `.app-toast__close` oculto sob modais; remoção de `src=""` em `#celebration-guardian-img`, `aria-label` em `#btn-mute-toggle`, `overflow-x: clip` apenas em `body`, `.specimen-row` com `flex-wrap: wrap`, `.legal-details summary` ≥ 44px, `--primary-hover` ativo e unificação de `prefers-reduced-motion` + `[data-low-stim='true']`.
+- [x] **Auditoria Técnica Rodada 3 — Bloco 4 (`[M-06]`, `[B-01]`, `[B-03]`):**
+  - `prewarmMissionSprites()` pré-aquecendo offscreen bioma grayscale, casco/chama, chama `lockon` e Guardião fora dos 60fps; cancelamento de timers de destaque `220ms` em `memory-controller.js`; `pickCuriosity` determinístico com `rng` e cobertura explícita `teens_plus` nos 14 itens.
+- [x] **Auditoria Técnica Rodada 3 — Bloco 5 (Refatoração Pura):**
+  - `STAGES_PER_WORLD` e `BASE_CAMPAIGN_STAGES` centralizados em `src/config/worlds.js`, desduplicando `campaign.js` e `worldmap.js` e removendo regex legado `constellation_` de `sanitizePreferences()`.
+- [x] **Auditoria Técnica Rodada 3 — Bloco 6 (`[M-05]`, `[B-03]`, `[B-04]`):**
+  - Ícones `maskable` reais (`icon-192-maskable.png`, `icon-512-maskable.png`) com *safe zone* de 80%, `manifest.webmanifest`, `sw.js v22`, script `test` portável em `package.json`, suíte `tests/audit_round3_regressions.test.mjs` (119/119 testes) e sincronização factual da documentação.
 
 ## Próximos Passos
 - Executar a suíte E2E (`E2E-01`..`E2E-06`) em ambiente com `playwright` instalado e o benchmark em hardware físico (Android de entrada + Safari iOS) conforme `docs/plano-de-validacao.md §19`.

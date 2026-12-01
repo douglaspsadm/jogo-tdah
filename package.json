@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "lint": "eslint src sw.js scripts tests",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
     "test:e2e": "node scripts/smoke-e2e.mjs"
   }
 }

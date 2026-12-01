@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v21';
+const CACHE_NAME = 'trilha-do-foco-v22';
 const ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,8 @@ const ASSETS = [
   './src/assets/icons/icon.svg',
   './src/assets/icons/icon-192.png',
   './src/assets/icons/icon-512.png',
+  './src/assets/icons/icon-192-maskable.png',
+  './src/assets/icons/icon-512-maskable.png',
   './src/assets/nave-casco.png',
   './src/assets/nave-cupula.png',
   './src/assets/nave-fogo.png',

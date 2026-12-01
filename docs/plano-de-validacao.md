@@ -401,10 +401,10 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 
 ---
 
-## 18. Registro de Execução — Etapas 11 a 14 e Auditoria Técnica (Blocos 1–9 · 01/12/2026)
+## 18. Registro de Execução — Etapas 11 a 14 e Auditoria Técnica (Rodadas 1–3 · 01/12/2026)
 
 1. **ESLint rigoroso (`npm run lint`):** **0 erros** em `src/`, `sw.js`, `scripts/` e `tests/` (`no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`; `alert` e `confirm` removidos dos globals).
-2. **Suíte unitária e de contratos (`npm test`):** **105/105 testes passando** em 23 arquivos (`node --test`). Esta suíte valida lógica determinística, segurança, persistência, invariantes matemáticos e integridade de arquivos — **não** substitui validação E2E em navegador real nem benchmark em hardware físico.
+2. **Suíte unitária e de contratos (`npm test`):** **119/119 testes passando** em 24 arquivos (`node --test`). Esta suíte valida lógica determinística, segurança, persistência, invariantes matemáticos e integridade de arquivos — **não** substitui validação E2E em navegador real nem benchmark em hardware físico.
 3. **Smoke E2E (`npm run test:e2e` / `scripts/smoke-e2e.mjs`):** script versionado com suporte a `1280×800`, `390×844` e `844×390`. *Limitação do ambiente atual (§14.8):* o pacote npm `playwright` não está instalado nesta VM; o script trata a ausência com saída limpa e instruções claras para execução em ambiente com Playwright.
 
 ---
@@ -420,7 +420,7 @@ Uma mudança está pronta quando o comportamento foi testado, os dados permanece
 | **E2E-03** | Persistência após reload e resiliência de storage | Recarregar a página após concluir fase e alterar preferências (`lowStim`, bioma, nave, limite diário); confirmar restauração integral via `localStorage` e recuperação automática via `_bak` + quarentena `_corrupt` quando `trilha_do_foco_crew_v2` é corrompido. |
 | **E2E-04** | Exportação e importação de backup JSON | Exportar `.json`, limpar storage ou criar novo perfil, importar o backup e confirmar restauração de fase, insígnias, sessões, Memória de Trabalho e totais; testar rejeição segura de JSON inválido e payload > 512 KB. |
 | **E2E-05** | Acessibilidade, teclado e zoom 200% | Navegar por teclado (`Tab`/`Shift+Tab`/`Enter`/`Esc`) verificando Focus Trap e `inert` em modais, alvos táteis `>= 44×44 px` em retrato/paisagem, reflow sem scroll horizontal sob zoom 200%, `prefers-reduced-motion` dinâmico e pré-visualização `@media print` A4. |
-| **E2E-06** | Offline real e atualização de Service Worker | Carregar online, registrar `sw.js v19`, ativar modo offline no navegador, recarregar a página e completar uma missão + abrir Painel de Evolução; simular atualização de versão de cache verificando limpeza de caches antigos sem perda de dados locais. |
+| **E2E-06** | Offline real e atualização de Service Worker | Carregar online, registrar `sw.js v22`, ativar modo offline no navegador, recarregar a página e completar uma missão + abrir Painel de Evolução; simular atualização de versão de cache verificando limpeza de caches antigos sem perda de dados locais. |
 
 ### 19.2 Protocolo Objetivo de Benchmark em Dispositivo Real (Hardware Físico)
 
