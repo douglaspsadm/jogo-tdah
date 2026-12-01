@@ -85,10 +85,16 @@ export function aggregateProgress(sessions = [], totals = null) {
   let totalSec = 0;
   let sumSelective = 0;
   let selectiveCount = 0;
+  let totalHits = 0;
+  let totalTargetsShown = 0;
   let sumImpulse = 0;
   let impulseCount = 0;
+  let totalCorrectRejections = 0;
+  let totalDistractorsShown = 0;
   let sumNav = 0;
   let navCount = 0;
+  let totalZonesHit = 0;
+  let totalZonesTotal = 0;
   let sumDPrime = 0;
   let dPrimeCount = 0;
   let bestPeak = null;
@@ -97,13 +103,29 @@ export function aggregateProgress(sessions = [], totals = null) {
   for (const s of sessions) {
     totalSec += Number(s.durationSec) || 0;
     const sm = s.summary || {};
+    if (typeof sm.targetsShown === 'number' && sm.targetsShown > 0 && typeof sm.hits === 'number') {
+      totalHits += Math.max(0, Math.min(sm.targetsShown, sm.hits));
+      totalTargetsShown += sm.targetsShown;
+    }
     if (typeof sm.selectiveAttention === 'number') {
       sumSelective += sm.selectiveAttention;
       selectiveCount += 1;
     }
+    if (
+      typeof sm.distractorsShown === 'number' &&
+      sm.distractorsShown > 0 &&
+      typeof sm.correctRejections === 'number'
+    ) {
+      totalCorrectRejections += Math.max(0, Math.min(sm.distractorsShown, sm.correctRejections));
+      totalDistractorsShown += sm.distractorsShown;
+    }
     if (typeof sm.impulseControl === 'number') {
       sumImpulse += sm.impulseControl;
       impulseCount += 1;
+    }
+    if (typeof sm.zonesTotal === 'number' && sm.zonesTotal > 0 && typeof sm.zonesHit === 'number') {
+      totalZonesHit += Math.max(0, Math.min(sm.zonesTotal, sm.zonesHit));
+      totalZonesTotal += sm.zonesTotal;
     }
     if (typeof sm.navigationAccuracy === 'number') {
       sumNav += sm.navigationAccuracy;
@@ -149,12 +171,31 @@ export function aggregateProgress(sessions = [], totals = null) {
     };
   });
 
+  const avgSelective =
+    totalTargetsShown > 0
+      ? Math.round((totalHits / totalTargetsShown) * 100)
+      : selectiveCount > 0
+        ? Math.round(sumSelective / selectiveCount)
+        : null;
+  const avgImpulse =
+    totalDistractorsShown > 0
+      ? Math.round((totalCorrectRejections / totalDistractorsShown) * 100)
+      : impulseCount > 0
+        ? Math.round(sumImpulse / impulseCount)
+        : null;
+  const avgNavigation =
+    totalZonesTotal > 0
+      ? Math.round((totalZonesHit / totalZonesTotal) * 100)
+      : navCount > 0
+        ? Math.round(sumNav / navCount)
+        : null;
+
   return {
     totalSessions: n,
-    totalMinutes: Math.max(1, Math.round(resolvedSec / 60)),
-    avgSelective: selectiveCount > 0 ? Math.round(sumSelective / selectiveCount) : null,
-    avgImpulse: impulseCount > 0 ? Math.round(sumImpulse / impulseCount) : null,
-    avgNavigation: navCount > 0 ? Math.round(sumNav / navCount) : null,
+    totalMinutes: resolvedSec > 0 ? Math.max(1, Math.round(resolvedSec / 60)) : 0,
+    avgSelective,
+    avgImpulse,
+    avgNavigation,
     avgDPrime: dPrimeCount > 0 ? +(sumDPrime / dPrimeCount).toFixed(2) : null,
     bestPeakRatio: bestPeak !== null ? +bestPeak.toFixed(1) : null,
     totalBossCaptures: resolvedBoss,
@@ -591,19 +632,34 @@ export function parseBackupJson(rawText) {
       ? Math.max(1, Math.min(999, Math.floor(parsed.currentStage)))
       : null;
 
+  let sessionSeconds = 0;
+  let sessionBossCaptures = 0;
+  for (const s of sessions) {
+    sessionSeconds += Math.max(0, Math.round(Number(s?.durationSec) || 0));
+    sessionBossCaptures += Math.max(0, Math.floor(Number(s?.summary?.bossCaptures) || 0));
+  }
+
   let totals = null;
   if (parsed.totals && typeof parsed.totals === 'object' && !Array.isArray(parsed.totals)) {
     totals = {
-      sessions: Math.max(0, Math.floor(Number(parsed.totals.sessions) || 0)),
-      seconds: Math.max(0, Math.round(Number(parsed.totals.seconds) || 0)),
-      bossCaptures: Math.max(0, Math.floor(Number(parsed.totals.bossCaptures) || 0)),
+      sessions: Math.max(sessions.length, Math.max(0, Math.floor(Number(parsed.totals.sessions) || 0))),
+      seconds: Math.max(sessionSeconds, Math.max(0, Math.round(Number(parsed.totals.seconds) || 0))),
+      bossCaptures: Math.max(
+        sessionBossCaptures,
+        Math.max(0, Math.floor(Number(parsed.totals.bossCaptures) || 0))
+      ),
     };
   }
+
+  const selectedAge =
+    typeof parsed.selectedAge === 'string' && VALID_AGE_IDS.has(parsed.selectedAge)
+      ? parsed.selectedAge
+      : ageId;
 
   return {
     ageId,
     ageConfirmed: typeof parsed.ageConfirmed === 'boolean' ? parsed.ageConfirmed : undefined,
-    selectedAge: typeof parsed.selectedAge === 'string' ? parsed.selectedAge.slice(0, 24) : ageId,
+    selectedAge,
     currentStage,
     badges: sanitizeStringArray(parsed.badges, 80, 64),
     interests: sanitizeStringArray(parsed.interests, 20, 32, VALID_INTEREST_IDS),

@@ -2,11 +2,16 @@ import { AGE_PROFILES } from '../config/profiles.js';
 import { getActiveCrewMember } from '../engine/crew.js';
 import { getActiveData, loadRegistry, saveRegistry } from '../engine/storage.js';
 import { getWorldNumberForStage } from '../engine/worldmap.js';
-import { showToast } from '../ui/a11y-modal.js';
 
 /**
  * Estado compartilhado da aplicação (fonte única em memória sincronizada com localStorage).
  */
+
+let storageWarningHandler = null;
+
+export function setStorageWarningHandler(handler) {
+  storageWarningHandler = typeof handler === 'function' ? handler : null;
+}
 
 export const appState = {
   registry: loadRegistry(),
@@ -34,8 +39,17 @@ export function setRegistry(nextRegistry) {
   return refreshActiveState();
 }
 
-export function persistRegistry(storage) {
-  const res = storage !== undefined ? saveRegistry(appState.registry, storage) : saveRegistry(appState.registry);
+export function persistRegistry(storageOrOptions, maybeOptions = {}) {
+  const isOptionsOnly =
+    storageOrOptions &&
+    typeof storageOrOptions === 'object' &&
+    typeof storageOrOptions.setItem !== 'function' &&
+    typeof storageOrOptions.getItem !== 'function';
+  const res = isOptionsOnly
+    ? saveRegistry(appState.registry, undefined, storageOrOptions)
+    : storageOrOptions !== undefined
+      ? saveRegistry(appState.registry, storageOrOptions, maybeOptions)
+      : saveRegistry(appState.registry, undefined, maybeOptions);
   if (
     !res.ok &&
     (res.error === 'quota_exceeded' || res.error === 'security_error') &&
@@ -46,7 +60,9 @@ export function persistRegistry(storage) {
       res.error === 'security_error'
         ? 'O armazenamento local está bloqueado neste modo do navegador. Exporte um backup (.json) no Painel de Evolução se quiser guardar seu progresso.'
         : 'O armazenamento local deste navegador está cheio. Exporte um backup (.json) no Painel de Evolução para proteger seu progresso.';
-    showToast(msg, { type: 'alert', durationMs: 8000 });
+    if (storageWarningHandler) {
+      storageWarningHandler(msg, { type: 'alert', durationMs: 8000 });
+    }
   }
   return res;
 }

@@ -356,8 +356,12 @@ export function createMissionController({
       appState.store.preferences.adaptiveBaselineScale ||
       1.0;
 
+    const effectiveLowStim = Boolean(
+      gentleOverride?.lowStim || appState.store.preferences.lowStim
+    );
+
     audio.setMuted(Boolean(appState.store.preferences.muted));
-    el.btnLowStimToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.lowStim)));
+    el.btnLowStimToggle.setAttribute('aria-pressed', String(effectiveLowStim));
     el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
     el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
 
@@ -381,7 +385,7 @@ export function createMissionController({
       biomeIndex: custom.selectedBiomeIndex,
       durationSec: effectiveDurationSec,
       speedStartMultiplier,
-      lowStim: appState.store.preferences.lowStim,
+      lowStim: effectiveLowStim,
       tiltEnabled: appState.store.preferences.tiltEnabled,
       onInactivityPause: () => {
         openSafePause();
@@ -435,7 +439,7 @@ export function createMissionController({
       },
       onAutosave: (deltaSec) => {
         addPlayedSeconds(appState.store, deltaSec);
-        persistRegistry();
+        persistRegistry({ skipBackupSnapshot: true });
       },
       onBanner: (text) => {
         if (el.hudLiveRegion && text) {

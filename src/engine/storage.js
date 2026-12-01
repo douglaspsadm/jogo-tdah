@@ -276,17 +276,23 @@ export function loadRegistry(storage = typeof localStorage !== 'undefined' ? loc
   return createCrewRegistry();
 }
 
-export function saveRegistry(registry, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function saveRegistry(
+  registry,
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+  options = {}
+) {
   if (!storage) return { ok: true };
-  try {
-    if (typeof storage.getItem === 'function') {
-      const prevRaw = storage.getItem(REGISTRY_KEY);
-      if (prevRaw && tryParseRegistryRaw(prevRaw) !== null) {
-        storage.setItem(REGISTRY_BACKUP_KEY, prevRaw);
+  if (!options?.skipBackupSnapshot) {
+    try {
+      if (typeof storage.getItem === 'function') {
+        const prevRaw = storage.getItem(REGISTRY_KEY);
+        if (prevRaw && tryParseRegistryRaw(prevRaw) !== null) {
+          storage.setItem(REGISTRY_BACKUP_KEY, prevRaw);
+        }
       }
+    } catch {
+      // Falha ao atualizar backup não impede o salvamento principal
     }
-  } catch {
-    // Falha ao atualizar backup não impede o salvamento principal
   }
   try {
     storage.setItem(REGISTRY_KEY, JSON.stringify(registry));
@@ -297,6 +303,53 @@ export function saveRegistry(registry, storage = typeof localStorage !== 'undefi
     else if (err?.name === 'SecurityError') error = 'security_error';
     return { ok: false, error };
   }
+}
+
+export function applyImportedBackupToMemberData(currentData, imported) {
+  const fallbackAgeId =
+    typeof currentData?.ageId === 'string' && VALID_AGE_IDS.has(currentData.ageId)
+      ? currentData.ageId
+      : 'kids';
+  const safeImported = imported && typeof imported === 'object' ? imported : {};
+  const ageId =
+    typeof safeImported.ageId === 'string' && VALID_AGE_IDS.has(safeImported.ageId)
+      ? safeImported.ageId
+      : fallbackAgeId;
+  const cleaned = sanitizeMemberData(
+    {
+      ageId,
+      ageConfirmed:
+        typeof safeImported.ageConfirmed === 'boolean'
+          ? safeImported.ageConfirmed
+          : ageId !== 'adults',
+      currentStage:
+        typeof safeImported.currentStage === 'number' ? safeImported.currentStage : 1,
+      badges: Array.isArray(safeImported.badges) ? safeImported.badges : [],
+      interests: Array.isArray(safeImported.interests) ? safeImported.interests : [],
+      seenCuriosities: Array.isArray(safeImported.seenCuriosities)
+        ? safeImported.seenCuriosities
+        : [],
+      memoryHistory: Array.isArray(safeImported.memoryHistory)
+        ? safeImported.memoryHistory
+        : [],
+      preferences:
+        safeImported.preferences && typeof safeImported.preferences === 'object'
+          ? safeImported.preferences
+          : {},
+      dailySeconds:
+        safeImported.dailySeconds && typeof safeImported.dailySeconds === 'object'
+          ? safeImported.dailySeconds
+          : {},
+      sessions: Array.isArray(safeImported.sessions) ? safeImported.sessions : [],
+      totals: safeImported.totals || null,
+    },
+    ageId
+  );
+  if (typeof safeImported.selectedAge === 'string' && VALID_AGE_IDS.has(safeImported.selectedAge)) {
+    cleaned.selectedAge = safeImported.selectedAge;
+  }
+  cleaned.totals = normalizeTotals(cleaned.totals, cleaned.sessions);
+  return cleaned;
 }
 
 export function getActiveData(registry) {

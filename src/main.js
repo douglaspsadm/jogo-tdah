@@ -17,7 +17,8 @@ import {
 } from './engine/crew.js';
 import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.js';
 import {
-  computeTotalsFromSessions,
+  applyImportedBackupToMemberData,
+  getLastStorageLoadStatus,
   getTodayMinutes,
   restoreOriginalBiome,
   saveSessionMood,
@@ -39,12 +40,19 @@ import {
   getWorldNumberForStage,
 } from './engine/worldmap.js';
 import { renderProgressPanelView } from './ui/progress-panel.js';
-import { appState, persistRegistry, refreshActiveState, setRegistry } from './state/app-state.js';
+import {
+  appState,
+  persistRegistry,
+  refreshActiveState,
+  setRegistry,
+  setStorageWarningHandler,
+} from './state/app-state.js';
 import { openConfirmModal, showToast } from './ui/a11y-modal.js';
 import { createMemoryController } from './ui/memory-controller.js';
 import { createMissionController } from './ui/mission-controller.js';
 import { createScreenController } from './ui/screen-controller.js';
 
+setStorageWarningHandler((msg, opts) => showToast(msg, opts));
 preloadSprites();
 
 let selectedEnergy = 'calm';
@@ -719,6 +727,7 @@ function nearestSupportedDailyLimit(val, fallback) {
 }
 
 let sessionGentleOverride = null;
+let sessionLowStimOverride = false;
 
 const DURATION_LABELS = {
   60: '1 min (teste rápido)',
@@ -749,8 +758,9 @@ function syncDurationOptionsForProfile() {
 
 function syncPreferencesToDom() {
   if (!appState.currentProfile || !appState.store) return;
-  const lowStim = Boolean(appState.store.preferences.lowStim);
-  document.body.dataset.lowStim = String(lowStim);
+  const savedLowStim = Boolean(appState.store.preferences.lowStim);
+  const effectiveLowStim = Boolean(savedLowStim || sessionLowStimOverride);
+  document.body.dataset.lowStim = String(effectiveLowStim);
 
   el.prepAgeBadge.textContent = appState.activeCrew
     ? `${appState.activeCrew.avatar} ${appState.activeCrew.alias} · F${appState.store.currentStage}`
@@ -764,11 +774,11 @@ function syncPreferencesToDom() {
     appState.store.preferences.dailyLimitMin = normalizedLimit;
     el.selectDailyLimit.value = String(normalizedLimit);
   }
-  el.chkLowStim.checked = lowStim;
+  el.chkLowStim.checked = savedLowStim;
   el.chkTilt.checked = Boolean(appState.store.preferences.tiltEnabled);
   audio.setMuted(Boolean(appState.store.preferences.muted));
   if (el.btnLowStimToggle) {
-    el.btnLowStimToggle.setAttribute('aria-pressed', String(lowStim));
+    el.btnLowStimToggle.setAttribute('aria-pressed', String(effectiveLowStim));
   }
   if (el.btnMuteToggle) {
     el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
@@ -778,6 +788,7 @@ function syncPreferencesToDom() {
 
 function setLowStimPreference(value, { persist = true, announce = false } = {}) {
   const lowStim = Boolean(value);
+  sessionLowStimOverride = false;
   if (appState.store?.preferences) {
     appState.store.preferences.lowStim = lowStim;
   }
@@ -802,6 +813,7 @@ function syncActiveCrewToUI() {
     appState.currentProfile = AGE_PROFILES.kids;
   }
   sessionGentleOverride = null;
+  sessionLowStimOverride = false;
 
   syncPreferencesToDom();
 
@@ -857,12 +869,12 @@ function proceedFromEnergyCheckIn() {
 }
 
 el.btnEnergyAcceptGentle?.addEventListener('click', () => {
-  sessionGentleOverride = { durationSec: 60, speedMultiplier: 0.9 };
+  sessionGentleOverride = { durationSec: 60, speedMultiplier: 0.9, lowStim: sessionLowStimOverride };
   proceedFromEnergyCheckIn();
 });
 
 el.btnEnergyKeepNormal?.addEventListener('click', () => {
-  sessionGentleOverride = null;
+  sessionGentleOverride = sessionLowStimOverride ? { lowStim: true } : null;
   proceedFromEnergyCheckIn();
 });
 
@@ -883,13 +895,14 @@ function renderEnergyChoices() {
     btn.addEventListener('click', () => {
       selectedEnergy = st.id;
       sessionGentleOverride = null;
-      // Ativa baixo estímulo quando sugerido pelo estado de energia ou pelo banner noturno (21h–5h); nunca desliga preferência já salva
-      if (st.suggestLowStim || (el.sleepHygieneBanner && !el.sleepHygieneBanner.hidden)) {
-        appState.store.preferences.lowStim = true;
+      // Escopo de sessão: aplica baixo estímulo apenas à sessão/DOM sem sobrescrever preferência salva para dias seguintes
+      const isNight = Boolean(el.sleepHygieneBanner && !el.sleepHygieneBanner.hidden);
+      sessionLowStimOverride = Boolean(st.suggestLowStim || isNight);
+      if (sessionLowStimOverride) {
+        sessionGentleOverride = { lowStim: true };
       }
       if (st.suggestLowStim && el.energyGentleSuggestion) {
         syncPreferencesToDom();
-        persistRegistry();
         el.energyGentleSuggestion.hidden = false;
         el.btnEnergyAcceptGentle?.focus();
         return;
@@ -916,6 +929,7 @@ if (el.chkTilt) {
   el.chkTilt.addEventListener('change', async () => {
     if (!el.chkTilt.checked) {
       appState.store.preferences.tiltEnabled = false;
+      persistRegistry();
       return;
     }
     if (
@@ -933,16 +947,22 @@ if (el.chkTilt) {
       } finally {
         el.chkTilt.disabled = false;
         appState.store.preferences.tiltEnabled = Boolean(el.chkTilt.checked);
+        persistRegistry();
       }
     } else {
       appState.store.preferences.tiltEnabled = Boolean(el.chkTilt.checked);
+      persistRegistry();
     }
   });
 }
 
 el.btnCloseSettings.addEventListener('click', () => {
-  setLowStimPreference(el.chkLowStim.checked, { persist: false });
-  appState.store.preferences.tiltEnabled = el.chkTilt.checked;
+  if (el.chkLowStim.checked !== Boolean(appState.store.preferences.lowStim)) {
+    setLowStimPreference(el.chkLowStim.checked, { persist: false });
+  }
+  if (!el.chkTilt.disabled) {
+    appState.store.preferences.tiltEnabled = el.chkTilt.checked;
+  }
   const stageCfg = getStageConfig(appState.selectedStage);
   const unlockedBiomes = getUnlockedBiomeIds(appState.store.currentStage);
   const chosenBiomeId = el.selectBiome.value;
@@ -972,10 +992,7 @@ el.btnCloseSettings.addEventListener('click', () => {
   if (activeScreen === 'progress') {
     renderProgressPanel();
   } else if (activeScreen === 'summary') {
-    const pending = missionController?.getPendingSummaryState?.();
-    if (pending?.result) {
-      missionController.renderSummary(pending.result, pending.unlockedItem);
-    }
+    updateDosageBanner(el.summaryDosage);
   }
 });
 
@@ -1372,39 +1389,18 @@ el.inputImportJson.addEventListener('change', async (e) => {
   try {
     const text = await file.text();
     const imported = parseBackupJson(text);
-    if (imported.ageId) {
-      appState.store.ageId = imported.ageId;
-      appState.currentProfile = AGE_PROFILES[imported.ageId] || appState.currentProfile;
-    }
-    if (typeof imported.ageConfirmed === 'boolean') {
-      appState.store.ageConfirmed = imported.ageConfirmed;
-    }
-    if (imported.selectedAge) {
-      appState.store.selectedAge = imported.selectedAge;
-    }
-    if (typeof imported.currentStage === 'number') {
-      appState.store.currentStage = imported.currentStage;
-      appState.selectedStage = appState.store.currentStage;
-      appState.viewedWorld = getWorldNumberForStage(appState.store.currentStage);
-    }
-    if (imported.badges.length > 0) {
-      appState.store.badges = imported.badges;
-    }
-    if (imported.interests.length > 0) {
-      appState.store.interests = imported.interests;
-    }
-    if (imported.seenCuriosities.length > 0) {
-      appState.store.seenCuriosities = imported.seenCuriosities;
-    }
-    if (Array.isArray(imported.memoryHistory) && imported.memoryHistory.length > 0) {
-      appState.store.memoryHistory = imported.memoryHistory;
-    }
-    appState.store.preferences = { ...appState.store.preferences, ...imported.preferences };
-    appState.store.dailySeconds = { ...appState.store.dailySeconds, ...imported.dailySeconds };
-    appState.store.sessions = imported.sessions;
-    appState.store.totals = imported.totals || computeTotalsFromSessions(imported.sessions);
-    if (appState.activeCrew && imported.preferences?.pilotId) {
-      appState.activeCrew.avatar = getPilotOption(imported.preferences.pilotId).avatar;
+    const nextData = applyImportedBackupToMemberData(appState.store, imported);
+    if (appState.activeCrew) {
+      appState.activeCrew.data = nextData;
+      if (nextData.preferences?.pilotId) {
+        appState.activeCrew.avatar = getPilotOption(nextData.preferences.pilotId).avatar;
+      }
+      refreshActiveState();
+    } else {
+      appState.store = nextData;
+      appState.currentProfile = AGE_PROFILES[nextData.ageId] || appState.currentProfile;
+      appState.selectedStage = nextData.currentStage;
+      appState.viewedWorld = getWorldNumberForStage(nextData.currentStage);
     }
     syncPreferencesToDom();
     persistRegistry();
@@ -1429,6 +1425,19 @@ if (appState.activeCrew) {
 } else {
   renderPrepControls();
   showScreen('age');
+}
+
+const initialStorageStatus = getLastStorageLoadStatus();
+if (initialStorageStatus?.status === 'recovered_from_backup') {
+  showToast(
+    'Recuperamos automaticamente seus dados locais a partir da cópia de segurança deste aparelho.',
+    { type: 'status', durationMs: 7000 }
+  );
+} else if (initialStorageStatus?.status === 'security_error') {
+  showToast(
+    'O armazenamento local está bloqueado neste modo do navegador. Use Exportar Backup (.json) para guardar seu progresso.',
+    { type: 'alert', durationMs: 8000 }
+  );
 }
 
 // Registro do Service Worker para funcionamento 100% offline
