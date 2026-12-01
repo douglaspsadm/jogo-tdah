@@ -13,6 +13,31 @@ import { getWorldNumberForStage } from '../engine/worldmap.js';
 import { buildMetricCardNode } from './progress-panel.js';
 
 /**
+ * M-08: Sincronização centralizada de semântica e estado visual do botão de som no HUD.
+ */
+export function syncMuteButtonElement(btn, muted) {
+  if (!btn) return;
+  const isMuted = Boolean(muted);
+  btn.setAttribute('aria-pressed', String(isMuted));
+  btn.setAttribute('aria-label', isMuted ? 'Ativar som' : 'Silenciar som');
+  btn.textContent = isMuted ? '🔇' : '🔊';
+}
+
+/**
+ * M-08: Atualiza largura visual e aria-valuenow (limitado a 0–100) da barra de progresso do HUD.
+ */
+export function updateHudProgressElement(barEl, fillEl, pct) {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(Number(pct)) ? Number(pct) : 0));
+  if (fillEl) {
+    fillEl.style.width = `${clamped.toFixed(1)}%`;
+  }
+  if (barEl) {
+    barEl.setAttribute('aria-valuenow', String(Math.round(clamped)));
+  }
+  return clamped;
+}
+
+/**
  * Controlador dedicado do ciclo de vida da missão (Canvas, HUD, overlays de regra/pausa,
  * celebração e resumo pós-sessão).
  */
@@ -362,8 +387,8 @@ export function createMissionController({
 
     audio.setMuted(Boolean(appState.store.preferences.muted));
     el.btnLowStimToggle.setAttribute('aria-pressed', String(effectiveLowStim));
-    el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
-    el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
+    syncMuteButtonElement(el.btnMuteToggle, appState.store.preferences.muted);
+    updateHudProgressElement(el.hudProgressBar, el.hudProgressFill, 0);
 
     showScreen('game');
 
@@ -428,7 +453,7 @@ export function createMissionController({
         }
       },
       onProgress: ({ pct, pace, bossLockOn, stage }) => {
-        el.hudProgressFill.style.width = `${pct.toFixed(1)}%`;
+        updateHudProgressElement(el.hudProgressBar, el.hudProgressFill, pct);
         if (pace) {
           const stgTag = stage ? `F${stage} · ` : '';
           el.hudPacePill.textContent = bossLockOn

@@ -18,6 +18,7 @@ import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.
 import {
   applyImportedBackupToMemberData,
   deleteCrewMemberPersisted,
+  getDailyDosageStatus,
   getLastStorageLoadStatus,
   getTodayMinutes,
   restoreOriginalBiome,
@@ -49,7 +50,7 @@ import {
 } from './state/app-state.js';
 import { openConfirmModal, showToast } from './ui/a11y-modal.js';
 import { createMemoryController } from './ui/memory-controller.js';
-import { createMissionController } from './ui/mission-controller.js';
+import { createMissionController, syncMuteButtonElement } from './ui/mission-controller.js';
 import { createScreenController } from './ui/screen-controller.js';
 
 setStorageWarningHandler((msg, opts) => showToast(msg, opts));
@@ -146,6 +147,7 @@ const el = {
   btnPause: document.getElementById('btn-pause'),
   btnLowStimToggle: document.getElementById('btn-low-stim-toggle'),
   btnMuteToggle: document.getElementById('btn-mute-toggle'),
+  hudProgressBar: document.getElementById('hud-progress-bar'),
   hudProgressFill: document.getElementById('hud-progress-fill'),
   hudTargetPill: document.getElementById('hud-target-pill'),
   hudTargetIcon: document.getElementById('hud-target-icon'),
@@ -794,8 +796,7 @@ function syncPreferencesToDom() {
     el.btnLowStimToggle.setAttribute('aria-pressed', String(effectiveLowStim));
   }
   if (el.btnMuteToggle) {
-    el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
-    el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
+    syncMuteButtonElement(el.btnMuteToggle, appState.store.preferences.muted);
   }
 }
 
@@ -938,32 +939,50 @@ el.btnOpenSettings.addEventListener('click', () => {
   openModal(el.modalSettings, el.btnCloseSettings);
 });
 
+let tiltPermissionOpToken = 0;
+
 if (el.chkTilt) {
   el.chkTilt.addEventListener('change', async () => {
-    if (!el.chkTilt.checked) {
+    const opToken = ++tiltPermissionOpToken;
+    const capturedCrewId = appState.activeCrew?.id || null;
+    const requestedValue = Boolean(el.chkTilt.checked);
+
+    if (!requestedValue) {
       appState.store.preferences.tiltEnabled = false;
       persistRegistry();
       return;
     }
+
     if (
       typeof DeviceOrientationEvent !== 'undefined' &&
       typeof DeviceOrientationEvent.requestPermission === 'function'
     ) {
       el.chkTilt.disabled = true;
+      let granted = false;
       try {
         const perm = await DeviceOrientationEvent.requestPermission();
-        if (perm !== 'granted') {
-          el.chkTilt.checked = false;
-        }
+        granted = perm === 'granted';
       } catch {
-        el.chkTilt.checked = false;
+        granted = false;
       } finally {
-        el.chkTilt.disabled = false;
-        appState.store.preferences.tiltEnabled = Boolean(el.chkTilt.checked);
-        persistRegistry();
+        if (opToken === tiltPermissionOpToken) {
+          el.chkTilt.disabled = false;
+        }
       }
+
+      if (opToken !== tiltPermissionOpToken) return;
+      if (capturedCrewId && appState.activeCrew?.id !== capturedCrewId) {
+        // Perfil mudou durante a permissão: sincronizar tela com o perfil atual e descartar resultado antigo
+        el.chkTilt.checked = Boolean(appState.store.preferences.tiltEnabled);
+        return;
+      }
+
+      const finalEnabled = requestedValue && granted;
+      el.chkTilt.checked = finalEnabled;
+      appState.store.preferences.tiltEnabled = finalEnabled;
+      persistRegistry();
     } else {
-      appState.store.preferences.tiltEnabled = Boolean(el.chkTilt.checked);
+      appState.store.preferences.tiltEnabled = true;
       persistRegistry();
     }
   });
@@ -1143,7 +1162,29 @@ el.btnNewCrewFromModal.addEventListener('click', () => {
   renderAgeSelector();
   showScreen('age');
 });
-el.btnStartMission.addEventListener('click', () => missionController.startMission());
+const dosageAcknowledgedByCrewDate = new Set();
+
+el.btnStartMission.addEventListener('click', async () => {
+  const limitMin =
+    appState.store?.preferences?.dailyLimitMin || appState.currentProfile?.dailyLimitMin || 15;
+  const dosage = getDailyDosageStatus(appState.store, limitMin);
+  if (dosage.reached) {
+    const ackKey = `${appState.activeCrew?.id || 'local'}:${dosage.dateKey}`;
+    if (!dosageAcknowledgedByCrewDate.has(ackKey)) {
+      const continueAnyway = await openConfirmModal({
+        title: 'Meta diária alcançada',
+        message: `Você já praticou ${dosage.todayMin} min hoje (meta de ${dosage.limitMin} min). Uma pausa agora ajuda o cérebro a descansar e consolidar o foco. Como prefere seguir?`,
+        confirmLabel: 'Continuar no meu ritmo',
+        cancelLabel: 'Fazer uma pausa agora',
+      });
+      if (!continueAnyway) {
+        return;
+      }
+      dosageAcknowledgedByCrewDate.add(ackKey);
+    }
+  }
+  missionController.startMission();
+});
 el.btnRuleContinue.addEventListener('click', () => missionController.continueFromOverlay());
 el.btnPause.addEventListener('click', () => missionController.openSafePause());
 el.btnResume.addEventListener('click', () => missionController.closeSafePause());
@@ -1160,8 +1201,7 @@ el.btnMuteToggle.addEventListener('click', () => {
   appState.store.preferences.muted = !appState.store.preferences.muted;
   persistRegistry();
   audio.setMuted(appState.store.preferences.muted);
-  el.btnMuteToggle.setAttribute('aria-pressed', String(appState.store.preferences.muted));
-  el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
+  syncMuteButtonElement(el.btnMuteToggle, appState.store.preferences.muted);
   if (el.hudLiveRegion) {
     el.hudLiveRegion.textContent = appState.store.preferences.muted ? 'Som silenciado.' : 'Som ativado.';
   }
@@ -1388,6 +1428,7 @@ el.btnExportJson.addEventListener('click', () => {
 });
 
 const MAX_BACKUP_BYTES = 512 * 1024;
+let importOpToken = 0;
 
 el.inputImportJson.addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
@@ -1399,36 +1440,89 @@ el.inputImportJson.addEventListener('change', async (e) => {
     e.target.value = '';
     return;
   }
+
+  const opToken = ++importOpToken;
+  const capturedCrewId = appState.activeCrew?.id || null;
+  const controlsToLock = [el.inputImportJson, el.btnExportJson, el.btnCrewModal].filter(Boolean);
+  controlsToLock.forEach((ctrl) => {
+    ctrl.disabled = true;
+  });
+
   try {
     const text = await file.text();
+    if (opToken !== importOpToken) return;
+
     const imported = parseBackupJson(text);
-    const nextData = applyImportedBackupToMemberData(appState.store, imported);
-    if (appState.activeCrew) {
-      appState.activeCrew.data = nextData;
+    if (capturedCrewId) {
+      if (appState.activeCrew?.id !== capturedCrewId) {
+        showToast('Importação cancelada porque o tripulante ativo mudou durante a leitura.', {
+          type: 'alert',
+        });
+        return;
+      }
+      const targetMember = appState.registry.list.find((m) => m.id === capturedCrewId);
+      if (!targetMember) {
+        showToast('Importação cancelada porque o tripulante selecionado não está mais disponível.', {
+          type: 'alert',
+        });
+        return;
+      }
+      const prevData = targetMember.data;
+      const prevAvatar = targetMember.avatar;
+      const nextData = applyImportedBackupToMemberData(targetMember.data, imported);
+      targetMember.data = nextData;
       if (nextData.preferences?.pilotId) {
-        appState.activeCrew.avatar = getPilotOption(nextData.preferences.pilotId).avatar;
+        targetMember.avatar = getPilotOption(nextData.preferences.pilotId).avatar;
+      }
+      const saveRes = persistRegistry();
+      if (!saveRes.ok) {
+        targetMember.data = prevData;
+        targetMember.avatar = prevAvatar;
+        refreshActiveState();
+        showToast(
+          'Não foi possível salvar o backup importado no armazenamento local. O perfil anterior foi mantido.',
+          { type: 'alert', durationMs: 7000 }
+        );
+        return;
       }
       refreshActiveState();
     } else {
+      const nextData = applyImportedBackupToMemberData(appState.store, imported);
       appState.store = nextData;
       appState.currentProfile = AGE_PROFILES[nextData.ageId] || appState.currentProfile;
       appState.selectedStage = nextData.currentStage;
       appState.viewedWorld = getWorldNumberForStage(nextData.currentStage);
+      const saveRes = persistRegistry();
+      if (!saveRes.ok) {
+        showToast('Não foi possível salvar o backup importado no armazenamento local.', {
+          type: 'alert',
+          durationMs: 7000,
+        });
+        return;
+      }
     }
+
     syncPreferencesToDom();
-    persistRegistry();
     applyAgeProfileTheme();
     renderCrewLists();
     renderStagePrep();
     renderProgressPanel();
     showToast('Backup importado com sucesso neste aparelho.', { type: 'status' });
   } catch {
-    showToast(
-      'Não foi possível ler este arquivo de backup. Verifique se é um JSON exportado pelo Trilha do Foco.',
-      { type: 'alert' }
-    );
+    if (opToken === importOpToken) {
+      showToast(
+        'Não foi possível ler este arquivo de backup. Verifique se é um JSON exportado pelo Trilha do Foco.',
+        { type: 'alert' }
+      );
+    }
+  } finally {
+    if (opToken === importOpToken) {
+      controlsToLock.forEach((ctrl) => {
+        ctrl.disabled = false;
+      });
+    }
+    e.target.value = '';
   }
-  e.target.value = '';
 });
 
 // Inicialização: se já existe tripulante ativo salvo localmente, retoma direto no último perfil

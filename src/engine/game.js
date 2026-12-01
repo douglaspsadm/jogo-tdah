@@ -75,6 +75,8 @@ export class FocusGameEngine {
     this.inactivityMs = 0;
     this.inactivityThresholdMs = 28000;
     this.lastTiltRaw = null;
+    this.tiltEngaged = false;
+    this.tiltDeadZoneDeg = 4;
     this.skyGradCache = null;
     this.waterGradCache = null;
     this.beamGradCache = null;
@@ -241,6 +243,8 @@ export class FocusGameEngine {
     this.buttonDir = 0;
     this.keys.left = false;
     this.keys.right = false;
+    this.tiltEngaged = false;
+    this.lastTiltRaw = null;
   }
 
   handleBossCaptured() {
@@ -319,6 +323,7 @@ export class FocusGameEngine {
 
   destroy() {
     this.running = false;
+    this.clearInputs();
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -384,6 +389,10 @@ export class FocusGameEngine {
 
   setTiltEnabled(enabled) {
     this.tiltEnabled = Boolean(enabled);
+    if (!this.tiltEnabled) {
+      this.tiltEngaged = false;
+      this.lastTiltRaw = null;
+    }
   }
 
   setButtonHold(side, active) {
@@ -489,8 +498,12 @@ export class FocusGameEngine {
         raw = -raw;
       }
     }
+    this.tiltEngaged = Math.abs(raw) > this.tiltDeadZoneDeg;
     if (this.lastTiltRaw === null) {
       this.lastTiltRaw = raw;
+      if (this.tiltEngaged) {
+        this.markUserActivity();
+      }
     } else if (Math.abs(raw - this.lastTiltRaw) > 1.5) {
       this.lastTiltRaw = raw;
       this.markUserActivity();
@@ -751,7 +764,7 @@ export class FocusGameEngine {
     } else if (this.phase === 'mission') {
       this.missionElapsedMs += dtMs;
       this.autosaveAccMs += dtMs;
-      if (this.pointerActive || steerInput !== 0) {
+      if (this.pointerActive || steerInput !== 0 || (this.tiltEnabled && this.tiltEngaged)) {
         this.inactivityMs = 0;
       } else {
         this.inactivityMs += dtMs;

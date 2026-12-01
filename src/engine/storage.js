@@ -491,8 +491,27 @@ export function getActiveData(registry) {
 }
 
 export function getTodayMinutes(storeData, date = new Date()) {
-  const sec = (storeData.dailySeconds && storeData.dailySeconds[todayKey(date)]) || 0;
+  const sec = (storeData?.dailySeconds && storeData.dailySeconds[todayKey(date)]) || 0;
   return Math.round(sec / 60);
+}
+
+/**
+ * M-04: Função pura que avalia o status da meta diária gentil de dosagem.
+ */
+export function getDailyDosageStatus(storeData, limitMin, date = new Date()) {
+  const dateKey = todayKey(date);
+  const todayMin = getTodayMinutes(storeData, date);
+  const rawLimit =
+    typeof limitMin === 'number' && Number.isFinite(limitMin)
+      ? limitMin
+      : Number(storeData?.preferences?.dailyLimitMin) || 15;
+  const resolvedLimit = Math.max(5, Math.min(60, Math.round(rawLimit)));
+  return {
+    dateKey,
+    todayMin,
+    limitMin: resolvedLimit,
+    reached: todayMin >= resolvedLimit,
+  };
 }
 
 export function addPlayedSeconds(storeData, seconds, date = new Date()) {
