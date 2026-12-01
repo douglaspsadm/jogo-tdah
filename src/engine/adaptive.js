@@ -68,24 +68,56 @@ export const MIN_DPRIME_TRIALS_PER_TYPE = 4;
 
 export function computeDPrime(hits, targetsShown, falseAlarms, distractorsShown) {
   if (
+    typeof hits !== 'number' ||
+    typeof targetsShown !== 'number' ||
+    typeof falseAlarms !== 'number' ||
+    typeof distractorsShown !== 'number' ||
+    !Number.isFinite(hits) ||
+    !Number.isFinite(targetsShown) ||
+    !Number.isFinite(falseAlarms) ||
+    !Number.isFinite(distractorsShown) ||
+    hits < 0 ||
+    targetsShown < 0 ||
+    falseAlarms < 0 ||
+    distractorsShown < 0
+  ) {
+    return null;
+  }
+  if (
     targetsShown < MIN_DPRIME_TRIALS_PER_TYPE ||
     distractorsShown < MIN_DPRIME_TRIALS_PER_TYPE
   ) {
     return null;
   }
-  const hitRate = (hits + 0.5) / (targetsShown + 1);
-  const faRate = (falseAlarms + 0.5) / (distractorsShown + 1);
+  const safeHits = Math.max(0, Math.min(targetsShown, hits));
+  const safeFa = Math.max(0, Math.min(distractorsShown, falseAlarms));
+  const hitRate = (safeHits + 0.5) / (targetsShown + 1);
+  const faRate = (safeFa + 0.5) / (distractorsShown + 1);
   const dPrime = inverseNormalCdf(hitRate) - inverseNormalCdf(faRate);
-  return Math.round(dPrime * 100) / 100;
+  return Number.isFinite(dPrime) ? Math.round(dPrime * 100) / 100 : null;
 }
 
 export function createAdaptiveState(profile) {
+  const minSpeed =
+    typeof profile.minSpeed === 'number' && Number.isFinite(profile.minSpeed) && profile.minSpeed > 0
+      ? profile.minSpeed
+      : 0.3;
+  const maxSpeed =
+    typeof profile.maxSpeed === 'number' && Number.isFinite(profile.maxSpeed) && profile.maxSpeed >= minSpeed
+      ? profile.maxSpeed
+      : Math.max(minSpeed, 1.0);
+  const rawInitial =
+    typeof profile.initialSpeed === 'number' && Number.isFinite(profile.initialSpeed)
+      ? profile.initialSpeed
+      : minSpeed;
+  const initialSpeed = Math.max(minSpeed, Math.min(maxSpeed, rawInitial));
+
   return {
     profileId: profile.id,
-    initialSpeed: profile.initialSpeed,
-    speed: profile.initialSpeed,
-    minSpeed: profile.minSpeed,
-    maxSpeed: profile.maxSpeed,
+    initialSpeed,
+    speed: initialSpeed,
+    minSpeed,
+    maxSpeed,
     turboBonus: profile.turboBonus || 0.32,
     spawnIntervalMs: profile.spawnIntervalMs,
     minSpawnIntervalMs: profile.minSpawnIntervalMs || 800,
@@ -122,7 +154,7 @@ export function createAdaptiveState(profile) {
       correctRejections: 0,
       falseAlarms: 0,
       reactionTimesMs: [],
-      peakSpeed: profile.initialSpeed,
+      peakSpeed: initialSpeed,
     },
   };
 }
@@ -162,7 +194,10 @@ export function getEffectiveSpeed(state) {
  */
 export function getPaceInfo(state) {
   const eff = getEffectiveSpeed(state);
-  const ratio = +(eff / state.initialSpeed).toFixed(1);
+  const ratio =
+    typeof state.initialSpeed === 'number' && Number.isFinite(state.initialSpeed) && state.initialSpeed > 0
+      ? +(eff / state.initialSpeed).toFixed(1)
+      : 1.0;
   let stageLabel = 'Ritmo 1';
   if (state.bossLockOn) stageLabel = 'TURBO · Guardião';
   else if (ratio >= 1.9) stageLabel = 'Ritmo 3 · Intenso';
@@ -244,7 +279,12 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
         state.bossCharge = Math.min(1, +(state.bossCharge + 0.16).toFixed(3));
       }
     }
-    if (typeof reactionTimeMs === 'number' && reactionTimeMs >= 150) {
+    if (
+      typeof reactionTimeMs === 'number' &&
+      Number.isFinite(reactionTimeMs) &&
+      reactionTimeMs >= 150 &&
+      reactionTimeMs <= 10000
+    ) {
       state.metrics.reactionTimesMs.push(reactionTimeMs);
     }
   } else if (outcome === 'omission') {
@@ -313,6 +353,11 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
     state.speed = Math.max(state.minSpeed, +(state.speed - 0.06).toFixed(3));
   }
 
+  // Invariantes explícitos de estabilidade numérica
+  state.speed = Math.max(state.minSpeed, Math.min(state.maxSpeed, state.speed));
+  state.mastery = Math.max(0.05, Math.min(0.98, state.mastery));
+  state.metrics.peakSpeed = Math.max(state.metrics.peakSpeed, state.initialSpeed, state.speed);
+
   // Verifica captura do Guardião (clímax de vitória!)
   let bossCapturedNow = false;
   if (state.bossCharge >= 1) {
@@ -360,6 +405,14 @@ export function summarizeSession(state) {
   }
 
   const dPrime = computeDPrime(m.hits, m.targetsShown, m.falseAlarms, m.distractorsShown);
+  const peakSpeedRatio =
+    typeof state.initialSpeed === 'number' &&
+    Number.isFinite(state.initialSpeed) &&
+    state.initialSpeed > 0 &&
+    typeof m.peakSpeed === 'number' &&
+    Number.isFinite(m.peakSpeed)
+      ? +(Math.max(m.peakSpeed, state.initialSpeed) / state.initialSpeed).toFixed(1)
+      : null;
 
   return {
     navigationAccuracy: navPct,
@@ -370,7 +423,7 @@ export function summarizeSession(state) {
     rtVariabilityMs: rtSdMs,
     masteryPct: Math.round(state.mastery * 100),
     bossCaptures: state.bossCaptures,
-    peakSpeedRatio: +(m.peakSpeed / state.initialSpeed).toFixed(1),
+    peakSpeedRatio,
     zonesHit: m.zonesHit,
     zonesTotal: m.zonesTotal,
     hits: m.hits,

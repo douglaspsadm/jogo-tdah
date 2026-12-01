@@ -150,7 +150,7 @@ export const AGE_PROFILES = {
   },
 };
 
-export function pickDailyTip(profileId = 'kids', lastTipIndex = -1) {
+export function pickDailyTip(profileId = 'kids', lastTipIndex = -1, rng = Math.random) {
   const profile = AGE_PROFILES[profileId] || AGE_PROFILES.kids;
   const list =
     Array.isArray(profile.copy?.dailyTips) && profile.copy.dailyTips.length > 0
@@ -160,7 +160,9 @@ export function pickDailyTip(profileId = 'kids', lastTipIndex = -1) {
   const candidates = list
     .map((text, index) => ({ index, text }))
     .filter((c) => c.index !== lastTipIndex);
-  return candidates[Math.floor(Math.random() * candidates.length)] || { index: 0, text: list[0] };
+  const rawRand = typeof rng === 'function' ? Number(rng()) : Math.random();
+  const normRand = Number.isFinite(rawRand) ? Math.max(0, Math.min(0.999999, rawRand)) : 0;
+  return candidates[Math.floor(normRand * candidates.length)] || { index: 0, text: list[0] };
 }
 
 /**

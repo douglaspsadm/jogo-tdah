@@ -147,3 +147,14 @@ test('Etapa 14 (D-014, D-015, D-016, D-017): Memória local, dailyTip curado, mo
   const sLow = updateAdaptiveBaseline(store, { selectiveAttention: 50, impulseControl: 50 }, true);
   assert.ok(sLow >= 1.0 && sLow < 1.12);
 });
+
+test('Auditoria Bloco 3: pickDailyTip aceita rng determinístico e respeita não repetição do último índice', () => {
+  const first = pickDailyTip('kids', -1, () => 0);
+  const last = pickDailyTip('kids', -1, () => 0.99);
+  assert.equal(first.index, 0);
+  assert.equal(last.index, AGE_PROFILES.kids.copy.dailyTips.length - 1);
+
+  const skipZero = pickDailyTip('kids', 0, () => 0);
+  assert.equal(skipZero.index, 1);
+  assert.equal(skipZero.text, AGE_PROFILES.kids.copy.dailyTips[1]);
+});

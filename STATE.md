@@ -4,7 +4,7 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 + Blocos 1 e 2 da auditoria técnica concluídos e validados** em `feat/desenvolvimento` (`[A-03]`, `[A-04]`, `[M-01]`, `[M-02]`, `[M-05]`, `[D-02]`, `[N-A02]`, `[N-A03]`, `[N-A04]`, `[N-M01]`, `[N-M04]`).
+- **Marco atual:** **Etapas 0 a 14 + Blocos 1 a 3 da auditoria técnica concluídos e validados** em `feat/desenvolvimento`.
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v18` (100% dos arquivos de `src/` + ícones PWA em precache, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html` + `Response.error()` em SWR).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
@@ -12,10 +12,10 @@
 
 ## Validações Executadas
 - `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
-- `npm test`: **95/95 testes passando** (zero falhas).
+- `npm test`: **99/99 testes passando** (zero falhas).
 - `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (pacote npm `playwright` não instalado nesta VM; saída limpa documentada em `docs/plano-de-validacao.md §18`).
 
-## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–2)
+## Etapas Concluídas (0 a 14 + Auditoria Blocos 1–3)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
 - [x] **Etapa 11 — Correções de Bugs Técnicos (17 itens consolidados):**
   - `store.preferences` como fonte única em `startMission()` + `syncPreferencesToDom()` (`data-low-stim`, `audio.setMuted`, `dailyLimitMin` normalizado, recálculo de `totals` na importação).
@@ -37,10 +37,11 @@
 - [x] **Auditoria Técnica — Bloco 1 (`[A-04]`, `[M-01]`, `[M-02]`, `[D-02]`, `[N-A02]`, `[N-A04]`):**
   - `src/engine/progress.js` e `src/engine/storage.js`: `safeJsonParse()`, `sanitizeDailySeconds()`, invariantes relacionais em `sanitizeSessionRecord()`, quarentena `_corrupt`, backup `_bak`, `getLastStorageLoadStatus()`, tratamento de `SecurityError`, schema estrito e `generateLocalId()`.
 - [x] **Auditoria Técnica — Bloco 2 (`[A-03]`, `[M-05]`, `[N-A03]`, `[N-M01]`, `[N-M04]`):**
-  - `src/engine/game.js`: FSM explícita (`ALLOWED_PHASE_TRANSITIONS` + `transitionPhase`), idempotência de `start()`/`destroy()`/`setPaused()`/`completeMission()`, listener dinâmico de `prefers-reduced-motion`, cache de `cachedHudBottom` (zero `getBoundingClientRect()` em `render()`) e cache do gradiente `bossLockOn`.
-  - `src/engine/audio.js` e `src/engine/tts.js`: hardening de `AudioContext` (`try/catch`, `state !== 'closed'`, validação finita) e guarda defensiva contra travamento de fila no TTS mobile.
+  - `src/engine/game.js`, `src/engine/audio.js`, `src/engine/tts.js`: FSM explícita (`ALLOWED_PHASE_TRANSITIONS`), idempotência de lifecycle, `prefers-reduced-motion` dinâmico, cache de `cachedHudBottom`/`beamGradCache` e hardening Web Audio / TTS iOS.
+- [x] **Auditoria Técnica — Bloco 3 (`[D-01]`, `[N-A05]`, `[N-D02]`):**
+  - `src/engine/adaptive.js` e `src/config/profiles.js`: `computeDPrime` blindado contra extremos/NaN, filtro de RTs outliers `[150, 10000]ms`, invariantes explícitos de velocidade/mastery/peakSpeed, proteção `initialSpeed <= 0` e injeção determinística de `rng` em `pickDailyTip()`.
 
 ## Próximos Passos
-- Executar o **Bloco 3** da auditoria técnica em `feat/desenvolvimento`.
+- Executar o **Bloco 4** da auditoria técnica em `feat/desenvolvimento` (SSOT em `src/state/app-state.js`).
 - Executar `npm run test:e2e` em ambiente com pacote `playwright` instalado para revalidar visualmente as interações nos 3 viewports (`1280×800`, `390×844`, `844×390`).
 - Quando o usuário autorizar explicitamente, integrar `feat/desenvolvimento` na `main` (`AGENTS.md §3.1`).

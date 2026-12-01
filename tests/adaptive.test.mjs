@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { AGE_PROFILES, SPECIMENS } from '../src/config/profiles.js';
 import {
   activateBossChase,
+  computeDPrime,
   createAdaptiveState,
   getEffectiveSpeed,
   getPaceInfo,
@@ -136,4 +137,62 @@ test('primeira metade calibra sem Guardião; segunda metade aproxima gradualment
     recordStimulusOutcome(state, 'hit', 370);
   }
   assert.ok(state.bossCaptures >= 1);
+});
+
+test('Auditoria Bloco 3: computeDPrime trata extremos (0% e 100%) e entradas fora de faixa sem NaN ou Infinity', () => {
+  const dPerfect = computeDPrime(10, 10, 0, 10);
+  const dFloor = computeDPrime(0, 10, 10, 10);
+  const dOutOfRange = computeDPrime(25, 10, 20, 10);
+
+  assert.ok(typeof dPerfect === 'number' && Number.isFinite(dPerfect) && dPerfect > 2);
+  assert.ok(typeof dFloor === 'number' && Number.isFinite(dFloor) && dFloor < -2);
+  assert.ok(typeof dOutOfRange === 'number' && Number.isFinite(dOutOfRange));
+  assert.equal(computeDPrime(NaN, 10, 0, 10), null);
+  assert.equal(computeDPrime(-1, 10, 0, 10), null);
+  assert.equal(computeDPrime(5, Infinity, 0, 10), null);
+});
+
+test('Auditoria Bloco 3: recordStimulusOutcome filtra RTs outliers (<150ms, >10000ms, NaN, null) e summarizeSession protege initialSpeed <= 0', () => {
+  const state = createAdaptiveState(AGE_PROFILES.adults);
+  recordStimulusOutcome(state, 'hit', 80); // < 150ms descartado
+  recordStimulusOutcome(state, 'hit', 15000); // > 10000ms descartado
+  recordStimulusOutcome(state, 'hit', NaN); // NaN descartado
+  recordStimulusOutcome(state, 'hit', null); // null descartado
+  recordStimulusOutcome(state, 'hit', 400); // válido
+  recordStimulusOutcome(state, 'hit', 500); // válido
+  recordStimulusOutcome(state, 'hit', 600); // válido
+
+  assert.deepEqual(state.metrics.reactionTimesMs, [400, 500, 600]);
+  const summary = summarizeSession(state);
+  assert.equal(summary.avgReactionMs, 500);
+  assert.equal(summary.rtVariabilityMs, 100);
+
+  state.initialSpeed = 0;
+  const zeroSpeedSummary = summarizeSession(state);
+  assert.equal(zeroSpeedSummary.peakSpeedRatio, null);
+});
+
+test('Auditoria Bloco 3: séries longas (120 estímulos) preservam invariantes e janela física sob maxSpeed é jogável em todas as faixas', () => {
+  for (const profile of Object.values(AGE_PROFILES)) {
+    const state = createAdaptiveState(profile);
+    for (let i = 0; i < 120; i += 1) {
+      const outcome = i % 5 === 0 ? 'false_alarm' : i % 3 === 0 ? 'correct_rejection' : 'hit';
+      recordStimulusOutcome(state, outcome, outcome === 'hit' ? 350 + (i % 5) * 40 : null);
+      assert.ok(state.speed >= state.minSpeed && state.speed <= state.maxSpeed);
+      assert.ok(state.mastery >= 0.05 && state.mastery <= 0.98);
+      assert.ok(state.metrics.peakSpeed >= state.initialSpeed);
+    }
+    assert.ok(state.metrics.hits <= state.metrics.targetsShown);
+    assert.ok(state.metrics.falseAlarms <= state.metrics.distractorsShown);
+
+    // Janela física mínima sob maxSpeed (teto specAdvanceRate <= 1.05 em game.js, percurso z: 0.05 -> 1.0)
+    const maxEffSpeed = profile.maxSpeed + (profile.turboBonus || 0);
+    const maxAdvanceRate = Math.min(1.05, 0.38 + maxEffSpeed * 0.44);
+    const minResponseWindowMs = ((1.0 - 0.05) / maxAdvanceRate) * 1000;
+    assert.ok(
+      minResponseWindowMs >= 900,
+      `Janela de resposta em ${profile.id} deve ser >= 900ms, obteve ${Math.round(minResponseWindowMs)}ms`
+    );
+    assert.ok(profile.minSpawnIntervalMs >= 720);
+  }
 });
