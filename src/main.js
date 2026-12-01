@@ -13,7 +13,6 @@ import {
 import {
   addCrewMember,
   confirmLegacyAgeProfile,
-  getActiveCrewMember,
   removeCrewMember,
   switchCrewMember,
 } from './engine/crew.js';
@@ -24,13 +23,10 @@ import { canUsePostSessionReflection, parseBackupJson } from './engine/progress.
 import {
   addPlayedSeconds,
   computeTotalsFromSessions,
-  getActiveData,
   getTodayMinutes,
-  loadRegistry,
   recordCompletedSessionWithMeta,
   recordMemorySession,
   restoreOriginalBiome,
-  saveRegistry,
   saveSessionMood,
   saveSessionReflection,
   setCustomBiome,
@@ -51,36 +47,19 @@ import {
   getWorldNumberForStage,
 } from './engine/worldmap.js';
 import { buildMetricCardNode, renderProgressPanelView } from './ui/progress-panel.js';
+import { appState, persistRegistry, refreshActiveState, setRegistry } from './state/app-state.js';
 import { closeAccessibleModal, openAccessibleModal, showToast } from './ui/a11y-modal.js';
 
 preloadSprites();
 
-let registry = loadRegistry();
-let store = getActiveData(registry);
-let activeCrew = getActiveCrewMember(registry);
-let currentProfile = activeCrew ? AGE_PROFILES[activeCrew.data.ageId] : null;
 let selectedEnergy = 'calm';
-let selectedStage = store.currentStage;
-let viewedWorld = getWorldNumberForStage(store.currentStage);
 let selectedHomePilotId = 'raposa';
 let homePilotTouched = false;
 let pendingAgeId = null;
-let quotaWarned = false;
 let lastMapCuriosityText = '';
 let lastSummaryCuriosityText = '';
 let engine = null;
 let breathTimer = null;
-
-function saveStore() {
-  const res = saveRegistry(registry);
-  if (res && !res.ok && !quotaWarned) {
-    quotaWarned = true;
-    showToast(
-      'Aviso: o armazenamento local deste navegador está cheio. Exporte um backup em Evolução ou remova um tripulante antigo para não perder seu progresso.',
-      { type: 'alert', durationMs: 8000 }
-    );
-  }
-}
 
 // Referências DOM
 const screens = {
@@ -270,14 +249,14 @@ function isAnyModalOpen() {
 }
 
 function renderCrewLists() {
-  const list = registry.list || [];
+  const list = appState.registry.list || [];
   el.crewExistingWrap.hidden = list.length === 0;
   [el.crewListHome, el.crewListModal].forEach((container) => {
     if (!container) return;
     container.innerHTML = '';
     list.forEach((member) => {
       const prof = AGE_PROFILES[member.data.ageId] || AGE_PROFILES.kids;
-      const isCurrent = activeCrew && activeCrew.id === member.id;
+      const isCurrent = appState.activeCrew && appState.activeCrew.id === member.id;
 
       const row = document.createElement('div');
       row.className = 'crew-card-row';
@@ -323,15 +302,12 @@ function renderCrewLists() {
           `Excluir o tripulante "${member.alias}" e apagar todos os seus dados salvos neste aparelho?`
         );
         if (!confirmed) return;
-        const removed = removeCrewMember(registry, member.id);
+        const removed = removeCrewMember(appState.registry, member.id);
         if (!removed.ok) return;
-        registry = removed.registry;
-        activeCrew = getActiveCrewMember(registry);
-        store = getActiveData(registry);
-        currentProfile = activeCrew ? AGE_PROFILES[activeCrew.data.ageId] || AGE_PROFILES.kids : null;
-        saveStore();
+        setRegistry(removed.registry);
+        persistRegistry();
         renderCrewLists();
-        if (!activeCrew) {
+        if (!appState.activeCrew) {
           closeModal(el.modalCrew);
           showScreen('age');
         } else if (isCurrent) {
@@ -414,19 +390,19 @@ if (el.btnCreateCrew) {
 }
 
 function showFreshCuriosity(mode) {
-  const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
+  const profileId = appState.currentProfile ? appState.currentProfile.id : appState.store.selectedAge || 'kids';
   const item = pickCuriosity({
-    interests: store.interests,
+    interests: appState.store.interests,
     profileId,
-    seenIds: store.seenCuriosities,
+    seenIds: appState.store.seenCuriosities,
   });
   if (item.poolExhausted) {
-    store.seenCuriosities = [item.id];
-    saveStore(store);
-  } else if (!store.seenCuriosities.includes(item.id)) {
-    store.seenCuriosities.push(item.id);
-    if (store.seenCuriosities.length > 30) store.seenCuriosities.shift();
-    saveStore(store);
+    appState.store.seenCuriosities = [item.id];
+    persistRegistry();
+  } else if (!appState.store.seenCuriosities.includes(item.id)) {
+    appState.store.seenCuriosities.push(item.id);
+    if (appState.store.seenCuriosities.length > 30) appState.store.seenCuriosities.shift();
+    persistRegistry();
   }
   const titleText = `${item.topicIcon} Descoberta · ${item.topicLabel}`;
   const ttsOk = isTtsSupported();
@@ -457,25 +433,25 @@ el.btnSpeakSummaryCuriosity.addEventListener('click', () => {
 function renderInterests() {
   el.interestsGrid.innerHTML = '';
   INTEREST_TOPICS.forEach((topic) => {
-    const active = store.interests.includes(topic.id);
+    const active = appState.store.interests.includes(topic.id);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'interest-chip';
     btn.setAttribute('aria-pressed', String(active));
     btn.textContent = `${topic.icon} ${topic.label}`;
     btn.addEventListener('click', () => {
-      const idx = store.interests.indexOf(topic.id);
+      const idx = appState.store.interests.indexOf(topic.id);
       if (idx >= 0) {
-        if (store.interests.length > 1) {
-          store.interests.splice(idx, 1);
+        if (appState.store.interests.length > 1) {
+          appState.store.interests.splice(idx, 1);
         }
       } else {
-        if (store.interests.length >= 3) {
-          store.interests.shift();
+        if (appState.store.interests.length >= 3) {
+          appState.store.interests.shift();
         }
-        store.interests.push(topic.id);
+        appState.store.interests.push(topic.id);
       }
-      saveStore(store);
+      persistRegistry();
       renderInterests();
     });
     el.interestsGrid.appendChild(btn);
@@ -483,36 +459,36 @@ function renderInterests() {
 }
 
 function getActivePilotId() {
-  if (store.preferences.pilotId) return store.preferences.pilotId;
-  return getPilotIdForAvatar(activeCrew?.avatar, currentProfile?.id || 'kids');
+  if (appState.store.preferences.pilotId) return appState.store.preferences.pilotId;
+  return getPilotIdForAvatar(appState.activeCrew?.avatar, appState.currentProfile?.id || 'kids');
 }
 
 function applyPilotSelection(pilotId) {
-  store.preferences.pilotId = pilotId;
+  appState.store.preferences.pilotId = pilotId;
   const opt = getPilotOption(pilotId);
-  if (activeCrew) {
-    activeCrew.avatar = opt.avatar;
-    el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
+  if (appState.activeCrew) {
+    appState.activeCrew.avatar = opt.avatar;
+    el.prepAgeBadge.textContent = `${appState.activeCrew.avatar} ${appState.activeCrew.alias} · F${appState.store.currentStage}`;
   }
   if (el.selectPilot) el.selectPilot.value = pilotId;
-  saveStore();
+  persistRegistry();
 }
 
 function renderWorldMap() {
-  const maxStage = store.currentStage;
+  const maxStage = appState.store.currentStage;
   const maxWorld = getWorldNumberForStage(maxStage);
-  viewedWorld = Math.max(1, Math.min(maxWorld, viewedWorld));
-  if (!canSelectStage(selectedStage, maxStage)) {
-    selectedStage = maxStage;
+  appState.viewedWorld = Math.max(1, Math.min(maxWorld, appState.viewedWorld));
+  if (!canSelectStage(appState.selectedStage, maxStage)) {
+    appState.selectedStage = maxStage;
   }
 
-  const worldMeta = getWorldMeta(viewedWorld);
-  const nodes = getWorldNodes(viewedWorld, maxStage);
+  const worldMeta = getWorldMeta(appState.viewedWorld);
+  const nodes = getWorldNodes(appState.viewedWorld, maxStage);
 
   el.worldTitle.textContent = `Mundo ${worldMeta.worldNumber} · ${worldMeta.name}`;
   el.worldMapBoard.style.background = worldMeta.bg;
-  el.btnWorldPrev.disabled = viewedWorld <= 1;
-  el.btnWorldNext.disabled = viewedWorld >= maxWorld;
+  el.btnWorldPrev.disabled = appState.viewedWorld <= 1;
+  el.btnWorldNext.disabled = appState.viewedWorld >= maxWorld;
 
   el.worldMapSvg.textContent = '';
   const svgNs = 'http://www.w3.org/2000/svg';
@@ -533,12 +509,12 @@ function renderWorldMap() {
   }
 
   el.worldMapNodes.innerHTML = '';
-  const avatarTarget = nodes.find((n) => n.stage === selectedStage) || nodes[0];
+  const avatarTarget = nodes.find((n) => n.stage === appState.selectedStage) || nodes[0];
 
   nodes.forEach((node) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    const isSelected = node.stage === selectedStage;
+    const isSelected = node.stage === appState.selectedStage;
     btn.className = `map-node map-node--${node.status}${isSelected ? ' map-node--selected' : ''}`;
     if (isSelected) {
       btn.setAttribute('aria-current', 'step');
@@ -559,7 +535,7 @@ function renderWorldMap() {
 
     if (node.status !== 'locked') {
       btn.addEventListener('click', () => {
-        selectedStage = node.stage;
+        appState.selectedStage = node.stage;
         audio.playZoneHit();
         renderStagePrep();
       });
@@ -570,13 +546,13 @@ function renderWorldMap() {
   el.worldMapAvatar.textContent = getPilotOption(getActivePilotId()).avatar;
   el.worldMapAvatar.style.left = `${avatarTarget.x}%`;
   el.worldMapAvatar.style.top = `${avatarTarget.y}%`;
-  el.worldMapAvatar.hidden = !nodes.some((n) => n.stage === selectedStage);
+  el.worldMapAvatar.hidden = !nodes.some((n) => n.stage === appState.selectedStage);
 }
 
 function updateDosagePill() {
-  if (!currentProfile || !el.dailyDosagePill) return;
-  const minsToday = getTodayMinutes(store);
-  const limit = Number(store.preferences?.dailyLimitMin) || currentProfile.dailyLimitMin;
+  if (!appState.currentProfile || !el.dailyDosagePill) return;
+  const minsToday = getTodayMinutes(appState.store);
+  const limit = Number(appState.store.preferences?.dailyLimitMin) || appState.currentProfile.dailyLimitMin;
   el.dailyDosagePill.textContent = `${minsToday} / ${limit} min hoje`;
 }
 
@@ -584,14 +560,14 @@ function renderStagePrep() {
   renderWorldMap();
   updateDosagePill();
   const custom = resolveMissionCustomization({
-    stage: selectedStage,
-    currentStage: store.currentStage,
-    selectedBiomeId: store.preferences.selectedBiomeId || null,
-    selectedCraftId: store.preferences.craftSkinId || 'classic',
-    profileId: currentProfile?.id || 'kids',
+    stage: appState.selectedStage,
+    currentStage: appState.store.currentStage,
+    selectedBiomeId: appState.store.preferences.selectedBiomeId || null,
+    selectedCraftId: appState.store.preferences.craftSkinId || 'classic',
+    profileId: appState.currentProfile?.id || 'kids',
   });
   const stageCfg = custom.stageConfig;
-  const isReplay = selectedStage < store.currentStage;
+  const isReplay = appState.selectedStage < appState.store.currentStage;
   el.stageTitle.textContent = stageCfg.title;
   el.stageUnlockPreview.textContent = isReplay
     ? '✅ Concluída (pode rejogar)'
@@ -678,9 +654,9 @@ function renderStagePrep() {
       btn.appendChild(dot);
       btn.appendChild(lbl);
       btn.addEventListener('click', () => {
-        setCustomCraft(store, skin.id, unlockedCrafts);
+        setCustomCraft(appState.store, skin.id, unlockedCrafts);
         el.selectCraft.value = skin.id;
-        saveStore();
+        persistRegistry();
         audio.playZoneHit();
         renderStagePrep();
       });
@@ -703,11 +679,11 @@ function renderStagePrep() {
         btn.textContent = b.id === custom.originalBiome ? `${b.name} ★` : b.name;
         btn.addEventListener('click', () => {
           if (b.id === custom.originalBiome) {
-            restoreOriginalBiome(store);
+            restoreOriginalBiome(appState.store);
           } else {
-            setCustomBiome(store, b.id, unlockedBiomes, BIOME_ID_TO_INDEX);
+            setCustomBiome(appState.store, b.id, unlockedBiomes, BIOME_ID_TO_INDEX);
           }
-          saveStore();
+          persistRegistry();
           audio.playZoneHit();
           renderStagePrep();
         });
@@ -723,21 +699,20 @@ function renderStagePrep() {
 }
 
 function applyAgeProfileTheme() {
-  const id = currentProfile ? currentProfile.id : 'kids';
+  const id = appState.currentProfile ? appState.currentProfile.id : 'kids';
   document.body.dataset.ageProfile = id;
   if (el.legacyAgeBanner) {
-    el.legacyAgeBanner.hidden = !(store && store.ageId === 'adults' && store.ageConfirmed === false);
+    el.legacyAgeBanner.hidden = !(appState.store && appState.store.ageId === 'adults' && appState.store.ageConfirmed === false);
   }
 }
 
 function handleLegacyAgeConfirmation(chosenAgeId) {
-  if (!activeCrew) return;
-  activeCrew.data = confirmLegacyAgeProfile(activeCrew.data, chosenAgeId);
-  store = activeCrew.data;
-  currentProfile = AGE_PROFILES[store.ageId] || AGE_PROFILES.adults;
-  saveStore();
+  if (!appState.activeCrew) return;
+  appState.activeCrew.data = confirmLegacyAgeProfile(appState.activeCrew.data, chosenAgeId);
+  refreshActiveState();
+  persistRegistry();
   applyAgeProfileTheme();
-  el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
+  el.prepAgeBadge.textContent = `${appState.activeCrew.avatar} ${appState.activeCrew.alias} · F${appState.store.currentStage}`;
   renderCrewLists();
   renderStagePrep();
 }
@@ -765,8 +740,8 @@ const DURATION_LABELS = {
 };
 
 function syncDurationOptionsForProfile() {
-  if (!el.selectDuration || !currentProfile) return;
-  const allowed = currentProfile.allowedDurationsSec || [60, 180, 240, 300];
+  if (!el.selectDuration || !appState.currentProfile) return;
+  const allowed = appState.currentProfile.allowedDurationsSec || [60, 180, 240, 300];
   el.selectDuration.textContent = '';
   allowed.forEach((sec) => {
     const opt = document.createElement('option');
@@ -774,62 +749,58 @@ function syncDurationOptionsForProfile() {
     opt.textContent = DURATION_LABELS[sec] || `${Math.round(sec / 60)} min`;
     el.selectDuration.appendChild(opt);
   });
-  const saved = Number(store.preferences.durationSec);
+  const saved = Number(appState.store.preferences.durationSec);
   const resolved = allowed.includes(saved)
     ? saved
     : saved > Math.max(...allowed)
       ? Math.max(...allowed)
-      : currentProfile.defaultDurationSec;
-  store.preferences.durationSec = resolved;
+      : appState.currentProfile.defaultDurationSec;
+  appState.store.preferences.durationSec = resolved;
   el.selectDuration.value = String(resolved);
 }
 
 function syncPreferencesToDom() {
-  if (!currentProfile || !store) return;
-  const lowStim = Boolean(store.preferences.lowStim);
+  if (!appState.currentProfile || !appState.store) return;
+  const lowStim = Boolean(appState.store.preferences.lowStim);
   document.body.dataset.lowStim = String(lowStim);
 
-  el.prepAgeBadge.textContent = activeCrew
-    ? `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`
-    : `${currentProfile.badge}`;
+  el.prepAgeBadge.textContent = appState.activeCrew
+    ? `${appState.activeCrew.avatar} ${appState.activeCrew.alias} · F${appState.store.currentStage}`
+    : `${appState.currentProfile.badge}`;
   syncDurationOptionsForProfile();
   if (el.selectDailyLimit) {
     const normalizedLimit = nearestSupportedDailyLimit(
-      store.preferences.dailyLimitMin,
-      currentProfile.dailyLimitMin
+      appState.store.preferences.dailyLimitMin,
+      appState.currentProfile.dailyLimitMin
     );
-    store.preferences.dailyLimitMin = normalizedLimit;
+    appState.store.preferences.dailyLimitMin = normalizedLimit;
     el.selectDailyLimit.value = String(normalizedLimit);
   }
   el.chkLowStim.checked = lowStim;
-  el.chkTilt.checked = Boolean(store.preferences.tiltEnabled);
-  audio.setMuted(Boolean(store.preferences.muted));
+  el.chkTilt.checked = Boolean(appState.store.preferences.tiltEnabled);
+  audio.setMuted(Boolean(appState.store.preferences.muted));
   if (el.btnLowStimToggle) {
     el.btnLowStimToggle.setAttribute('aria-pressed', String(lowStim));
   }
   if (el.btnMuteToggle) {
-    el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.muted)));
-    el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
+    el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
+    el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
   }
 }
 
 function syncActiveCrewToUI() {
-  activeCrew = getActiveCrewMember(registry);
-  store = getActiveData(registry);
-  currentProfile = activeCrew
-    ? AGE_PROFILES[activeCrew.data.ageId] || AGE_PROFILES.kids
-    : AGE_PROFILES.kids;
-
-  selectedStage = store.currentStage;
-  viewedWorld = getWorldNumberForStage(store.currentStage);
+  refreshActiveState();
+  if (!appState.currentProfile) {
+    appState.currentProfile = AGE_PROFILES.kids;
+  }
   sessionGentleOverride = null;
 
   syncPreferencesToDom();
 
   const hour = new Date().getHours();
   el.sleepHygieneBanner.hidden = !(hour >= 21 || hour < 5);
-  if (el.energyWelcomeLead && currentProfile.copy?.welcomeTitle) {
-    el.energyWelcomeLead.textContent = `${currentProfile.copy.welcomeTitle} Isso ajusta o conforto da tela para você.`;
+  if (el.energyWelcomeLead && appState.currentProfile.copy?.welcomeTitle) {
+    el.energyWelcomeLead.textContent = `${appState.currentProfile.copy.welcomeTitle} Isso ajusta o conforto da tela para você.`;
   }
   if (el.energyGentleSuggestion) {
     el.energyGentleSuggestion.hidden = true;
@@ -847,30 +818,30 @@ function createAndEnterCrew(ageId) {
     (ageId === 'adults' || ageId === 'teens_plus') && !homePilotTouched
       ? 'none'
       : selectedHomePilotId;
-  const res = addCrewMember(registry, { alias, ageId, pilotId });
+  const res = addCrewMember(appState.registry, { alias, ageId, pilotId });
   if (!res.ok) {
     showToast(res.reason, { type: 'alert' });
     return;
   }
-  registry = res.registry;
+  setRegistry(res.registry);
   if (el.inputCrewAlias) el.inputCrewAlias.value = '';
   homePilotTouched = false;
-  saveStore();
+  persistRegistry();
   syncActiveCrewToUI();
 }
 
 function activateCrewById(crewId) {
-  const res = switchCrewMember(registry, crewId);
+  const res = switchCrewMember(appState.registry, crewId);
   if (!res) return;
-  registry = res.registry;
-  saveStore();
+  setRegistry(res.registry);
+  persistRegistry();
   syncActiveCrewToUI();
 }
 
 function proceedFromEnergyCheckIn() {
   if (el.energyGentleSuggestion) el.energyGentleSuggestion.hidden = true;
   syncPreferencesToDom();
-  saveStore(store);
+  persistRegistry();
   audio.playZoneHit();
   renderInterests();
   renderStagePrep();
@@ -906,11 +877,11 @@ function renderEnergyChoices() {
       sessionGentleOverride = null;
       // Ativa baixo estímulo quando sugerido pelo estado de energia ou pelo banner noturno (21h–5h); nunca desliga preferência já salva
       if (st.suggestLowStim || (el.sleepHygieneBanner && !el.sleepHygieneBanner.hidden)) {
-        store.preferences.lowStim = true;
+        appState.store.preferences.lowStim = true;
       }
       if (st.suggestLowStim && el.energyGentleSuggestion) {
         syncPreferencesToDom();
-        saveStore(store);
+        persistRegistry();
         el.energyGentleSuggestion.hidden = false;
         el.btnEnergyAcceptGentle?.focus();
         return;
@@ -953,39 +924,39 @@ if (el.chkTilt) {
 }
 
 el.btnCloseSettings.addEventListener('click', () => {
-  store.preferences.lowStim = el.chkLowStim.checked;
-  store.preferences.tiltEnabled = el.chkTilt.checked;
-  const stageCfg = getStageConfig(selectedStage);
-  const unlockedBiomes = getUnlockedBiomeIds(store.currentStage);
+  appState.store.preferences.lowStim = el.chkLowStim.checked;
+  appState.store.preferences.tiltEnabled = el.chkTilt.checked;
+  const stageCfg = getStageConfig(appState.selectedStage);
+  const unlockedBiomes = getUnlockedBiomeIds(appState.store.currentStage);
   const chosenBiomeId = el.selectBiome.value;
   if (!chosenBiomeId || chosenBiomeId === stageCfg.originalBiome) {
-    restoreOriginalBiome(store);
+    restoreOriginalBiome(appState.store);
   } else {
-    setCustomBiome(store, chosenBiomeId, unlockedBiomes, BIOME_ID_TO_INDEX);
+    setCustomBiome(appState.store, chosenBiomeId, unlockedBiomes, BIOME_ID_TO_INDEX);
   }
-  const unlockedCrafts = getUnlockedCraftSkins(store.currentStage);
-  setCustomCraft(store, el.selectCraft.value || 'classic', unlockedCrafts);
+  const unlockedCrafts = getUnlockedCraftSkins(appState.store.currentStage);
+  setCustomCraft(appState.store, el.selectCraft.value || 'classic', unlockedCrafts);
   if (el.selectPilot && el.selectPilot.value) {
     applyPilotSelection(el.selectPilot.value);
   }
-  store.preferences.durationSec =
-    Number(el.selectDuration.value) || currentProfile.defaultDurationSec;
+  appState.store.preferences.durationSec =
+    Number(el.selectDuration.value) || appState.currentProfile.defaultDurationSec;
   if (el.selectDailyLimit) {
     const parsedLimit = Number(el.selectDailyLimit.value);
     if (Number.isFinite(parsedLimit) && parsedLimit >= 5 && parsedLimit <= 60) {
-      store.preferences.dailyLimitMin = parsedLimit;
+      appState.store.preferences.dailyLimitMin = parsedLimit;
     }
   }
   syncPreferencesToDom();
-  saveStore(store);
+  persistRegistry();
   renderStagePrep();
   closeModal(el.modalSettings);
 });
 
 if (el.btnRestoreOriginalBiome) {
   el.btnRestoreOriginalBiome.addEventListener('click', () => {
-    restoreOriginalBiome(store);
-    saveStore();
+    restoreOriginalBiome(appState.store);
+    persistRegistry();
     audio.playZoneHit();
     renderStagePrep();
   });
@@ -993,10 +964,10 @@ if (el.btnRestoreOriginalBiome) {
 
 if (el.btnSettingsRestoreBiome) {
   el.btnSettingsRestoreBiome.addEventListener('click', () => {
-    restoreOriginalBiome(store);
-    saveStore();
+    restoreOriginalBiome(appState.store);
+    persistRegistry();
     audio.playZoneHit();
-    const stageCfg = getStageConfig(selectedStage);
+    const stageCfg = getStageConfig(appState.selectedStage);
     if (el.selectBiome) {
       el.selectBiome.value = stageCfg.originalBiome;
     }
@@ -1011,16 +982,16 @@ el.modalSettings.addEventListener('click', (e) => {
 });
 
 el.btnWorldPrev.addEventListener('click', () => {
-  if (viewedWorld > 1) {
-    viewedWorld -= 1;
+  if (appState.viewedWorld > 1) {
+    appState.viewedWorld -= 1;
     renderWorldMap();
   }
 });
 
 el.btnWorldNext.addEventListener('click', () => {
-  const maxWorld = getWorldNumberForStage(store.currentStage);
-  if (viewedWorld < maxWorld) {
-    viewedWorld += 1;
+  const maxWorld = getWorldNumberForStage(appState.store.currentStage);
+  if (appState.viewedWorld < maxWorld) {
+    appState.viewedWorld += 1;
     renderWorldMap();
   }
 });
@@ -1031,9 +1002,9 @@ el.btnPeekCuriosity.addEventListener('click', () => {
 });
 
 function updateDosageBanner(targetNode) {
-  if (!currentProfile) return;
-  const minsToday = getTodayMinutes(store);
-  const limit = Number(store.preferences?.dailyLimitMin) || currentProfile.dailyLimitMin;
+  if (!appState.currentProfile) return;
+  const minsToday = getTodayMinutes(appState.store);
+  const limit = Number(appState.store.preferences?.dailyLimitMin) || appState.currentProfile.dailyLimitMin;
   if (minsToday >= limit) {
     targetNode.className = 'dosage-banner dosage-banner--limit';
     targetNode.textContent = `Você já treinou ${minsToday} min hoje (meta saudável: ${limit} min/dia). Que tal descansar os olhos e voltar amanhã?`;
@@ -1120,59 +1091,59 @@ function showRuleOverlay(title, subtitle, targetSpecimen, selectable = false) {
 }
 
 function startMission() {
-  if (!currentProfile) return;
+  if (!appState.currentProfile) return;
 
-  store.preferences.durationSec =
-    Number(store.preferences.durationSec) || currentProfile.defaultDurationSec;
+  appState.store.preferences.durationSec =
+    Number(appState.store.preferences.durationSec) || appState.currentProfile.defaultDurationSec;
   syncPreferencesToDom();
 
   const custom = resolveMissionCustomization({
-    stage: selectedStage,
-    currentStage: store.currentStage,
-    selectedBiomeId: store.preferences.selectedBiomeId || null,
-    selectedCraftId: store.preferences.craftSkinId || 'classic',
-    profileId: currentProfile.id,
+    stage: appState.selectedStage,
+    currentStage: appState.store.currentStage,
+    selectedBiomeId: appState.store.preferences.selectedBiomeId || null,
+    selectedCraftId: appState.store.preferences.craftSkinId || 'classic',
+    profileId: appState.currentProfile.id,
   });
-  store.preferences.biomeIndex = custom.selectedBiomeIndex;
-  store.preferences.craftSkinId = custom.selectedCraft.id;
-  saveStore(store);
+  appState.store.preferences.biomeIndex = custom.selectedBiomeIndex;
+  appState.store.preferences.craftSkinId = custom.selectedCraft.id;
+  persistRegistry();
 
   const stageConfig = custom.stageConfig;
   const craftSkin = custom.selectedCraft;
-  const isReplayStage = selectedStage < store.currentStage;
-  const effectiveDurationSec = sessionGentleOverride?.durationSec || store.preferences.durationSec;
+  const isReplayStage = appState.selectedStage < appState.store.currentStage;
+  const effectiveDurationSec = sessionGentleOverride?.durationSec || appState.store.preferences.durationSec;
   const speedStartMultiplier =
     sessionGentleOverride?.speedMultiplier ||
-    store.preferences.adaptiveBaselineScale ||
+    appState.store.preferences.adaptiveBaselineScale ||
     1.0;
   sessionGentleOverride = null;
 
-  audio.setMuted(Boolean(store.preferences.muted));
-  el.btnLowStimToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.lowStim)));
-  el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(store.preferences.muted)));
-  el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
+  audio.setMuted(Boolean(appState.store.preferences.muted));
+  el.btnLowStimToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.lowStim)));
+  el.btnMuteToggle.setAttribute('aria-pressed', String(Boolean(appState.store.preferences.muted)));
+  el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
 
   showScreen('game');
 
   const guidePrefix =
-    (currentProfile.id === 'kids' || currentProfile.id === 'teens') && currentProfile.guideName
-      ? `${currentProfile.guideName}: `
+    (appState.currentProfile.id === 'kids' || appState.currentProfile.id === 'teens') && appState.currentProfile.guideName
+      ? `${appState.currentProfile.guideName}: `
       : '';
 
   if (engine) engine.destroy();
   engine = new FocusGameEngine(el.canvas, {
-    profile: currentProfile,
+    profile: appState.currentProfile,
     stageConfig,
     craftSkin,
     pilotId: getActivePilotId(),
-    avatar: activeCrew?.avatar,
-    worldNumber: getWorldNumberForStage(selectedStage),
+    avatar: appState.activeCrew?.avatar,
+    worldNumber: getWorldNumberForStage(appState.selectedStage),
     selectedBiomeId: custom.selectedBiome,
     biomeIndex: custom.selectedBiomeIndex,
     durationSec: effectiveDurationSec,
     speedStartMultiplier,
-    lowStim: store.preferences.lowStim,
-    tiltEnabled: store.preferences.tiltEnabled,
+    lowStim: appState.store.preferences.lowStim,
+    tiltEnabled: appState.store.preferences.tiltEnabled,
     onInactivityPause: () => {
       openSafePause();
       showToast('Pausa segura ativada por inatividade. Retome quando quiser.', { type: 'status' });
@@ -1183,13 +1154,13 @@ function startMission() {
         el.hudPacePill.hidden = true;
         el.btnTarget.hidden = true;
         el.tutorialBanner.hidden = false;
-        el.tutorialBanner.textContent = `${guidePrefix}${currentProfile.copy.step1}`;
+        el.tutorialBanner.textContent = `${guidePrefix}${appState.currentProfile.copy.step1}`;
       } else if (phase === 'intro2') {
         el.tutorialBanner.hidden = true;
         renderHudTarget(payload.target);
         showRuleOverlay(
           `${stageConfig.title} · Escolha seu foco:`,
-          `${guidePrefix}${currentProfile.copy.step2} Toque no símbolo que você quer focar nesta fase.`,
+          `${guidePrefix}${appState.currentProfile.copy.step2} Toque no símbolo que você quer focar nesta fase.`,
           payload.target,
           true
         );
@@ -1208,8 +1179,8 @@ function startMission() {
             : `${stageConfig.title} · Troca de Foco!`;
         const switchText =
           payload.reason === 'boss'
-            ? `Sintonia concluída! ${currentProfile.copy.ruleSwitch}`
-            : currentProfile.copy.ruleSwitch;
+            ? `Sintonia concluída! ${appState.currentProfile.copy.ruleSwitch}`
+            : appState.currentProfile.copy.ruleSwitch;
         showRuleOverlay(switchTitle, switchText, payload.target, false);
       }
     },
@@ -1224,8 +1195,8 @@ function startMission() {
       }
     },
     onAutosave: (deltaSec) => {
-      addPlayedSeconds(store, deltaSec);
-      saveStore(store);
+      addPlayedSeconds(appState.store, deltaSec);
+      persistRegistry();
     },
     onBanner: (text) => {
       if (el.hudLiveRegion && text) {
@@ -1236,28 +1207,28 @@ function startMission() {
       engine = null;
       const metCriteria = didMeetStageCompletionCriteria(result.summary, result.completedFully);
       let unlockedItem = null;
-      if (metCriteria && stageConfig.stage === store.currentStage) {
-        const prevWorld = getWorldNumberForStage(store.currentStage);
+      if (metCriteria && stageConfig.stage === appState.store.currentStage) {
+        const prevWorld = getWorldNumberForStage(appState.store.currentStage);
         unlockedItem = stageConfig.unlock;
-        store.currentStage = stageConfig.stage + 1;
-        selectedStage = store.currentStage;
-        const nextWorld = getWorldNumberForStage(store.currentStage);
-        viewedWorld = nextWorld;
+        appState.store.currentStage = stageConfig.stage + 1;
+        appState.selectedStage = appState.store.currentStage;
+        const nextWorld = getWorldNumberForStage(appState.store.currentStage);
+        appState.viewedWorld = nextWorld;
         // Restaura bioma original ao estrear um novo Mundo pela primeira vez (não sequestrar estreia)
         if (nextWorld > prevWorld) {
-          restoreOriginalBiome(store);
+          restoreOriginalBiome(appState.store);
         }
-        if (unlockedItem.type === 'badge' && !store.badges.includes(unlockedItem.label)) {
-          store.badges.push(unlockedItem.label);
+        if (unlockedItem.type === 'badge' && !appState.store.badges.includes(unlockedItem.label)) {
+          appState.store.badges.push(unlockedItem.label);
         }
-        if (activeCrew) {
-          el.prepAgeBadge.textContent = `${activeCrew.avatar} ${activeCrew.alias} · F${store.currentStage}`;
+        if (appState.activeCrew) {
+          el.prepAgeBadge.textContent = `${appState.activeCrew.avatar} ${appState.activeCrew.alias} · F${appState.store.currentStage}`;
         }
       }
-      updateAdaptiveBaseline(store, result.summary, metCriteria);
-      const recordedMeta = recordCompletedSessionWithMeta(store, result);
+      updateAdaptiveBaseline(appState.store, result.summary, metCriteria);
+      const recordedMeta = recordCompletedSessionWithMeta(appState.store, result);
       lastRecordedSessionId = recordedMeta.sessionId;
-      saveStore(store);
+      persistRegistry();
       renderCelebration(result, stageConfig.title, unlockedItem, {
         isReplay: isReplayStage,
         metParticipationCriteria: metCriteria,
@@ -1281,7 +1252,7 @@ function renderCelebration(
 ) {
   pendingSummaryState = { result, unlockedItem };
   const vm = buildCelebrationViewModel({
-    profileId: result.profileId || currentProfile.id,
+    profileId: result.profileId || appState.currentProfile.id,
     stage: result.stage,
     stageTitle,
     completedFully: result.completedFully,
@@ -1342,7 +1313,7 @@ function renderSummary(result, unlockedItem = null) {
   if (el.summaryPill) {
     el.summaryPill.textContent = isVoluntary
       ? 'Sessão encerrada'
-      : currentProfile.id === 'adults'
+      : appState.currentProfile.id === 'adults'
         ? 'Registro de atividade'
         : 'Missão concluída';
   }
@@ -1352,15 +1323,15 @@ function renderSummary(result, unlockedItem = null) {
     el.summarySubtitle.textContent =
       'Você parou no seu ritmo. Seu progresso anterior continua salvo localmente.';
   } else {
-    el.summaryTitle.textContent = currentProfile.copy.finishTitle;
-    el.summarySubtitle.textContent = currentProfile.copy.finishSubtitle;
+    el.summaryTitle.textContent = appState.currentProfile.copy.finishTitle;
+    el.summarySubtitle.textContent = appState.currentProfile.copy.finishSubtitle;
   }
-  const pickedTip = pickDailyTip(currentProfile.id, lastDailyTipIndex);
+  const pickedTip = pickDailyTip(appState.currentProfile.id, lastDailyTipIndex);
   lastDailyTipIndex = pickedTip.index;
   el.summaryTip.textContent = pickedTip.text;
 
   if (el.summaryEduNote) {
-    el.summaryEduNote.hidden = !(currentProfile.showDPrime || currentProfile.showReactionMs);
+    el.summaryEduNote.hidden = !(appState.currentProfile.showDPrime || appState.currentProfile.showReactionMs);
   }
   if (el.summaryMoodBox) {
     el.summaryMoodBox.hidden = !lastRecordedSessionId;
@@ -1371,7 +1342,7 @@ function renderSummary(result, unlockedItem = null) {
 
   if (unlockedItem && !isVoluntary) {
     el.summaryUnlock.hidden = false;
-    el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${store.currentStage} no Mapa.`;
+    el.summaryUnlock.textContent = `✨ Desbloqueado: ${unlockedItem.label}! Você avançou para a Fase ${appState.store.currentStage} no Mapa.`;
   } else {
     el.summaryUnlock.hidden = true;
   }
@@ -1403,14 +1374,14 @@ function renderSummary(result, unlockedItem = null) {
   if (s.bossCaptures > 0) {
     cards.push({ val: `${s.bossCaptures}`, label: 'Guardiões Alcançados', sub: 'Marcos concluídos na trilha' });
   }
-  if (currentProfile.showReactionMs && s.avgReactionMs !== null) {
+  if (appState.currentProfile.showReactionMs && s.avgReactionMs !== null) {
     const rtSub =
       typeof s.rtVariabilityMs === 'number'
         ? `Tempo médio ao alvo (variação ±${s.rtVariabilityMs} ms)`
         : 'Tempo médio de resposta ao alvo';
     cards.push({ val: `${s.avgReactionMs} ms`, label: 'Tempo de Reação', sub: rtSub });
   }
-  if (currentProfile.id === 'adults' && s.dPrime !== null) {
+  if (appState.currentProfile.id === 'adults' && s.dPrime !== null) {
     cards.push({
       val: `${s.dPrime.toFixed(2)}`,
       label: "Discriminação (d')",
@@ -1423,7 +1394,7 @@ function renderSummary(result, unlockedItem = null) {
 
   if (el.summaryReflectionBox) {
     const allowReflection =
-      canUsePostSessionReflection(currentProfile.id) && Boolean(lastRecordedSessionId);
+      canUsePostSessionReflection(appState.currentProfile.id) && Boolean(lastRecordedSessionId);
     el.summaryReflectionBox.hidden = !allowReflection;
     if (allowReflection && el.inputAdultReflection) {
       el.inputAdultReflection.value = '';
@@ -1437,17 +1408,17 @@ function renderSummary(result, unlockedItem = null) {
 }
 
 el.btnSaveReflection?.addEventListener('click', () => {
-  if (!currentProfile || !canUsePostSessionReflection(currentProfile.id) || !lastRecordedSessionId) {
+  if (!appState.currentProfile || !canUsePostSessionReflection(appState.currentProfile.id) || !lastRecordedSessionId) {
     return;
   }
   const res = saveSessionReflection(
-    store,
+    appState.store,
     lastRecordedSessionId,
     el.inputAdultReflection ? el.inputAdultReflection.value : '',
-    currentProfile.id
+    appState.currentProfile.id
   );
   if (res.ok) {
-    saveStore(store);
+    persistRegistry();
     if (el.reflectionStatus) {
       el.reflectionStatus.textContent = res.reflection
         ? 'Nota salva localmente neste aparelho.'
@@ -1509,25 +1480,25 @@ el.btnFinishEarly.addEventListener('click', () => {
 });
 
 el.btnLowStimToggle.addEventListener('click', () => {
-  store.preferences.lowStim = !store.preferences.lowStim;
+  appState.store.preferences.lowStim = !appState.store.preferences.lowStim;
   syncPreferencesToDom();
-  saveStore(store);
-  if (engine) engine.setLowStim(store.preferences.lowStim);
+  persistRegistry();
+  if (engine) engine.setLowStim(appState.store.preferences.lowStim);
   if (el.hudLiveRegion) {
-    el.hudLiveRegion.textContent = store.preferences.lowStim
+    el.hudLiveRegion.textContent = appState.store.preferences.lowStim
       ? 'Modo Baixo Estímulo ativado.'
       : 'Modo Baixo Estímulo desativado.';
   }
 });
 
 el.btnMuteToggle.addEventListener('click', () => {
-  store.preferences.muted = !store.preferences.muted;
-  saveStore(store);
-  audio.setMuted(store.preferences.muted);
-  el.btnMuteToggle.setAttribute('aria-pressed', String(store.preferences.muted));
-  el.btnMuteToggle.textContent = store.preferences.muted ? '🔇' : '🔊';
+  appState.store.preferences.muted = !appState.store.preferences.muted;
+  persistRegistry();
+  audio.setMuted(appState.store.preferences.muted);
+  el.btnMuteToggle.setAttribute('aria-pressed', String(appState.store.preferences.muted));
+  el.btnMuteToggle.textContent = appState.store.preferences.muted ? '🔇' : '🔊';
   if (el.hudLiveRegion) {
-    el.hudLiveRegion.textContent = store.preferences.muted ? 'Som silenciado.' : 'Som ativado.';
+    el.hudLiveRegion.textContent = appState.store.preferences.muted ? 'Som silenciado.' : 'Som ativado.';
   }
 });
 
@@ -1591,14 +1562,14 @@ window.addEventListener('keydown', (e) => {
   const isFormControl = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
 
   if (screens.prep.classList.contains('screen--active') && !isAnyModalOpen() && !isFormControl) {
-    if (e.key === 'ArrowRight' && canSelectStage(selectedStage + 1, store.currentStage)) {
-      selectedStage += 1;
-      viewedWorld = getWorldNumberForStage(selectedStage);
+    if (e.key === 'ArrowRight' && canSelectStage(appState.selectedStage + 1, appState.store.currentStage)) {
+      appState.selectedStage += 1;
+      appState.viewedWorld = getWorldNumberForStage(appState.selectedStage);
       audio.playZoneHit();
       renderStagePrep();
-    } else if (e.key === 'ArrowLeft' && canSelectStage(selectedStage - 1, store.currentStage)) {
-      selectedStage -= 1;
-      viewedWorld = getWorldNumberForStage(selectedStage);
+    } else if (e.key === 'ArrowLeft' && canSelectStage(appState.selectedStage - 1, appState.store.currentStage)) {
+      appState.selectedStage -= 1;
+      appState.viewedWorld = getWorldNumberForStage(appState.selectedStage);
       audio.playZoneHit();
       renderStagePrep();
     }
@@ -1631,7 +1602,7 @@ window.addEventListener('pagehide', () => {
   if (engine && typeof engine.flushPendingAutosave === 'function') {
     engine.flushPendingAutosave();
   }
-  saveStore();
+  persistRegistry();
 });
 window.addEventListener('beforeprint', () => {
   renderProgressPanel();
@@ -1659,7 +1630,7 @@ function cancelMemorySequence() {
 
 function openMemoryMode() {
   cancelMemorySequence();
-  memoryState = createMemoryState(currentProfile ? currentProfile.id : 'kids');
+  memoryState = createMemoryState(appState.currentProfile ? appState.currentProfile.id : 'kids');
   memoryLocked = true;
   el.memoryStatusPill.textContent = `Sequência de ${memoryState.sequenceLength}`;
   el.memoryFeedback.textContent = 'Toque em "Ver sequência" para começar.';
@@ -1747,11 +1718,11 @@ function handleMemoryTileTap(specimenId) {
   } else if (res.status === 'round_correct') {
     setMemoryTilesEnabled(false);
     audio.playTargetHit();
-    recordMemorySession(store, {
+    recordMemorySession(appState.store, {
       level: memoryState.sequence.length || memoryState.sequenceLength,
       roundsCompleted: memoryState.roundsCorrect,
     });
-    saveStore(store);
+    persistRegistry();
     el.memoryStatusPill.textContent = `Próxima: ${memoryState.sequenceLength} símbolos`;
     el.memoryFeedback.textContent = `Sequência completa! (${memoryState.roundsCorrect} acertos). Quer tentar a próxima?`;
     el.btnMemoryPlay.disabled = false;
@@ -1778,9 +1749,9 @@ if (el.summaryMoodBox) {
     const btn = e.target?.closest?.('.mood-btn');
     if (!btn || !lastRecordedSessionId) return;
     const mood = btn.dataset.mood;
-    const res = saveSessionMood(store, lastRecordedSessionId, mood);
+    const res = saveSessionMood(appState.store, lastRecordedSessionId, mood);
     if (res.ok) {
-      saveStore(store);
+      persistRegistry();
       el.summaryMoodBox.querySelectorAll('.mood-btn').forEach((b) => {
         b.setAttribute('aria-pressed', String(b === btn));
       });
@@ -1791,11 +1762,11 @@ if (el.summaryMoodBox) {
 
 // === ETAPA 5: PAINEL LOCAL DE EVOLUÇÃO MODULARIZADO (src/ui/progress-panel.js) ===
 function renderProgressPanel() {
-  const profileId = currentProfile ? currentProfile.id : store.selectedAge || 'kids';
+  const profileId = appState.currentProfile ? appState.currentProfile.id : appState.store.selectedAge || 'kids';
   renderProgressPanelView({
-    store,
+    store: appState.store,
     profileId,
-    crewAlias: activeCrew?.alias || '',
+    crewAlias: appState.activeCrew?.alias || '',
     nodes: {
       progressExpedition: el.progressExpedition,
       progressBadges: el.progressBadges,
@@ -1818,14 +1789,14 @@ function openProgressPanel() {
 
 el.btnOpenProgress.addEventListener('click', openProgressPanel);
 el.btnSummaryProgress.addEventListener('click', openProgressPanel);
-el.btnProgressBack.addEventListener('click', () => showScreen(currentProfile ? 'prep' : 'age'));
+el.btnProgressBack.addEventListener('click', () => showScreen(appState.currentProfile ? 'prep' : 'age'));
 el.btnPrintCard.addEventListener('click', () => {
   renderProgressPanel();
   window.print();
 });
 
 el.btnExportJson.addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(appState.store, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1850,41 +1821,41 @@ el.inputImportJson.addEventListener('change', async (e) => {
     const text = await file.text();
     const imported = parseBackupJson(text);
     if (imported.ageId) {
-      store.ageId = imported.ageId;
-      currentProfile = AGE_PROFILES[imported.ageId] || currentProfile;
+      appState.store.ageId = imported.ageId;
+      appState.currentProfile = AGE_PROFILES[imported.ageId] || appState.currentProfile;
     }
     if (typeof imported.ageConfirmed === 'boolean') {
-      store.ageConfirmed = imported.ageConfirmed;
+      appState.store.ageConfirmed = imported.ageConfirmed;
     }
     if (imported.selectedAge) {
-      store.selectedAge = imported.selectedAge;
+      appState.store.selectedAge = imported.selectedAge;
     }
     if (typeof imported.currentStage === 'number') {
-      store.currentStage = imported.currentStage;
-      selectedStage = store.currentStage;
-      viewedWorld = getWorldNumberForStage(store.currentStage);
+      appState.store.currentStage = imported.currentStage;
+      appState.selectedStage = appState.store.currentStage;
+      appState.viewedWorld = getWorldNumberForStage(appState.store.currentStage);
     }
     if (imported.badges.length > 0) {
-      store.badges = imported.badges;
+      appState.store.badges = imported.badges;
     }
     if (imported.interests.length > 0) {
-      store.interests = imported.interests;
+      appState.store.interests = imported.interests;
     }
     if (imported.seenCuriosities.length > 0) {
-      store.seenCuriosities = imported.seenCuriosities;
+      appState.store.seenCuriosities = imported.seenCuriosities;
     }
     if (Array.isArray(imported.memoryHistory) && imported.memoryHistory.length > 0) {
-      store.memoryHistory = imported.memoryHistory;
+      appState.store.memoryHistory = imported.memoryHistory;
     }
-    store.preferences = { ...store.preferences, ...imported.preferences };
-    store.dailySeconds = { ...store.dailySeconds, ...imported.dailySeconds };
-    store.sessions = imported.sessions;
-    store.totals = imported.totals || computeTotalsFromSessions(imported.sessions);
-    if (activeCrew && imported.preferences?.pilotId) {
-      activeCrew.avatar = getPilotOption(imported.preferences.pilotId).avatar;
+    appState.store.preferences = { ...appState.store.preferences, ...imported.preferences };
+    appState.store.dailySeconds = { ...appState.store.dailySeconds, ...imported.dailySeconds };
+    appState.store.sessions = imported.sessions;
+    appState.store.totals = imported.totals || computeTotalsFromSessions(imported.sessions);
+    if (appState.activeCrew && imported.preferences?.pilotId) {
+      appState.activeCrew.avatar = getPilotOption(imported.preferences.pilotId).avatar;
     }
     syncPreferencesToDom();
-    saveStore(store);
+    persistRegistry();
     applyAgeProfileTheme();
     renderCrewLists();
     renderStagePrep();
@@ -1901,7 +1872,7 @@ el.inputImportJson.addEventListener('change', async (e) => {
 
 // Inicialização: se já existe tripulante ativo salvo localmente, retoma direto no último perfil
 renderAgeSelector();
-if (activeCrew) {
+if (appState.activeCrew) {
   syncActiveCrewToUI();
 } else {
   renderPrepControls();

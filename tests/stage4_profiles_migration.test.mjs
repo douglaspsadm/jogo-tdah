@@ -110,3 +110,52 @@ test('novos perfis teens_plus e adults nascem confirmados, com Nave Limpa padrã
   assert.match(celTeen.title, /Vale dos Vagalumes concluído/);
   assert.ok(!celTeen.subtitle.includes('undefined'));
 });
+
+test('Auditoria Bloco 4: appState (SSOT) mantém registry, activeCrew, store, currentProfile, selectedStage e viewedWorld sincronizados', async () => {
+  const { removeCrewMember, switchCrewMember } = await import('../src/engine/crew.js');
+  const { appState, refreshActiveState, setRegistry } = await import('../src/state/app-state.js');
+
+  // Estado vazio
+  setRegistry(createCrewRegistry());
+  assert.equal(appState.activeCrew, null);
+  assert.equal(appState.currentProfile, null);
+  assert.equal(appState.selectedStage, 1);
+  assert.equal(appState.viewedWorld, 1);
+
+  // Criação do primeiro tripulante (kids)
+  const r1 = addCrewMember(appState.registry, { alias: 'Ana', ageId: 'kids' });
+  r1.entry.data.currentStage = 7;
+  setRegistry(r1.registry);
+  assert.equal(appState.activeCrew.id, r1.entry.id);
+  assert.equal(appState.store, r1.entry.data);
+  assert.equal(appState.currentProfile.id, 'kids');
+  assert.equal(appState.selectedStage, 7);
+  assert.equal(appState.viewedWorld, 2);
+
+  // Criação e troca para segundo tripulante (adults)
+  const r2 = addCrewMember(appState.registry, { alias: 'Carlos', ageId: 'adults' });
+  r2.entry.data.currentStage = 12;
+  setRegistry(r2.registry);
+  assert.equal(appState.activeCrew.id, r2.entry.id);
+  assert.equal(appState.currentProfile.id, 'adults');
+  assert.equal(appState.selectedStage, 12);
+  assert.equal(appState.viewedWorld, 3);
+
+  // Troca de volta para o primeiro
+  const switched = switchCrewMember(appState.registry, r1.entry.id);
+  setRegistry(switched.registry);
+  assert.equal(appState.activeCrew.id, r1.entry.id);
+  assert.equal(appState.currentProfile.id, 'kids');
+  assert.equal(appState.selectedStage, 7);
+  assert.equal(appState.viewedWorld, 2);
+
+  // Remoção de ambos restaura estado vazio sem erro
+  const d1 = removeCrewMember(appState.registry, r1.entry.id);
+  setRegistry(d1.registry);
+  assert.equal(appState.activeCrew.id, r2.entry.id);
+  const d2 = removeCrewMember(appState.registry, r2.entry.id);
+  setRegistry(d2.registry);
+  refreshActiveState();
+  assert.equal(appState.activeCrew, null);
+  assert.equal(appState.currentProfile, null);
+});

@@ -12,7 +12,7 @@ export const appState = {
   registry: loadRegistry(),
   activeCrew: null,
   store: null,
-  currentProfile: AGE_PROFILES.kids,
+  currentProfile: null,
   selectedStage: 1,
   viewedWorld: 1,
   quotaAlertShown: false,
@@ -23,20 +23,30 @@ export function refreshActiveState() {
   appState.store = getActiveData(appState.registry);
   appState.currentProfile = appState.activeCrew
     ? AGE_PROFILES[appState.activeCrew.data.ageId] || AGE_PROFILES.kids
-    : AGE_PROFILES.kids;
+    : null;
   appState.selectedStage = appState.store.currentStage;
   appState.viewedWorld = getWorldNumberForStage(appState.store.currentStage);
   return appState;
 }
 
-export function persistRegistry() {
-  const res = saveRegistry(appState.registry);
-  if (!res.ok && res.error === 'quota_exceeded' && !appState.quotaAlertShown) {
+export function setRegistry(nextRegistry) {
+  appState.registry = nextRegistry;
+  return refreshActiveState();
+}
+
+export function persistRegistry(storage) {
+  const res = storage !== undefined ? saveRegistry(appState.registry, storage) : saveRegistry(appState.registry);
+  if (
+    !res.ok &&
+    (res.error === 'quota_exceeded' || res.error === 'security_error') &&
+    !appState.quotaAlertShown
+  ) {
     appState.quotaAlertShown = true;
-    showToast(
-      'O armazenamento local deste navegador está cheio. Exporte um backup (.json) no Painel de Evolução para proteger seu progresso.',
-      { type: 'alert', durationMs: 8000 }
-    );
+    const msg =
+      res.error === 'security_error'
+        ? 'O armazenamento local está bloqueado neste modo do navegador. Exporte um backup (.json) no Painel de Evolução se quiser guardar seu progresso.'
+        : 'O armazenamento local deste navegador está cheio. Exporte um backup (.json) no Painel de Evolução para proteger seu progresso.';
+    showToast(msg, { type: 'alert', durationMs: 8000 });
   }
   return res;
 }
