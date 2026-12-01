@@ -2,6 +2,7 @@ import { BIOMES, SPECIMENS } from '../config/profiles.js';
 import { STAGES_PER_WORLD } from './campaign.js';
 import {
   activateBossChase,
+  consumeBossCaptureIfReady,
   createAdaptiveState,
   getEffectiveSpeed,
   getPaceInfo,
@@ -89,12 +90,13 @@ export class FocusGameEngine {
         ? Math.max(0.85, Math.min(1.12, options.speedStartMultiplier))
         : 1.0;
 
+    const referenceInitialSpeed = +(this.profile.initialSpeed * this.stageConfig.speedScale).toFixed(3);
     const scaledProfile = {
       ...this.profile,
-      initialSpeed: +(this.profile.initialSpeed * this.stageConfig.speedScale * startMult).toFixed(3),
+      initialSpeed: +(referenceInitialSpeed * startMult).toFixed(3),
       maxSpeed: +(this.profile.maxSpeed * this.stageConfig.speedScale).toFixed(3),
     };
-    this.adaptive = createAdaptiveState(scaledProfile);
+    this.adaptive = createAdaptiveState(scaledProfile, { referenceInitialSpeed });
     this.targetIndex = 0;
     this.stage = this.stageConfig.stage;
     this.worldNumber =
@@ -133,6 +135,7 @@ export class FocusGameEngine {
     }
     this.switchesRemaining = this.stageConfig.ruleSwitches || 0;
     this.switchesDone = 0;
+    this.lastRuleSwitchAtMs = -Infinity;
     // Distribui marcos de troca igualmente ao longo da fase (somente se ruleSwitches > 0)
     this.switchMilestones = [];
     for (let i = 1; i <= this.switchesRemaining; i += 1) {
@@ -159,6 +162,7 @@ export class FocusGameEngine {
     this.pilotLagX = 0;
     this.animTime = 0;
     this.keys = { left: false, right: false };
+    this.buttonHold = { left: false, right: false };
     this.buttonDir = 0;
     this.playerGlow = 0;
 
@@ -169,6 +173,7 @@ export class FocusGameEngine {
 
     // Entidades e efeitos de velocidade
     this.zones = [];
+    this.lastZoneLaneIndex = null;
     this.zoneSpawnTimerMs = 350;
     this.activeSpecimen = null;
     this.specimenSpawnTimerMs = 1100;
@@ -231,6 +236,8 @@ export class FocusGameEngine {
 
   clearInputs() {
     this.pointerActive = false;
+    this.buttonHold.left = false;
+    this.buttonHold.right = false;
     this.buttonDir = 0;
     this.keys.left = false;
     this.keys.right = false;
@@ -238,15 +245,11 @@ export class FocusGameEngine {
 
   handleBossCaptured() {
     this.triggerBossCaptureFx();
-    this.pendingBossSwitchMs = 850;
+    this.pendingBossSwitchMs = this.switchesRemaining > 0 ? 850 : 0;
   }
 
   checkAndTriggerBossCapture() {
-    if (this.phase === 'mission' && this.adaptive.bossCharge >= 1) {
-      this.adaptive.bossCaptures += 1;
-      this.adaptive.bossCharge = 0;
-      this.adaptive.bossProximity = 0.25;
-      this.adaptive.bossLockOn = false;
+    if (this.phase === 'mission' && consumeBossCaptureIfReady(this.adaptive)) {
       this.handleBossCaptured();
       return true;
     }
@@ -254,16 +257,12 @@ export class FocusGameEngine {
   }
 
   advanceLevelAndSwitchTarget(reason = 'progress') {
-    if (reason === 'progress') {
-      if (this.switchesRemaining <= 0) return;
-      this.switchesRemaining -= 1;
-    } else if (reason === 'boss') {
-      // Troca pós-captura do Guardião não consome cota de marcos temporais (switchMilestones),
-      // mas só ocorre em fases que já habilitam troca de alvo para o perfil atual.
-      if ((this.stageConfig.ruleSwitches || 0) <= 0) return;
-    }
+    if (this.switchesRemaining <= 0) return;
     if (!this.transitionPhase('rule_switch')) return;
+    this.switchesRemaining -= 1;
     this.switchesDone += 1;
+    this.pendingBossSwitchMs = 0;
+    this.lastRuleSwitchAtMs = this.missionElapsedMs;
     this.targetIndex = (this.targetIndex + 1 + Math.floor(Math.random() * (SPECIMENS.length - 1))) % SPECIMENS.length;
     this.activeSpecimen = null;
     this.clearInputs();
@@ -352,6 +351,9 @@ export class FocusGameEngine {
 
   setPaused(paused) {
     const nextPaused = Boolean(paused);
+    if (!nextPaused && this.phase !== 'tutorial1' && this.phase !== 'mission') {
+      return;
+    }
     const now = performance.now();
     if (nextPaused && !this.paused) {
       this.pausedAt = now;
@@ -378,9 +380,18 @@ export class FocusGameEngine {
     this.tiltEnabled = Boolean(enabled);
   }
 
+  setButtonHold(side, active) {
+    if (side !== 'left' && side !== 'right') return;
+    this.buttonHold[side] = Boolean(active);
+    this.buttonDir = (this.buttonHold.right ? 1 : 0) - (this.buttonHold.left ? 1 : 0);
+    if (active) this.markUserActivity();
+  }
+
   setButtonDirection(dir) {
-    this.buttonDir = dir;
-    if (dir !== 0) this.markUserActivity();
+    this.buttonHold.left = dir < 0;
+    this.buttonHold.right = dir > 0;
+    this.buttonDir = dir < 0 ? -1 : dir > 0 ? 1 : 0;
+    if (this.buttonDir !== 0) this.markUserActivity();
   }
 
   continueFromOverlay() {
@@ -659,10 +670,15 @@ export class FocusGameEngine {
 
     // Movimento do jogador + inclinação lateral (banking ±14°) e follow-through do piloto
     this.animTime += dtSec;
-    const steerInput =
+    const rawSteerInput =
       (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0) + this.buttonDir;
+    const steerInput = Math.max(-1, Math.min(1, rawSteerInput));
     if (steerInput !== 0) {
-      this.targetPlayerX = Math.max(-0.82, Math.min(0.82, this.targetPlayerX + steerInput * dtSec * 1.65));
+      const lateralSpeed = 1.65 + Math.max(0, effSpeed - 0.6) * 0.95;
+      this.targetPlayerX = Math.max(
+        -0.82,
+        Math.min(0.82, this.targetPlayerX + steerInput * dtSec * lateralSpeed)
+      );
     }
     const lateralDelta = this.targetPlayerX - this.playerX;
     this.playerX += lateralDelta * Math.min(1, dtSec * 12);
@@ -729,7 +745,11 @@ export class FocusGameEngine {
     } else if (this.phase === 'mission') {
       this.missionElapsedMs += dtMs;
       this.autosaveAccMs += dtMs;
-      this.inactivityMs += dtMs;
+      if (this.pointerActive || steerInput !== 0) {
+        this.inactivityMs = 0;
+      } else {
+        this.inactivityMs += dtMs;
+      }
 
       if (this.onInactivityPause && this.inactivityMs >= this.inactivityThresholdMs) {
         this.inactivityMs = 0;
@@ -773,7 +793,8 @@ export class FocusGameEngine {
       if (
         this.switchMilestones.length > 0 &&
         this.switchesRemaining > 0 &&
-        this.missionElapsedMs >= this.missionDurationMs * this.switchMilestones[0]
+        this.missionElapsedMs >= this.missionDurationMs * this.switchMilestones[0] &&
+        this.missionElapsedMs - this.lastRuleSwitchAtMs >= 10000
       ) {
         this.switchMilestones.shift();
         this.advanceLevelAndSwitchTarget('progress');
@@ -790,9 +811,18 @@ export class FocusGameEngine {
     this.zoneSpawnTimerMs -= dtMs;
     if (this.zoneSpawnTimerMs <= 0) {
       const lanes = [-0.60, -0.22, 0.22, 0.60];
-      const lane = lanes[Math.floor(Math.random() * lanes.length)];
+      const nextSpawnMs = Math.max(540, Math.round(1500 / (0.65 + effSpeed * 0.9)));
+      let candidateIndices = [0, 1, 2, 3];
+      if (nextSpawnMs < 750 && this.lastZoneLaneIndex !== null) {
+        candidateIndices = candidateIndices.filter(
+          (idx) => Math.abs(idx - this.lastZoneLaneIndex) <= 2
+        );
+      }
+      const laneIdx = candidateIndices[Math.floor(Math.random() * candidateIndices.length)];
+      this.lastZoneLaneIndex = laneIdx;
+      const lane = lanes[laneIdx];
       this.zones.push({ lane, z: 0.04, checked: false, hit: false });
-      this.zoneSpawnTimerMs = Math.max(540, Math.round(1500 / (0.65 + effSpeed * 0.9)));
+      this.zoneSpawnTimerMs = nextSpawnMs;
     }
 
     for (let i = this.zones.length - 1; i >= 0; i -= 1) {

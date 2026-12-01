@@ -117,6 +117,23 @@ export function createMissionController({
       el.ruleSpecimens.appendChild(item);
     });
 
+    const overlayCard = el.overlayRule?.querySelector?.('.overlay-card');
+    if (overlayCard) {
+      let btnRuleFinish = overlayCard.querySelector('#btn-rule-finish-early');
+      if (!btnRuleFinish) {
+        btnRuleFinish = document.createElement('button');
+        btnRuleFinish.id = 'btn-rule-finish-early';
+        btnRuleFinish.type = 'button';
+        btnRuleFinish.className = 'btn btn--ghost';
+        btnRuleFinish.textContent = 'Encerrar missão agora';
+        btnRuleFinish.addEventListener('click', () => {
+          closeModal(el.overlayRule);
+          finishEarly();
+        });
+        overlayCard.appendChild(btnRuleFinish);
+      }
+    }
+
     openModal(el.overlayRule, el.btnRuleContinue);
   }
 
@@ -141,6 +158,7 @@ export function createMissionController({
 
   function finishEarly() {
     clearBreathTimer();
+    closeModal(el.overlayRule);
     closeModal(el.overlayPause);
     if (engine) engine.finishEarly();
   }

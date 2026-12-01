@@ -97,7 +97,7 @@ export function computeDPrime(hits, targetsShown, falseAlarms, distractorsShown)
   return Number.isFinite(dPrime) ? Math.round(dPrime * 100) / 100 : null;
 }
 
-export function createAdaptiveState(profile) {
+export function createAdaptiveState(profile, options = {}) {
   const minSpeed =
     typeof profile.minSpeed === 'number' && Number.isFinite(profile.minSpeed) && profile.minSpeed > 0
       ? profile.minSpeed
@@ -111,10 +111,19 @@ export function createAdaptiveState(profile) {
       ? profile.initialSpeed
       : minSpeed;
   const initialSpeed = Math.max(minSpeed, Math.min(maxSpeed, rawInitial));
+  const rawRef =
+    typeof options.referenceInitialSpeed === 'number'
+      ? options.referenceInitialSpeed
+      : profile.referenceInitialSpeed;
+  const referenceInitialSpeed =
+    typeof rawRef === 'number' && Number.isFinite(rawRef) && rawRef > 0
+      ? rawRef
+      : initialSpeed;
 
   return {
     profileId: profile.id,
     initialSpeed,
+    referenceInitialSpeed,
     speed: initialSpeed,
     minSpeed,
     maxSpeed,
@@ -200,9 +209,15 @@ export function recordEffectiveSpeedPeak(state) {
  */
 export function getPaceInfo(state) {
   const eff = getEffectiveSpeed(state);
+  const refSpeed =
+    typeof state.referenceInitialSpeed === 'number' &&
+    Number.isFinite(state.referenceInitialSpeed) &&
+    state.referenceInitialSpeed > 0
+      ? state.referenceInitialSpeed
+      : state.initialSpeed;
   const ratio =
-    typeof state.initialSpeed === 'number' && Number.isFinite(state.initialSpeed) && state.initialSpeed > 0
-      ? +(eff / state.initialSpeed).toFixed(1)
+    typeof refSpeed === 'number' && Number.isFinite(refSpeed) && refSpeed > 0
+      ? +(eff / refSpeed).toFixed(1)
       : 1.0;
   let stageLabel = 'Ritmo 1';
   if (state.bossLockOn) stageLabel = 'TURBO · Guardião';
@@ -242,6 +257,18 @@ function updateBossState(state) {
   state.bossLockOn = state.bossLockOn
     ? state.bossProximity >= 0.62
     : state.bossProximity >= 0.72;
+}
+
+/**
+ * Encapsula a conclusão da captura do Guardião quando bossCharge atinge 1.
+ */
+export function consumeBossCaptureIfReady(state) {
+  if (!state || state.bossCharge < 1) return false;
+  state.bossCaptures += 1;
+  state.bossCharge = 0;
+  state.bossProximity = 0.25; // Próximo Guardião surge à frente com ritmo elevado
+  updateBossState(state);
+  return true;
 }
 
 /**
@@ -373,14 +400,7 @@ export function recordStimulusOutcome(state, outcome, reactionTimeMs = null) {
   recordEffectiveSpeedPeak(state);
 
   // Verifica captura do Guardião (clímax de vitória!)
-  let bossCapturedNow = false;
-  if (state.bossCharge >= 1) {
-    state.bossCaptures += 1;
-    state.bossCharge = 0;
-    state.bossProximity = 0.25; // Próximo Guardião surge à frente com ritmo elevado
-    updateBossState(state);
-    bossCapturedNow = true;
-  }
+  const bossCapturedNow = consumeBossCaptureIfReady(state);
 
   return { state, bossCapturedNow };
 }
@@ -419,13 +439,24 @@ export function summarizeSession(state) {
   }
 
   const dPrime = computeDPrime(m.hits, m.targetsShown, m.falseAlarms, m.distractorsShown);
-  const peakSpeedRatio =
+  const hasValidInitial =
     typeof state.initialSpeed === 'number' &&
     Number.isFinite(state.initialSpeed) &&
-    state.initialSpeed > 0 &&
+    state.initialSpeed > 0;
+  const refSpeed =
+    typeof state.referenceInitialSpeed === 'number' &&
+    Number.isFinite(state.referenceInitialSpeed) &&
+    state.referenceInitialSpeed > 0
+      ? state.referenceInitialSpeed
+      : state.initialSpeed;
+  const peakSpeedRatio =
+    hasValidInitial &&
+    typeof refSpeed === 'number' &&
+    Number.isFinite(refSpeed) &&
+    refSpeed > 0 &&
     typeof m.peakSpeed === 'number' &&
     Number.isFinite(m.peakSpeed)
-      ? +(Math.max(m.peakSpeed, state.initialSpeed) / state.initialSpeed).toFixed(1)
+      ? +(Math.max(m.peakSpeed, state.initialSpeed) / refSpeed).toFixed(1)
       : null;
 
   return {

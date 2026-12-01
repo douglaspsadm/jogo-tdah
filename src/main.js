@@ -1138,19 +1138,27 @@ el.btnMuteToggle.addEventListener('click', () => {
 });
 
 // Controles táteis / mouse / leitor de tela / switch nos botões direcionais
+const holdPulseTimers = { left: null, right: null };
 function bindHoldButton(btn, dir) {
+  const side = dir < 0 ? 'left' : 'right';
   let lastPointerDownAt = 0;
-  let pulseTimer = null;
+  const clearPulse = () => {
+    if (holdPulseTimers[side]) {
+      clearTimeout(holdPulseTimers[side]);
+      holdPulseTimers[side] = null;
+    }
+  };
   const start = (e) => {
     e.preventDefault();
     lastPointerDownAt = performance.now();
-    if (pulseTimer) clearTimeout(pulseTimer);
+    clearPulse();
     const activeEngine = missionController.getEngine();
-    if (activeEngine) activeEngine.setButtonDirection(dir);
+    if (activeEngine) activeEngine.setButtonHold(side, true);
   };
   const stop = () => {
+    clearPulse();
     const activeEngine = missionController.getEngine();
-    if (activeEngine) activeEngine.setButtonDirection(0);
+    if (activeEngine) activeEngine.setButtonHold(side, false);
   };
   btn.addEventListener('pointerdown', start);
   btn.addEventListener('pointerup', stop);
@@ -1161,11 +1169,12 @@ function bindHoldButton(btn, dir) {
     if (performance.now() - lastPointerDownAt < 350) return;
     const activeEngine = missionController.getEngine();
     if (!activeEngine) return;
-    activeEngine.setButtonDirection(dir);
-    if (pulseTimer) clearTimeout(pulseTimer);
-    pulseTimer = setTimeout(() => {
+    clearPulse();
+    activeEngine.setButtonHold(side, true);
+    holdPulseTimers[side] = setTimeout(() => {
+      holdPulseTimers[side] = null;
       const current = missionController.getEngine();
-      if (current) current.setButtonDirection(0);
+      if (current) current.setButtonHold(side, false);
     }, 180);
   });
 }
@@ -1195,6 +1204,20 @@ window.addEventListener('keydown', (e) => {
     if (el.modalCrew && !el.modalCrew.hidden) {
       e.preventDefault();
       closeModal(el.modalCrew);
+      return;
+    }
+    if (screens.game.classList.contains('screen--active') && !el.overlayRule.hidden) {
+      e.preventDefault();
+      openConfirmModal({
+        title: 'Encerrar missão agora?',
+        message: 'Você pode parar no seu ritmo. Seu progresso anterior continua salvo localmente.',
+        confirmLabel: 'Encerrar missão',
+        cancelLabel: 'Voltar para a regra',
+      }).then((confirmed) => {
+        if (confirmed) {
+          missionController.finishEarly();
+        }
+      });
       return;
     }
   }
