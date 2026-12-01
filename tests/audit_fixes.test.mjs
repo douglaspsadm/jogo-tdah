@@ -25,7 +25,11 @@ import {
 } from '../src/engine/progress.js';
 import {
   getDefaultStore,
+  getLastStorageLoadStatus,
+  loadRegistry,
   recordCompletedSession,
+  recordCompletedSessionWithMeta,
+  recordMemorySession,
   saveRegistry,
 } from '../src/engine/storage.js';
 import { CRAFT_SKINS, getStageConfig, getUnlockedBiomeIds, STAGES_PER_WORLD } from '../src/engine/campaign.js';
@@ -247,4 +251,173 @@ test('Auditoria PWA/HTML/Fonte única: viewport permite zoom, manifest tem ícon
   assert.equal(STAGES_PER_WORLD, 5);
   assert.equal(CRAFT_SKINS.find((c) => c.id === 'comet')?.unlockedAtStage, 2);
   assert.deepEqual(getUnlockedBiomeIds(6), ['river', 'clouds', 'forest', 'nebula']);
+});
+
+test('Auditoria Bloco 1: loadRegistry coloca JSON corrompido em quarentena, recupera backup _bak e reporta status', () => {
+  const storeMap = new Map();
+  const mockStorage = {
+    getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+    setItem: (k, v) => {
+      storeMap.set(k, String(v));
+    },
+    removeItem: (k) => {
+      storeMap.delete(k);
+    },
+  };
+
+  const r1 = addCrewMember(createCrewRegistry(), { alias: 'Luna', ageId: 'kids' });
+  saveRegistry(r1.registry, mockStorage);
+  const r2 = addCrewMember(r1.registry, { alias: 'Theo', ageId: 'teens' });
+  // Segundo save grava a cópia íntegra anterior em trilha_do_foco_crew_v2_bak
+  saveRegistry(r2.registry, mockStorage);
+  assert.ok(storeMap.has('trilha_do_foco_crew_v2_bak'));
+
+  // Corrompe a chave principal
+  const corruptRaw = '{"activeId":"broken",';
+  storeMap.set('trilha_do_foco_crew_v2', corruptRaw);
+
+  const recovered = loadRegistry(mockStorage);
+  assert.equal(storeMap.get('trilha_do_foco_crew_v2_corrupt'), corruptRaw);
+  assert.equal(recovered.list.length, 1);
+  assert.equal(recovered.list[0].alias, 'Luna');
+  assert.deepEqual(getLastStorageLoadStatus(), {
+    status: 'recovered_from_backup',
+    hadCorruptData: true,
+  });
+
+  // Sem backup válido, retorna registro limpo mas mantém quarentena e sinaliza status corrupt
+  storeMap.delete('trilha_do_foco_crew_v2_bak');
+  const fallback = loadRegistry(mockStorage);
+  assert.equal(fallback.list.length, 0);
+  assert.equal(storeMap.get('trilha_do_foco_crew_v2_corrupt'), corruptRaw);
+  assert.deepEqual(getLastStorageLoadStatus(), {
+    status: 'corrupt',
+    hadCorruptData: true,
+  });
+});
+
+test('Auditoria Bloco 1: loadRegistry aplica schema estrito e limites em payload adulterado no localStorage', () => {
+  const sessions50 = Array.from({ length: 50 }, (_, i) => ({
+    id: `s_${i}`,
+    date: '2026-12-01',
+    durationSec: 60,
+    summary: { targetsShown: 10, hits: 12, distractorsShown: 5, correctRejections: 4, falseAlarms: 3, bossCaptures: 1 },
+  }));
+  const memory25 = Array.from({ length: 25 }, (_, i) => ({
+    id: `m_${i}`,
+    date: '2026-12-01',
+    level: 99,
+    roundsCompleted: 2,
+  }));
+
+  const tamperedList = [
+    'lixo-nao-objeto',
+    ...Array.from({ length: 8 }, (_, idx) => ({
+      id: `crew_${idx}`,
+      alias: `   Tripulante ${idx}   `,
+      avatar: '🦊',
+      data: {
+        ageId: idx === 0 ? 'adults' : 'invalido',
+        currentStage: -5,
+        interests: ['invalido'],
+        badges: ['A', 'A', 123, 'B'],
+        preferences: {
+          lowStim: true,
+          dailyLimitMin: 999,
+          maliciousKey: '<script>alert(1)</script>',
+        },
+        dailySeconds: {
+          '2026-12-01': 120.7,
+          invalido: 50,
+          '2026-12-02': -10,
+        },
+        totals: { sessions: 1, seconds: 10, bossCaptures: 0 },
+        sessions: idx === 0 ? sessions50 : [],
+        memoryHistory: idx === 0 ? memory25 : [],
+      },
+    })),
+  ];
+
+  const rawPayload = JSON.stringify({ activeId: 'crew_0', list: tamperedList });
+  const mockStorage = {
+    getItem: (k) => (k === 'trilha_do_foco_crew_v2' ? rawPayload : null),
+    setItem: () => {},
+  };
+
+  const reg = loadRegistry(mockStorage);
+  assert.deepEqual(getLastStorageLoadStatus(), { status: 'ok', hadCorruptData: false });
+  assert.equal(reg.list.length, 6);
+  assert.equal(reg.activeId, 'crew_0');
+
+  const first = reg.list[0];
+  assert.equal(first.alias, 'Tripulante 0');
+  assert.equal(first.data.currentStage, 1);
+  assert.deepEqual(first.data.interests, ['space', 'animals']);
+  assert.deepEqual(first.data.badges, ['A', 'B']);
+  assert.equal(first.data.preferences.lowStim, true);
+  assert.equal(first.data.preferences.dailyLimitMin, 60);
+  assert.equal(first.data.preferences.maliciousKey, undefined);
+  assert.equal(first.data.dailySeconds['2026-12-01'], 121);
+  assert.equal(first.data.dailySeconds.invalido, undefined);
+  assert.equal(first.data.dailySeconds['2026-12-02'], undefined);
+  assert.equal(first.data.sessions.length, 40);
+  assert.equal(first.data.sessions[0].summary.hits, 10);
+  assert.equal(first.data.sessions[0].summary.falseAlarms, 1);
+  assert.equal(first.data.memoryHistory.length, 20);
+  assert.equal(first.data.memoryHistory[0].level, 12);
+  assert.equal(first.data.totals.sessions, 40);
+  assert.equal(first.data.totals.seconds, 2400);
+  assert.equal(first.data.totals.bossCaptures, 40);
+});
+
+test('Auditoria Bloco 1: loadRegistry e saveRegistry tratam SecurityError sem lançar exceção', () => {
+  const makeSecurityError = () => {
+    const err = new Error('Storage blocked');
+    err.name = 'SecurityError';
+    return err;
+  };
+  const blockedStorage = {
+    getItem() {
+      throw makeSecurityError();
+    },
+    setItem() {
+      throw makeSecurityError();
+    },
+  };
+
+  const loaded = loadRegistry(blockedStorage);
+  assert.deepEqual(loaded, { activeId: null, list: [] });
+  assert.deepEqual(getLastStorageLoadStatus(), {
+    status: 'security_error',
+    hadCorruptData: false,
+  });
+
+  const saved = saveRegistry(loaded, blockedStorage);
+  assert.equal(saved.ok, false);
+  assert.equal(saved.error, 'security_error');
+});
+
+test('Auditoria Bloco 1: recordCompletedSessionWithMeta e recordMemorySession geram IDs seguros sem colisão', () => {
+  const store = getDefaultStore('adults');
+  const sessionIds = new Set();
+  for (let i = 0; i < 25; i += 1) {
+    const res = recordCompletedSessionWithMeta(store, {
+      durationSec: 120,
+      summary: { targetsShown: 8, distractorsShown: 4, bossCaptures: 0 },
+    });
+    assert.equal(res.recorded, true);
+    assert.equal(typeof res.sessionId, 'string');
+    assert.ok(res.sessionId.startsWith('ses_') && res.sessionId.length > 10);
+    sessionIds.add(res.sessionId);
+  }
+  assert.equal(sessionIds.size, 25);
+
+  const memIds = new Set();
+  for (let i = 0; i < 20; i += 1) {
+    const entry = recordMemorySession(store, { level: 3, roundsCompleted: 2 });
+    assert.equal(typeof entry.id, 'string');
+    assert.ok(entry.id.startsWith('mem_') && entry.id.length > 10);
+    memIds.add(entry.id);
+  }
+  assert.equal(memIds.size, 20);
 });

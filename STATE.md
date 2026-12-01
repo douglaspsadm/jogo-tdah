@@ -4,7 +4,7 @@
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (ativa e sincronizada; `main` protegida).
-- **Marco atual:** **Etapas 0 a 14 concluídas e validadas** em `feat/desenvolvimento` — todos os pontos do documento `passos` foram auditados, corrigidos, testados e documentados (incluindo pareceres formais `guardiao-padrao-ouro` `D-013` a `D-017`).
+- **Marco atual:** **Etapas 0 a 14 + Bloco 1 da auditoria técnica concluídos e validados** em `feat/desenvolvimento` (`[A-04]`, `[M-01]`, `[M-02]`, `[D-02]`, `[N-A02]`, `[N-A04]`).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v18` (100% dos arquivos de `src/` + ícones PWA em precache, fallback offline inclusive em 5xx + `ignoreSearch` + `./index.html` + `Response.error()` em SWR).
 - **Documentação sincronizada:** `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md` (`D-001`..`D-017`), `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`, `README.md`.
@@ -12,10 +12,10 @@
 
 ## Validações Executadas
 - `npm run lint`: **0 erros** (`eslint.config.mjs` rigoroso em `src/`, `sw.js`, `scripts/` e `tests/` com `no-undef`, `no-unused-vars`, `eqeqeq`, `no-unreachable`, `no-duplicate-imports`, `no-shadow`).
-- `npm test`: **87/87 testes passando** (zero falhas).
+- `npm test`: **93/93 testes passando** (zero falhas; inclui 6 novos testes do Bloco 1).
 - `npm run test:e2e`: `scripts/smoke-e2e.mjs` versionado para `1280×800`, `390×844` e `844×390` (pacote npm `playwright` não instalado nesta VM; saída limpa documentada em `docs/plano-de-validacao.md §18`).
 
-## Etapas Concluídas (0 a 14)
+## Etapas Concluídas (0 a 14 + Auditoria Bloco 1)
 - [x] **Etapas 0 a 10:** fundação científica, segurança/ciclo de vida, celebrações, campanha 4×5 + Constelações, 4 faixas etárias, Painel de Evolução, 4 biomas WebP, 4 Guardiões + retratos, personalização desacoplada e auditoria técnica inicial.
 - [x] **Etapa 11 — Correções de Bugs Técnicos (17 itens consolidados):**
   - `store.preferences` como fonte única em `startMission()` + `syncPreferencesToDom()` (`data-low-stim`, `audio.setMuted`, `dailyLimitMin` normalizado, recálculo de `totals` na importação).
@@ -34,7 +34,11 @@
   - `getStageConfig(stage, profileId)` com textos adaptados às 4 faixas e **zero jargão para `kids` (fases 1–25)** + `0` trocas de foco para `kids` no Mundo 1; todos os campos de perfil conectados (`enableRuleSwitch`, `showDPrime`, `guideName`, `welcomeTitle`, `copy.ruleSwitch`).
   - Insígnias (`store.badges`) visíveis na seção A do Painel de Evolução; critério anti-AFK (`didMeetStageCompletionCriteria`) + pausa gentil por inatividade (28s); celebração fiel a `bossCaptures`/`isReplay`/AFK; reset automático de `selectedBiomeId` na estreia de novos Mundos; desacoplamento entre `switchMilestones` e captura do Guardião; tutorial 6s em fases 2+/sessões 1 min e teto seguro de `spec.z`; `kids` sem oferta de 5 min (`300s`).
   - Pareceres `guardiao-padrao-ouro` (`D-013`..`D-017`) registrados e implementados: check-in de energia gentil opcional (`D-013`), histórico separado de Memória de Trabalho com backup (`D-014`), acervo curado `dailyTips` + check-in emocional 1 toque sem texto aberto para `< 18` (`D-015`), proporção Go/No-Go progressiva (`D-016`) e continuidade adaptativa conservadora `[1.0, 1.12]` (`D-017`).
+- [x] **Auditoria Técnica — Bloco 1 (`[A-04]`, `[M-01]`, `[M-02]`, `[D-02]`, `[N-A02]`, `[N-A04]`):**
+  - `src/engine/progress.js`: `safeJsonParse()` anti-*prototype pollution* (`__proto__`, `constructor`, `prototype`), `sanitizeDailySeconds()` com teto de 366 dias, invariantes relacionais em `sanitizeSessionRecord()` (preservando compatibilidade com denominadores `null` e anulando percentuais quando denominador numérico é `0`) e exportação dos sanitizadores reutilizáveis.
+  - `src/engine/storage.js`: quarentena de JSON corrompido (`trilha_do_foco_crew_v2_corrupt`), cópia de segurança (`trilha_do_foco_crew_v2_bak`), `getLastStorageLoadStatus()`, tratamento de `SecurityError` sem exceção, schema estrito na hidratação de `localStorage` e migração v1, e `generateLocalId()` via `crypto.randomUUID()` em sessões e Memória.
 
 ## Próximos Passos
-- Executar `npm run test:e2e` em ambiente com pacote `playwright` instalado para revalidar visualmente todas as novas interações (Etapas 11–14) nos 3 viewports (`1280×800`, `390×844`, `844×390`).
+- Executar o **Bloco 2** da auditoria técnica em `feat/desenvolvimento` (commits locais intermediários; `git push` e espelhamento no Google Drive adiados para o bloco final do ciclo).
+- Executar `npm run test:e2e` em ambiente com pacote `playwright` instalado para revalidar visualmente as interações nos 3 viewports (`1280×800`, `390×844`, `844×390`).
 - Quando o usuário autorizar explicitamente, integrar `feat/desenvolvimento` na `main` (`AGENTS.md §3.1`).

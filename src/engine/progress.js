@@ -343,33 +343,110 @@ function escapeXml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const DANGEROUS_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_MOOD_AFTER = new Set(['calm', 'good', 'tired']);
+
+export function safeJsonParse(rawText) {
+  return JSON.parse(rawText, (key, value) => {
+    if (DANGEROUS_JSON_KEYS.has(key)) return undefined;
+    return value;
+  });
+}
+
 function sanitizeNullableNumber(val, min = -Infinity, max = Infinity) {
   if (typeof val !== 'number' || !Number.isFinite(val)) return null;
   return Math.max(min, Math.min(max, val));
 }
 
-function sanitizeSessionRecord(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const sm = raw.summary && typeof raw.summary === 'object' ? raw.summary : {};
+function sanitizeNullableCount(val, max = 10000) {
+  const num = sanitizeNullableNumber(val, 0, max);
+  return num === null ? null : Math.floor(num);
+}
+
+export function sanitizeSessionRecord(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const sm = raw.summary && typeof raw.summary === 'object' && !Array.isArray(raw.summary) ? raw.summary : {};
   const reflection =
     typeof raw.reflection === 'string' && raw.reflection.trim()
       ? raw.reflection.trim().slice(0, 280)
       : undefined;
+  const moodAfter =
+    typeof raw.moodAfter === 'string' && VALID_MOOD_AFTER.has(raw.moodAfter)
+      ? raw.moodAfter
+      : undefined;
+
+  let navigationAccuracy = sanitizeNullableNumber(sm.navigationAccuracy, 0, 100);
+  let selectiveAttention = sanitizeNullableNumber(sm.selectiveAttention, 0, 100);
+  let impulseControl = sanitizeNullableNumber(sm.impulseControl, 0, 100);
+
+  let zonesHit = sanitizeNullableCount(sm.zonesHit);
+  const zonesTotal = sanitizeNullableCount(sm.zonesTotal);
+  let hits = sanitizeNullableCount(sm.hits);
+  let omissions = sanitizeNullableCount(sm.omissions);
+  const targetsShown = sanitizeNullableCount(sm.targetsShown);
+  let correctRejections = sanitizeNullableCount(sm.correctRejections);
+  const distractorsShown = sanitizeNullableCount(sm.distractorsShown);
+  let falseAlarms = sanitizeNullableCount(sm.falseAlarms);
+
+  if (targetsShown !== null) {
+    if (targetsShown === 0) {
+      hits = 0;
+      if (omissions !== null) omissions = 0;
+      selectiveAttention = null;
+    } else {
+      if (hits !== null) hits = Math.min(hits, targetsShown);
+      if (omissions !== null) {
+        const maxOmissions = hits !== null ? targetsShown - hits : targetsShown;
+        omissions = Math.min(omissions, maxOmissions);
+      }
+    }
+  }
+
+  if (distractorsShown !== null) {
+    if (distractorsShown === 0) {
+      correctRejections = 0;
+      falseAlarms = 0;
+      impulseControl = null;
+    } else {
+      if (correctRejections !== null) {
+        correctRejections = Math.min(correctRejections, distractorsShown);
+      }
+      if (falseAlarms !== null) {
+        const maxFalseAlarms =
+          correctRejections !== null ? distractorsShown - correctRejections : distractorsShown;
+        falseAlarms = Math.min(falseAlarms, maxFalseAlarms);
+      }
+    }
+  }
+
+  if (zonesTotal !== null) {
+    if (zonesTotal === 0) {
+      zonesHit = 0;
+      navigationAccuracy = null;
+    } else if (zonesHit !== null) {
+      zonesHit = Math.min(zonesHit, zonesTotal);
+    }
+  }
+
   return {
     id: typeof raw.id === 'string' ? raw.id.slice(0, 64) : undefined,
     date: typeof raw.date === 'string' ? raw.date.slice(0, 32) : '',
     biome: typeof raw.biome === 'string' ? raw.biome.slice(0, 60) : 'Trilha',
-    stage: typeof raw.stage === 'number' && Number.isFinite(raw.stage) ? Math.max(1, Math.floor(raw.stage)) : undefined,
+    stage:
+      typeof raw.stage === 'number' && Number.isFinite(raw.stage)
+        ? Math.max(1, Math.min(999, Math.floor(raw.stage)))
+        : undefined,
     durationSec:
       typeof raw.durationSec === 'number' && Number.isFinite(raw.durationSec)
         ? Math.max(0, Math.round(raw.durationSec))
         : 0,
     completedFully: typeof raw.completedFully === 'boolean' ? raw.completedFully : true,
     ...(reflection ? { reflection } : {}),
+    ...(moodAfter ? { moodAfter } : {}),
     summary: {
-      navigationAccuracy: sanitizeNullableNumber(sm.navigationAccuracy, 0, 100),
-      selectiveAttention: sanitizeNullableNumber(sm.selectiveAttention, 0, 100),
-      impulseControl: sanitizeNullableNumber(sm.impulseControl, 0, 100),
+      navigationAccuracy,
+      selectiveAttention,
+      impulseControl,
       avgReactionMs: sanitizeNullableNumber(sm.avgReactionMs, 0, 10000),
       rtVariabilityMs: sanitizeNullableNumber(sm.rtVariabilityMs, 0, 10000),
       dPrime: sanitizeNullableNumber(sm.dPrime, -5, 5),
@@ -378,27 +455,49 @@ function sanitizeSessionRecord(raw) {
         typeof sm.bossCaptures === 'number' && Number.isFinite(sm.bossCaptures)
           ? Math.max(0, Math.floor(sm.bossCaptures))
           : 0,
-      zonesHit: sanitizeNullableNumber(sm.zonesHit, 0, 10000),
-      zonesTotal: sanitizeNullableNumber(sm.zonesTotal, 0, 10000),
-      hits: sanitizeNullableNumber(sm.hits, 0, 10000),
-      targetsShown: sanitizeNullableNumber(sm.targetsShown, 0, 10000),
-      correctRejections: sanitizeNullableNumber(sm.correctRejections, 0, 10000),
-      distractorsShown: sanitizeNullableNumber(sm.distractorsShown, 0, 10000),
-      falseAlarms: sanitizeNullableNumber(sm.falseAlarms, 0, 10000),
+      zonesHit,
+      zonesTotal,
+      hits,
+      ...(omissions !== null ? { omissions } : {}),
+      targetsShown,
+      correctRejections,
+      distractorsShown,
+      falseAlarms,
     },
   };
 }
 
-const VALID_AGE_IDS = new Set(['kids', 'teens', 'teens_plus', 'adults']);
+export const VALID_AGE_IDS = new Set(['kids', 'teens', 'teens_plus', 'adults']);
 const VALID_BIOME_IDS = new Set(['river', 'clouds', 'forest', 'nebula']);
 const VALID_PILOT_IDS = new Set(['raposa', 'golfinho', 'coruja', 'none']);
 const VALID_DURATIONS = new Set([60, 180, 240, 300]);
 const VALID_CRAFT_IDS = new Set(CRAFT_SKINS.map((c) => c.id));
-const VALID_INTEREST_IDS = new Set(INTEREST_TOPICS.map((t) => t.id));
+export const VALID_INTEREST_IDS = new Set(INTEREST_TOPICS.map((t) => t.id));
 const ISO_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function sanitizePreferences(raw) {
-  if (!raw || typeof raw !== 'object') return {};
+export function sanitizeDailySeconds(raw, maxEntries = 366) {
+  const safeDailyMap = Object.create(null);
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    let count = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (
+        typeof k === 'string' &&
+        ISO_DATE_KEY_RE.test(k) &&
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        v >= 0
+      ) {
+        safeDailyMap[k] = Math.round(v);
+        count += 1;
+        if (count >= maxEntries) break;
+      }
+    }
+  }
+  return { ...safeDailyMap };
+}
+
+export function sanitizePreferences(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out = {};
   if (typeof raw.lowStim === 'boolean') out.lowStim = raw.lowStim;
   if (typeof raw.muted === 'boolean') out.muted = raw.muted;
@@ -432,11 +531,11 @@ function sanitizePreferences(raw) {
   return out;
 }
 
-function sanitizeMemoryHistory(raw) {
+export function sanitizeMemoryHistory(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const item of raw.slice(0, 20)) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const date = typeof item.date === 'string' && ISO_DATE_KEY_RE.test(item.date) ? item.date : '';
     const level =
       typeof item.level === 'number' && Number.isFinite(item.level)
@@ -456,7 +555,7 @@ function sanitizeMemoryHistory(raw) {
   return out;
 }
 
-function sanitizeStringArray(raw, maxItems = 50, maxLen = 64, allowedSet = null) {
+export function sanitizeStringArray(raw, maxItems = 50, maxLen = 64, allowedSet = null) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
   const out = [];
@@ -476,25 +575,11 @@ function sanitizeStringArray(raw, maxItems = 50, maxLen = 64, allowedSet = null)
  * Valida e sanitiza um objeto importado de backup JSON local.
  */
 export function parseBackupJson(rawText) {
-  const parsed = JSON.parse(rawText);
-  if (!parsed || typeof parsed !== 'object') {
+  const parsed = safeJsonParse(rawText);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Arquivo de backup inválido.');
   }
-  const safeDailyMap = Object.create(null);
-  if (parsed.dailySeconds && typeof parsed.dailySeconds === 'object') {
-    for (const [k, v] of Object.entries(parsed.dailySeconds)) {
-      if (
-        typeof k === 'string' &&
-        ISO_DATE_KEY_RE.test(k) &&
-        typeof v === 'number' &&
-        Number.isFinite(v) &&
-        v >= 0
-      ) {
-        safeDailyMap[k] = Math.round(v);
-      }
-    }
-  }
-  const safeDaily = { ...safeDailyMap };
+  const safeDaily = sanitizeDailySeconds(parsed.dailySeconds);
   const sessions = Array.isArray(parsed.sessions)
     ? parsed.sessions.slice(0, 40).map(sanitizeSessionRecord).filter(Boolean)
     : [];
@@ -507,7 +592,7 @@ export function parseBackupJson(rawText) {
       : null;
 
   let totals = null;
-  if (parsed.totals && typeof parsed.totals === 'object') {
+  if (parsed.totals && typeof parsed.totals === 'object' && !Array.isArray(parsed.totals)) {
     totals = {
       sessions: Math.max(0, Math.floor(Number(parsed.totals.sessions) || 0)),
       seconds: Math.max(0, Math.round(Number(parsed.totals.seconds) || 0)),

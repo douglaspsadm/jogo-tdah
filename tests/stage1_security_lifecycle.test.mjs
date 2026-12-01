@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createAdaptiveState, summarizeSession } from '../src/engine/adaptive.js';
-import { aggregateProgress, buildProgressSvg, parseBackupJson } from '../src/engine/progress.js';
+import {
+  aggregateProgress,
+  buildProgressSvg,
+  parseBackupJson,
+  sanitizeSessionRecord,
+} from '../src/engine/progress.js';
 import { AGE_PROFILES } from '../src/config/profiles.js';
 
 test('summarizeSession preserva null quando não há observações suficientes', () => {
@@ -78,4 +83,100 @@ test('parseBackupJson sanitiza sessões importadas e preserva null em métricas 
   assert.equal(parsed.sessions.length, 1);
   assert.equal(parsed.sessions[0].summary.selectiveAttention, null);
   assert.equal(parsed.sessions[0].summary.impulseControl, 100);
+});
+
+test('parseBackupJson bloqueia prototype pollution (__proto__, constructor, prototype) sem poluir Object.prototype', () => {
+  const maliciousRaw =
+    '{"__proto__":{"polluted":true},"constructor":{"prototype":{"hacked":true}},"prototype":{"x":1},' +
+    '"selectedAge":"adults","preferences":{"__proto__":{"pollutedPref":true},"lowStim":true},' +
+    '"dailySeconds":{"__proto__":999,"2026-12-01":120}}';
+
+  const parsed = parseBackupJson(maliciousRaw);
+  assert.equal(({}).polluted, undefined);
+  assert.equal(({}).hacked, undefined);
+  assert.equal(({}).pollutedPref, undefined);
+  assert.equal(Object.hasOwn(parsed, '__proto__'), false);
+  assert.equal(Object.hasOwn(parsed, 'constructor'), false);
+  assert.equal(Object.hasOwn(parsed, 'prototype'), false);
+  assert.equal(Object.hasOwn(parsed.preferences, '__proto__'), false);
+  assert.equal(Object.hasOwn(parsed.dailySeconds, '__proto__'), false);
+  assert.equal(parsed.preferences.lowStim, true);
+  assert.equal(parsed.dailySeconds['2026-12-01'], 120);
+});
+
+test('sanitizeSessionRecord e parseBackupJson aplicam invariantes relacionais e anulam percentuais com denominador zero', () => {
+  const clamped = sanitizeSessionRecord({
+    date: '2026-12-01',
+    durationSec: 180,
+    summary: {
+      hits: 15,
+      omissions: 4,
+      targetsShown: 10,
+      correctRejections: 6,
+      falseAlarms: 7,
+      distractorsShown: 8,
+      zonesHit: 12,
+      zonesTotal: 5,
+    },
+  });
+  assert.equal(clamped.summary.hits, 10);
+  assert.equal(clamped.summary.omissions, 0);
+  assert.equal(clamped.summary.correctRejections, 6);
+  assert.equal(clamped.summary.falseAlarms, 2);
+  assert.equal(clamped.summary.zonesHit, 5);
+
+  const partial = sanitizeSessionRecord({
+    date: '2026-12-01',
+    durationSec: 120,
+    summary: { hits: 7, omissions: 6, targetsShown: 10 },
+  });
+  assert.equal(partial.summary.hits, 7);
+  assert.equal(partial.summary.omissions, 3);
+
+  const zeroDenRaw = JSON.stringify({
+    sessions: [
+      {
+        date: '2026-12-01',
+        durationSec: 60,
+        summary: {
+          hits: 3,
+          omissions: 2,
+          targetsShown: 0,
+          selectiveAttention: 90,
+          correctRejections: 4,
+          falseAlarms: 1,
+          distractorsShown: 0,
+          impulseControl: 80,
+          zonesHit: 2,
+          zonesTotal: 0,
+          navigationAccuracy: 100,
+        },
+      },
+      {
+        date: '2026-12-01',
+        durationSec: 60,
+        summary: {
+          selectiveAttention: 85,
+          impulseControl: 120,
+        },
+      },
+    ],
+  });
+  const parsed = parseBackupJson(zeroDenRaw);
+  const zeroSummary = parsed.sessions[0].summary;
+  assert.equal(zeroSummary.hits, 0);
+  assert.equal(zeroSummary.omissions, 0);
+  assert.equal(zeroSummary.selectiveAttention, null);
+  assert.equal(zeroSummary.correctRejections, 0);
+  assert.equal(zeroSummary.falseAlarms, 0);
+  assert.equal(zeroSummary.impulseControl, null);
+  assert.equal(zeroSummary.zonesHit, 0);
+  assert.equal(zeroSummary.navigationAccuracy, null);
+
+  // Compatibilidade legada com denominadores null
+  const legacySummary = parsed.sessions[1].summary;
+  assert.equal(legacySummary.targetsShown, null);
+  assert.equal(legacySummary.distractorsShown, null);
+  assert.equal(legacySummary.selectiveAttention, 85);
+  assert.equal(legacySummary.impulseControl, 100);
 });

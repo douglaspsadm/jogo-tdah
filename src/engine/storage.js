@@ -1,9 +1,21 @@
 import {
+  MAX_CREW,
   addCrewMember,
   createCrewMemberData,
   createCrewRegistry,
   getActiveCrewMember,
+  sanitizeAlias,
 } from './crew.js';
+import {
+  VALID_AGE_IDS,
+  VALID_INTEREST_IDS,
+  safeJsonParse,
+  sanitizeDailySeconds,
+  sanitizeMemoryHistory,
+  sanitizePreferences,
+  sanitizeSessionRecord,
+  sanitizeStringArray,
+} from './progress.js';
 
 /**
  * Armazenamento 100% local (LGPD / ECA Digital: zero envio de dados pessoais à nuvem).
@@ -11,7 +23,33 @@ import {
  */
 
 const REGISTRY_KEY = 'trilha_do_foco_crew_v2';
+const REGISTRY_BACKUP_KEY = 'trilha_do_foco_crew_v2_bak';
+const REGISTRY_CORRUPT_KEY = 'trilha_do_foco_crew_v2_corrupt';
 const LEGACY_KEY = 'trilha_do_foco_state_v1';
+
+let lastStorageLoadStatus = { status: 'empty', hadCorruptData: false };
+let fallbackIdCounter = 0;
+
+export function getLastStorageLoadStatus() {
+  return { ...lastStorageLoadStatus };
+}
+
+function generateLocalId(prefix = 'id') {
+  try {
+    if (typeof globalThis.crypto?.randomUUID === 'function') {
+      return `${prefix}_${globalThis.crypto.randomUUID()}`;
+    }
+  } catch {
+    // fallback abaixo
+  }
+  fallbackIdCounter = (fallbackIdCounter + 1) % 1000000;
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${Date.now()}_${fallbackIdCounter}_${rand}`;
+}
+
+function isSecurityError(err) {
+  return Boolean(err && err.name === 'SecurityError');
+}
 
 function todayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -40,7 +78,7 @@ export function computeTotalsFromSessions(sessions = []) {
 
 function normalizeTotals(rawTotals, sessions = []) {
   const fallback = computeTotalsFromSessions(sessions);
-  if (!rawTotals || typeof rawTotals !== 'object') return fallback;
+  if (!rawTotals || typeof rawTotals !== 'object' || Array.isArray(rawTotals)) return fallback;
   return {
     sessions: Math.max(
       fallback.sessions,
@@ -57,109 +95,207 @@ function normalizeTotals(rawTotals, sessions = []) {
   };
 }
 
-export function loadRegistry(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
-  if (!storage) return createCrewRegistry();
+function sanitizeMemberData(rawData, fallbackAgeId = 'kids') {
+  const dataObj = rawData && typeof rawData === 'object' && !Array.isArray(rawData) ? rawData : {};
+  const rawAge = typeof dataObj.ageId === 'string' ? dataObj.ageId : fallbackAgeId;
+  const ageId = VALID_AGE_IDS.has(rawAge) ? rawAge : 'kids';
+  const defaults = createCrewMemberData(ageId);
+  // Perfis 'adults' anteriores à separação 15-17 / 18+ pedem confirmação voluntária sem migração automática
+  const ageConfirmed =
+    typeof dataObj.ageConfirmed === 'boolean' ? dataObj.ageConfirmed : ageId !== 'adults';
+  const currentStage =
+    typeof dataObj.currentStage === 'number' && Number.isFinite(dataObj.currentStage)
+      ? Math.max(1, Math.min(999, Math.floor(dataObj.currentStage)))
+      : 1;
+  const sessions = Array.isArray(dataObj.sessions)
+    ? dataObj.sessions.slice(0, 40).map(sanitizeSessionRecord).filter(Boolean)
+    : [];
+  const memoryHistory = sanitizeMemoryHistory(dataObj.memoryHistory);
+  const interests = sanitizeStringArray(dataObj.interests, 20, 32, VALID_INTEREST_IDS);
+
+  return {
+    ...defaults,
+    ageId,
+    ageConfirmed,
+    currentStage,
+    badges: sanitizeStringArray(dataObj.badges, 80, 64),
+    interests: interests.length > 0 ? interests : ['space', 'animals'],
+    seenCuriosities: sanitizeStringArray(dataObj.seenCuriosities, 200, 64),
+    memoryHistory,
+    preferences: {
+      ...defaults.preferences,
+      ...sanitizePreferences(dataObj.preferences),
+    },
+    totals: normalizeTotals(dataObj.totals, sessions),
+    dailySeconds: sanitizeDailySeconds(dataObj.dailySeconds),
+    sessions,
+  };
+}
+
+function hydrateRegistry(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.list)) {
+    return null;
+  }
+  const list = [];
+  for (const m of parsed.list) {
+    if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+    const id =
+      typeof m.id === 'string' && m.id.trim() ? m.id.trim().slice(0, 64) : generateLocalId('crew');
+    const avatar =
+      typeof m.avatar === 'string' && m.avatar.trim() ? m.avatar.trim().slice(0, 8) : '🦊';
+    list.push({
+      id,
+      alias: sanitizeAlias(m.alias),
+      avatar,
+      ...(typeof m.createdAt === 'string' ? { createdAt: m.createdAt.slice(0, 40) } : {}),
+      data: sanitizeMemberData(m.data),
+    });
+    if (list.length >= MAX_CREW) break;
+  }
+  const hasActive =
+    typeof parsed.activeId === 'string' && list.some((item) => item.id === parsed.activeId);
+  return {
+    activeId: hasActive ? parsed.activeId : (list[0] && list[0].id) || null,
+    list,
+  };
+}
+
+function tryParseRegistryRaw(rawText) {
   try {
-    const raw = storage.getItem(REGISTRY_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.list)) {
-        return {
-          activeId: parsed.activeId || (parsed.list[0] && parsed.list[0].id) || null,
-          list: parsed.list.map((m) => {
-            const rawAgeId = m.data?.ageId || 'kids';
-            // Perfis 'adults' anteriores à separação 15-17 / 18+ pedem confirmação voluntária sem migração automática
-            const ageConfirmed =
-              typeof m.data?.ageConfirmed === 'boolean'
-                ? m.data.ageConfirmed
-                : rawAgeId !== 'adults';
-            const sessions = Array.isArray(m.data?.sessions) ? m.data.sessions : [];
-            return {
-              ...m,
-              data: {
-                ...createCrewMemberData(rawAgeId),
-                ...(m.data || {}),
-                ageId: rawAgeId,
-                ageConfirmed,
-                currentStage: Math.max(1, Number(m.data?.currentStage) || 1),
-                badges: Array.isArray(m.data?.badges) ? m.data.badges : [],
-                interests:
-                  Array.isArray(m.data?.interests) && m.data.interests.length > 0
-                    ? m.data.interests
-                    : ['space', 'animals'],
-                seenCuriosities: Array.isArray(m.data?.seenCuriosities) ? m.data.seenCuriosities : [],
-                preferences: {
-                  ...createCrewMemberData(rawAgeId).preferences,
-                  ...(m.data?.preferences || {}),
-                },
-                totals: normalizeTotals(m.data?.totals, sessions),
-                dailySeconds: m.data?.dailySeconds || {},
-                sessions,
-              },
-            };
-          }),
-        };
+    const parsed = safeJsonParse(rawText);
+    return hydrateRegistry(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function quarantineCorruptRaw(storage, rawText) {
+  try {
+    storage.setItem(REGISTRY_CORRUPT_KEY, rawText);
+  } catch {
+    // Storage bloqueado ou sem cota para quarentena
+  }
+}
+
+export function loadRegistry(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage) {
+    lastStorageLoadStatus = { status: 'empty', hadCorruptData: false };
+    return createCrewRegistry();
+  }
+
+  let raw = null;
+  try {
+    raw = storage.getItem(REGISTRY_KEY);
+  } catch (err) {
+    lastStorageLoadStatus = {
+      status: isSecurityError(err) ? 'security_error' : 'corrupt',
+      hadCorruptData: !isSecurityError(err),
+    };
+    return createCrewRegistry();
+  }
+
+  if (raw) {
+    const hydrated = tryParseRegistryRaw(raw);
+    if (hydrated) {
+      lastStorageLoadStatus = { status: 'ok', hadCorruptData: false };
+      return hydrated;
+    }
+
+    quarantineCorruptRaw(storage, raw);
+    try {
+      const backupRaw = storage.getItem(REGISTRY_BACKUP_KEY);
+      if (backupRaw) {
+        const recovered = tryParseRegistryRaw(backupRaw);
+        if (recovered) {
+          lastStorageLoadStatus = { status: 'recovered_from_backup', hadCorruptData: true };
+          return recovered;
+        }
+      }
+    } catch (bakErr) {
+      if (isSecurityError(bakErr)) {
+        lastStorageLoadStatus = { status: 'security_error', hadCorruptData: true };
+        return createCrewRegistry();
       }
     }
 
-    // Migração suave de v1 (usuário único) para v2 (primeiro tripulante)
-    const legacyRaw = storage.getItem(LEGACY_KEY);
-    if (legacyRaw) {
-      const legacy = JSON.parse(legacyRaw);
-      const ageId = legacy?.selectedAge || 'kids';
-      const res = addCrewMember(createCrewRegistry(), {
-        alias: 'Tripulante 1',
-        avatar: '🦊',
-        ageId,
-      });
-      if (res.ok) {
-        const defaults = createCrewMemberData(ageId);
-        const legacySessions = Array.isArray(legacy?.sessions) ? legacy.sessions : [];
-        res.entry.data = {
-          ...defaults,
-          ...(legacy && typeof legacy === 'object' ? legacy : {}),
-          ageId,
-          ageConfirmed: ageId !== 'adults',
-          currentStage: Math.max(1, Number(legacy?.currentStage) || 1),
-          badges: Array.isArray(legacy?.badges) ? legacy.badges : defaults.badges,
-          interests:
-            Array.isArray(legacy?.interests) && legacy.interests.length > 0
-              ? legacy.interests
-              : defaults.interests,
-          seenCuriosities: Array.isArray(legacy?.seenCuriosities)
-            ? legacy.seenCuriosities
-            : defaults.seenCuriosities,
-          preferences: {
-            ...defaults.preferences,
-            ...(legacy?.preferences && typeof legacy.preferences === 'object' ? legacy.preferences : {}),
-          },
-          dailySeconds:
-            legacy?.dailySeconds && typeof legacy.dailySeconds === 'object'
-              ? legacy.dailySeconds
-              : defaults.dailySeconds,
-          sessions: legacySessions,
-          totals: normalizeTotals(legacy?.totals, legacySessions),
-        };
-        saveRegistry(res.registry, storage);
-        return res.registry;
-      }
-    }
-  } catch {
-    // Ignora storage corrompido e inicia limpo
+    lastStorageLoadStatus = { status: 'corrupt', hadCorruptData: true };
+    return createCrewRegistry();
   }
+
+  // Migração suave de v1 (usuário único) para v2 (primeiro tripulante)
+  let legacyRaw = null;
+  try {
+    legacyRaw = storage.getItem(LEGACY_KEY);
+  } catch (err) {
+    lastStorageLoadStatus = {
+      status: isSecurityError(err) ? 'security_error' : 'corrupt',
+      hadCorruptData: !isSecurityError(err),
+    };
+    return createCrewRegistry();
+  }
+
+  if (legacyRaw) {
+    try {
+      const legacy = safeJsonParse(legacyRaw);
+      if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+        const ageId =
+          typeof legacy.selectedAge === 'string' && VALID_AGE_IDS.has(legacy.selectedAge)
+            ? legacy.selectedAge
+            : 'kids';
+        const res = addCrewMember(createCrewRegistry(), {
+          alias: 'Tripulante 1',
+          avatar: '🦊',
+          ageId,
+        });
+        if (res.ok) {
+          res.entry.data = sanitizeMemberData(
+            {
+              ...legacy,
+              ageId,
+              ageConfirmed: ageId !== 'adults',
+            },
+            ageId
+          );
+          saveRegistry(res.registry, storage);
+          lastStorageLoadStatus = { status: 'ok', hadCorruptData: false };
+          return res.registry;
+        }
+      } else {
+        quarantineCorruptRaw(storage, legacyRaw);
+        lastStorageLoadStatus = { status: 'corrupt', hadCorruptData: true };
+        return createCrewRegistry();
+      }
+    } catch {
+      quarantineCorruptRaw(storage, legacyRaw);
+      lastStorageLoadStatus = { status: 'corrupt', hadCorruptData: true };
+      return createCrewRegistry();
+    }
+  }
+
+  lastStorageLoadStatus = { status: 'empty', hadCorruptData: false };
   return createCrewRegistry();
 }
 
 export function saveRegistry(registry, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage) return { ok: true };
   try {
+    if (typeof storage.getItem === 'function') {
+      const prevRaw = storage.getItem(REGISTRY_KEY);
+      if (prevRaw && tryParseRegistryRaw(prevRaw) !== null) {
+        storage.setItem(REGISTRY_BACKUP_KEY, prevRaw);
+      }
+    }
+  } catch {
+    // Falha ao atualizar backup não impede o salvamento principal
+  }
+  try {
     storage.setItem(REGISTRY_KEY, JSON.stringify(registry));
     return { ok: true };
   } catch (err) {
-    return {
-      ok: false,
-      error: err?.name === 'QuotaExceededError' ? 'quota_exceeded' : 'storage_error',
-    };
+    let error = 'storage_error';
+    if (err?.name === 'QuotaExceededError') error = 'quota_exceeded';
+    else if (err?.name === 'SecurityError') error = 'security_error';
+    return { ok: false, error };
   }
 }
 
@@ -203,7 +339,7 @@ export function recordCompletedSessionWithMeta(storeData, sessionData, date = ne
   storeData.totals.seconds += durationSec;
   storeData.totals.bossCaptures += bossCaptures;
 
-  const sessionId = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const sessionId = generateLocalId('ses');
   storeData.sessions.unshift({
     id: sessionId,
     date: todayKey(date),
@@ -292,7 +428,7 @@ export function recordMemorySession(storeData, { level = 3, roundsCompleted = 1 
   if (!storeData) return null;
   storeData.memoryHistory = Array.isArray(storeData.memoryHistory) ? storeData.memoryHistory : [];
   const entry = {
-    id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: generateLocalId('mem'),
     date: todayKey(date),
     level: Math.max(2, Math.min(12, Math.floor(Number(level) || 3))),
     roundsCompleted: Math.max(1, Math.floor(Number(roundsCompleted) || 1)),
