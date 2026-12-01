@@ -40,7 +40,10 @@ body {
   font-style: normal;
   font-size: 17px;
   line-height: 1.55;
-  overflow-x: hidden;
+}
+
+body {
+  overflow-x: clip;
 }
 
 em,
@@ -134,9 +137,13 @@ summary:focus-visible {
   display: flex;
 }
 
-#screen-age.screen--active,
-#screen-energy.screen--active {
+#screen-age.screen--active {
   min-height: 100dvh;
+  align-items: center;
+}
+
+#screen-energy.screen--active {
+  min-height: calc(100dvh - 58px);
   align-items: center;
 }
 
@@ -394,6 +401,9 @@ summary:focus-visible {
 .legal-details summary {
   cursor: pointer;
   font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 /* Tela de Energia (dedicada e limpa) */
@@ -654,6 +664,10 @@ summary:focus-visible {
 .btn--primary {
   background: var(--primary);
   color: var(--primary-ink);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 
 .btn--lg {
@@ -985,7 +999,7 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .overlay[hidden] {
@@ -995,6 +1009,8 @@ summary:focus-visible {
 .overlay-card {
   width: 100%;
   max-width: 480px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -1011,6 +1027,7 @@ summary:focus-visible {
 .specimen-row {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 14px;
   margin-bottom: 22px;
 }
@@ -1448,6 +1465,29 @@ body[data-age-profile='teens_plus'] {
     height: 78px;
     font-size: 0.8rem;
   }
+
+  .overlay-card {
+    padding: 14px 16px;
+  }
+
+  .overlay-text {
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+  }
+
+  .breath-widget {
+    margin: 10px 0;
+  }
+
+  .breath-circle {
+    width: 56px;
+    height: 56px;
+  }
+
+  .specimen-row {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
 }
 
 /* Etapa 5: Novo Painel de Evolução (Expedição vs. Sessões) + Reflexão Adulta */
@@ -1664,17 +1704,43 @@ body[data-age-profile='teens_plus'] {
   margin-top: 18px;
 }
 
-/* Redução global de movimento e estímulo quando data-low-stim='true' */
+/* Redução global de movimento e estímulo quando data-low-stim='true' ou prefers-reduced-motion */
 [data-low-stim='true'] .breath-circle,
-[data-low-stim='true'] .world-map-avatar {
+[data-low-stim='true'] .celebration-guardian img,
+[data-low-stim='true'] .world-map-avatar,
+[data-low-stim='true'] .progress-fill {
   animation: none !important;
   transition: none !important;
 }
 
 [data-low-stim='true'] .btn:hover,
 [data-low-stim='true'] .age-card:hover,
-[data-low-stim='true'] .map-node:hover {
+[data-low-stim='true'] .energy-btn:hover,
+[data-low-stim='true'] .map-node:hover,
+[data-low-stim='true'] .map-node--selected,
+[data-low-stim='true'] .memory-tile--lit {
   transform: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breath-circle,
+  .celebration-guardian img,
+  .world-map-avatar,
+  .progress-fill {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .btn:hover,
+  .age-card:hover,
+  .energy-btn:hover,
+  .map-node:hover,
+  .map-node--selected,
+  .memory-tile--lit {
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* Toast acessível não bloqueante (substitui window.alert) */

@@ -130,11 +130,21 @@ export function closeAccessibleModal(modalNode) {
     if (modalStack.length === 0 && typeof window !== 'undefined') {
       window.removeEventListener('keydown', handleFocusTrapKeyDown, true);
     }
-    if (removed.lastFocused && typeof removed.lastFocused.focus === 'function') {
+    if (
+      removed.lastFocused &&
+      typeof removed.lastFocused.focus === 'function' &&
+      removed.lastFocused.isConnected !== false &&
+      !(
+        typeof removed.lastFocused.closest === 'function' &&
+        removed.lastFocused.closest('[hidden], [inert]')
+      )
+    ) {
       removed.lastFocused.focus();
     }
   }
 }
+
+let confirmModalSeq = 0;
 
 /**
  * Diálogo de confirmação acessível (role="alertdialog", Focus Trap, Escape e restauração de foco),
@@ -148,12 +158,13 @@ export function openConfirmModal({
 } = {}) {
   if (typeof document === 'undefined') return Promise.resolve(false);
   return new Promise((resolve) => {
+    confirmModalSeq += 1;
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop modal-backdrop--confirm';
     backdrop.setAttribute('role', 'alertdialog');
     backdrop.setAttribute('aria-modal', 'true');
-    const titleId = `confirm-title-${Date.now()}`;
-    const descId = `confirm-desc-${Date.now()}`;
+    const titleId = `confirm-title-${confirmModalSeq}`;
+    const descId = `confirm-desc-${confirmModalSeq}`;
     backdrop.setAttribute('aria-labelledby', titleId);
     backdrop.setAttribute('aria-describedby', descId);
 
@@ -248,6 +259,7 @@ export function showToast(message, { type = 'status', durationMs = 5500 } = {}) 
   closeBtn.className = 'app-toast__close';
   closeBtn.setAttribute('aria-label', 'Fechar aviso');
   closeBtn.textContent = '✕';
+  closeBtn.hidden = modalStack.length > 0;
   closeBtn.addEventListener('click', () => {
     container.hidden = true;
     clearTimeout(toastTimer);
