@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 
 import { createStaticServer } from '../scripts/serve.mjs';
 
@@ -26,6 +28,10 @@ test('Etapa 13: scripts/serve.mjs bloqueia path traversal, aplica headers defens
     assert.ok(resHome.headers.get('content-type').includes('text/html'));
     assert.equal(resHome.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(resHome.headers.get('referrer-policy'), 'no-referrer');
+    const csp = resHome.headers.get('content-security-policy') || '';
+    assert.ok(csp.includes("default-src 'self'"), 'CSP deve conter default-src self');
+    assert.ok(csp.includes("object-src 'none'"), 'CSP deve bloquear object-src');
+    assert.ok(csp.includes("frame-ancestors 'none'"), 'CSP HTTP deve bloquear frame-ancestors');
 
     const resManifest = await fetch(`${base}/manifest.webmanifest`);
     assert.equal(resManifest.status, 200);
@@ -46,5 +52,37 @@ test('Etapa 13: scripts/serve.mjs bloqueia path traversal, aplica headers defens
     assert.equal(resMissing.status, 404);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Auditoria Bloco 8: index.html declara meta CSP estrita e zero origens externas, e sw.js v19 cobre 100% dos módulos .js de src/', () => {
+  const root = process.cwd();
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(
+    /http-equiv="Content-Security-Policy"/i.test(html),
+    'index.html deve declarar meta Content-Security-Policy'
+  );
+  assert.ok(
+    !/(?:src|href)\s*=\s*["']https?:\/\//i.test(html),
+    'index.html não pode referenciar URLs externas em src/href'
+  );
+
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(sw.includes("trilha-do-foco-v19"), 'sw.js deve estar na versão v19');
+
+  const walkJs = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkJs(full));
+      else if (entry.isFile() && entry.name.endsWith('.js')) {
+        out.push(`./${path.relative(root, full).replace(/\\/g, '/')}`);
+      }
+    }
+    return out;
+  };
+
+  for (const relJs of walkJs(path.join(root, 'src'))) {
+    assert.ok(sw.includes(`'${relJs}'`), `sw.js ASSETS deve incluir ${relJs} (anti-version-skew)`);
   }
 });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trilha-do-foco-v18';
+const CACHE_NAME = 'trilha-do-foco-v19';
 const ASSETS = [
   './',
   './index.html',
@@ -48,21 +48,30 @@ const ASSETS = [
   './src/assets/biomes/biome-nebula-bg.webp',
 ];
 
+// Precache atômico de todos os ES Modules e assets antes de promover a nova versão (anti-version-skew)
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
+
+function isCacheableResponse(resp) {
+  return Boolean(resp && resp.ok && resp.type === 'basic');
+}
 
 function matchCachedDoc(request) {
   return caches.match(request, { ignoreSearch: true }).then((cached) => {
@@ -91,7 +100,7 @@ self.addEventListener('fetch', (event) => {
           if (resp && resp.status >= 500) {
             return matchCachedDoc(event.request);
           }
-          if (resp && resp.ok) {
+          if (isCacheableResponse(resp)) {
             const clone = resp.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
@@ -107,7 +116,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       const net = fetch(event.request)
         .then((resp) => {
-          if (resp && resp.ok) {
+          if (isCacheableResponse(resp)) {
             const clone = resp.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
