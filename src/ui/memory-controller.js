@@ -18,9 +18,16 @@ export function createMemoryController({
   let memoryLocked = true;
   let memoryRunToken = 0;
   const memoryTiles = new Map();
+  const tapHighlightTimers = new Set();
+
+  function clearTapHighlightTimers() {
+    tapHighlightTimers.forEach((timerId) => clearTimeout(timerId));
+    tapHighlightTimers.clear();
+  }
 
   function cancelMemorySequence() {
     memoryRunToken += 1;
+    clearTapHighlightTimers();
     memoryTiles.forEach((btn) => btn.classList.remove('memory-tile--lit'));
   }
 
@@ -36,7 +43,11 @@ export function createMemoryController({
     const tile = memoryTiles.get(specimenId);
     if (tile) {
       tile.classList.add('memory-tile--lit');
-      setTimeout(() => tile.classList.remove('memory-tile--lit'), 220);
+      const timerId = setTimeout(() => {
+        tapHighlightTimers.delete(timerId);
+        tile.classList.remove('memory-tile--lit');
+      }, 220);
+      tapHighlightTimers.add(timerId);
     }
 
     const res = submitMemoryChoice(memoryState, specimenId);
@@ -108,6 +119,8 @@ export function createMemoryController({
 
   async function playMemorySequence() {
     if (!memoryState) return;
+    clearTapHighlightTimers();
+    memoryTiles.forEach((btn) => btn.classList.remove('memory-tile--lit'));
     const runToken = ++memoryRunToken;
     setMemoryTilesEnabled(false);
     el.btnMemoryPlay.disabled = true;

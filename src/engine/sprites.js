@@ -348,6 +348,48 @@ export function prewarmBiomeGrayscale(biomeId) {
 }
 
 /**
+ * Pré-aquece fora do loop de 60fps o fundo grayscale do bioma, casco/chama da nave ativa,
+ * chama de sintonia (lock-on) e sprite do Guardião do mundo, evitando spikes de getImageData.
+ */
+export function prewarmMissionSprites({ biomeId, craftSkin, bossConfig } = {}) {
+  if (typeof document === 'undefined') return;
+  const tasks = [];
+  if (biomeId) {
+    tasks.push(() => getBiomeBackgroundGrayscaleDrawable(biomeId));
+  }
+  if (craftSkin && typeof craftSkin === 'object') {
+    const skinTag = craftSkin.id || 'classic';
+    if (craftSkin.hullFilter && craftSkin.hullFilter !== 'none') {
+      tasks.push(() => getSpriteDrawable('nave-casco', craftSkin.hullFilter, skinTag));
+    }
+    if (craftSkin.flameFilter && craftSkin.flameFilter !== 'none') {
+      tasks.push(() => getSpriteDrawable('nave-fogo', craftSkin.flameFilter, skinTag));
+    }
+  }
+  tasks.push(() =>
+    getSpriteDrawable('nave-fogo', 'hue-rotate(-25deg) saturate(1.6) brightness(1.28)', 'lockon')
+  );
+  if (bossConfig && bossConfig.key && bossConfig.filter && bossConfig.filter !== 'none') {
+    tasks.push(() =>
+      getSpriteDrawable(bossConfig.key, bossConfig.filter, bossConfig.tintKey || 'base')
+    );
+  }
+  if (tasks.length === 0) return;
+
+  const schedule = (fn, delayMs) => {
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(fn, { timeout: 600 });
+    } else {
+      setTimeout(fn, delayMs);
+    }
+  };
+
+  tasks.forEach((task, idx) => {
+    schedule(task, 40 + idx * 25);
+  });
+}
+
+/**
  * Retorna a imagem ou canvas offscreen cacheado para o sprite + variação de cor.
  * Usa transformação por pixel em offscreen (compatível com Safari 18+ e iOS sem ctx.filter).
  * Retorna `null` se ainda não carregou ou se não houver DOM.

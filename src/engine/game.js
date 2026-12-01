@@ -18,7 +18,7 @@ import {
   getBossSpriteConfig,
   getPilotSpriteKey,
   preloadSprites,
-  prewarmBiomeGrayscale,
+  prewarmMissionSprites,
 } from './sprites.js';
 import { drawSpecimenShape, renderFrame } from './game-renderer.js';
 
@@ -282,7 +282,13 @@ export class FocusGameEngine {
     if (this.running || this.completed) return;
     this.running = true;
     this.pausedAt = null;
-    preloadSprites().then(() => prewarmBiomeGrayscale(this.biome.id));
+    preloadSprites().then(() =>
+      prewarmMissionSprites({
+        biomeId: this.biome.id,
+        craftSkin: this.craftSkin,
+        bossConfig: this.bossConfig,
+      })
+    );
     this.handleResize();
     if (!this.listenersBound) {
       this.handleOrientationChange = () => {
