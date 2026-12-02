@@ -143,8 +143,8 @@ test('Direção de Áudio: som contínuo da nave opera fora da faixa vocal (<260
   assert.equal(bufferSources[0].loop, true);
   assert.equal(filters.length, 1);
   assert.equal(filters[0].type, 'lowpass');
-  assert.ok(oscs[0].freqValues[0] < 120, 'Motor da nave deve ficar abaixo de 120 Hz');
-  assert.ok(filters[0].freqValues[0] <= 250, 'Filtro dos propulsores deve ficar fora da faixa vocal (<=250 Hz)');
+  assert.ok(oscs[0].freqValues[0] < 160, 'Motor da nave deve ficar na faixa grave (< 160 Hz)');
+  assert.ok(filters[0].freqValues[0] <= 300, 'Filtro dos propulsores deve ficar abaixo da faixa principal da voz (<= 300 Hz)');
 
   // Modulação contínua não aloca novos osciladores
   g.lastAmbienceUpdateAt = 0;
@@ -152,8 +152,8 @@ test('Direção de Áudio: som contínuo da nave opera fora da faixa vocal (<260
   assert.equal(oscs.length, 1, 'updateShipAmbience não deve alocar novos nós por frame');
   assert.ok(oscs[0].freqValues.length >= 2, 'Frequência do motor deve modular com velocidade/movimento');
   assert.ok(
-    filters[0].freqValues.every((f) => f <= 250),
-    'Corte do filtro passa-baixa deve permanecer <= 250 Hz mesmo em alta velocidade'
+    filters[0].freqValues.every((f) => f <= 300),
+    'Corte do filtro passa-baixa deve permanecer <= 300 Hz mesmo em alta velocidade'
   );
 
   // Modo baixo estímulo desliga imediatamente o ambiente da nave

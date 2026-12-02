@@ -32,6 +32,7 @@ export class GentleAudio {
 
     // Estado do grafo persistente da nave (zero alocação por frame)
     this.ambience = null;
+    this.ambienceWanted = false;
     this.ambienceWorld = 1;
     this.lastAmbienceUpdateAt = 0;
 
@@ -42,6 +43,29 @@ export class GentleAudio {
     // Cooldown de vibração tátil para evitar saturação sensorial
     this.lastHapticAt = 0;
     this.hapticCooldownMs = 120;
+  }
+
+  unlockFromGesture() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state === 'closed') return;
+    const onReady = () => {
+      if (this.ambienceWanted && !this.ambience && !this.muted && this.ambientEnabled && !this.lowStim) {
+        this.startShipAmbience({ worldNumber: this.ambienceWorld });
+      }
+    };
+    if (ctx.state === 'running') {
+      onReady();
+    } else if (typeof ctx.resume === 'function') {
+      try {
+        const res = ctx.resume();
+        if (res && typeof res.then === 'function') {
+          res.then(onReady).catch(() => {});
+        }
+      } catch {
+        // Ignora rejeição de autoplay
+      }
+    }
   }
 
   configureAudioSession() {
@@ -260,22 +284,42 @@ export class GentleAudio {
 
   /**
    * 1. CAMADA AMBIENTE — Som contínuo suave da nave/propulsores.
-   * Recorte espectral grave (lowpass <= 240 Hz + sub-oscilador 68-88 Hz) para não
-   * mascarar a voz humana (300 Hz - 3,4 kHz) de audiobooks/podcasts ou TTS local.
+   * Recorte espectral grave-médio baixo (motor 108-142 Hz + lowpass <= 295 Hz) para ser
+   * claramente audível em alto-falantes de celular e fones sem mascarar a voz de audiobooks.
    */
   startShipAmbience({ worldNumber = 1 } = {}) {
     this.ambienceWorld = Math.max(1, Math.floor(Number(worldNumber) || 1));
+    this.ambienceWanted = true;
     if (this.muted || !this.ambientEnabled || this.lowStim) {
-      this.stopShipAmbience();
+      this.stopShipAmbience({ keepWanted: true });
       return false;
     }
     if (this.ambience && this.ambience.ctx === this.ctx) {
       return true;
     }
-    this.stopShipAmbience();
+    this.stopShipAmbience({ keepWanted: true });
 
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return false;
+    if (!ctx || ctx.state === 'closed') return false;
+    if (ctx.state !== 'running') {
+      if (typeof ctx.resume === 'function') {
+        try {
+          const res = ctx.resume();
+          if (res && typeof res.then === 'function') {
+            res
+              .then(() => {
+                if (this.ambienceWanted && !this.ambience && !this.muted && this.ambientEnabled && !this.lowStim && ctx.state === 'running') {
+                  this.startShipAmbience({ worldNumber: this.ambienceWorld });
+                }
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Aguarda próximo gesto do usuário
+        }
+      }
+      return false;
+    }
     const master = this.ensureMasterGain(ctx);
     if (!master) return false;
 
@@ -294,27 +338,27 @@ export class GentleAudio {
       const ambienceGain = ctx.createGain();
       ambienceGain.gain.setValueAtTime(0.0001, now);
       if (typeof ambienceGain.gain.setTargetAtTime === 'function') {
-        ambienceGain.gain.setTargetAtTime(1, now, 0.25);
+        ambienceGain.gain.setTargetAtTime(1, now, 0.22);
       } else {
         ambienceGain.gain.setValueAtTime(1, now);
       }
       ambienceGain.connect(master);
       nodes.ambienceGain = ambienceGain;
 
-      // Sub-oscilador suave do motor (68-86 Hz — sensação de nave ligada sem invadir voz)
-      const baseMotorHz = 68 + ((this.ambienceWorld - 1) % 4) * 4;
+      // Motor suave da nave (108-120 Hz base — quente e audível no celular sem invadir voz)
+      const baseMotorHz = 108 + ((this.ambienceWorld - 1) % 4) * 5;
       const motorOsc = ctx.createOscillator();
       const motorGain = ctx.createGain();
-      motorOsc.type = 'sine';
+      motorOsc.type = 'triangle';
       motorOsc.frequency.setValueAtTime(baseMotorHz, now);
-      motorGain.gain.setValueAtTime(0.018, now);
+      motorGain.gain.setValueAtTime(0.044, now);
       motorOsc.connect(motorGain);
       motorGain.connect(ambienceGain);
       motorOsc.start(now);
       nodes.motorOsc = motorOsc;
       nodes.motorGain = motorGain;
 
-      // Ruído marrom suave filtrado em passa-baixa para propulsores/cabine
+      // Ruído marrom suave filtrado em passa-baixa para propulsores/cabine espacial
       if (
         typeof ctx.createBuffer === 'function' &&
         typeof ctx.createBufferSource === 'function' &&
@@ -327,8 +371,8 @@ export class GentleAudio {
         let lastOut = 0;
         for (let i = 0; i < length; i += 1) {
           const white = Math.random() * 2 - 1;
-          lastOut = (lastOut + 0.02 * white) / 1.02;
-          channel[i] = lastOut * 2.2;
+          lastOut = (lastOut + 0.028 * white) / 1.028;
+          channel[i] = lastOut * 2.8;
         }
         const noiseSource = ctx.createBufferSource();
         noiseSource.buffer = buffer;
@@ -336,11 +380,11 @@ export class GentleAudio {
 
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(175, now);
-        if (filter.Q?.setValueAtTime) filter.Q.setValueAtTime(0.7, now);
+        filter.frequency.setValueAtTime(225, now);
+        if (filter.Q?.setValueAtTime) filter.Q.setValueAtTime(1.0, now);
 
         const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.032, now);
+        noiseGain.gain.setValueAtTime(0.085, now);
 
         noiseSource.connect(filter);
         filter.connect(noiseGain);
@@ -356,16 +400,17 @@ export class GentleAudio {
       this.lastAmbienceUpdateAt = 0;
       return true;
     } catch {
-      this.stopShipAmbience();
+      this.stopShipAmbience({ keepWanted: true });
       return false;
     }
   }
 
   updateShipAmbience({ speedRatio = 1, steerDelta = 0, bossLockOn = false, active = true } = {}) {
     if (!active || this.muted || !this.ambientEnabled || this.lowStim) {
-      if (this.ambience) this.stopShipAmbience();
+      if (this.ambience) this.stopShipAmbience({ keepWanted: active });
       return;
     }
+    this.ambienceWanted = true;
     if (!this.ambience) {
       // Tenta iniciar de forma preguiçosa se o AudioContext acabou de ficar running após gesto do usuário
       if (this.ctx && this.ctx.state === 'running') {
@@ -383,12 +428,12 @@ export class GentleAudio {
 
     const clampedSpeed = Math.max(0.6, Math.min(2.2, Number(speedRatio) || 1));
     const steerMag = Math.min(1, Math.abs(Number(steerDelta) || 0) * 3.2);
-    const baseMotorHz = 68 + ((this.ambienceWorld - 1) % 4) * 4;
-    const targetMotorHz = baseMotorHz + (clampedSpeed - 0.8) * 10 + steerMag * 9 + (bossLockOn ? 5 : 0);
-    const targetMotorGain = Math.min(0.028, 0.015 + (clampedSpeed - 0.7) * 0.006 + steerMag * 0.005);
+    const baseMotorHz = 108 + ((this.ambienceWorld - 1) % 4) * 5;
+    const targetMotorHz = baseMotorHz + (clampedSpeed - 0.8) * 14 + steerMag * 14 + (bossLockOn ? 8 : 0);
+    const targetMotorGain = Math.min(0.068, 0.04 + (clampedSpeed - 0.7) * 0.014 + steerMag * 0.012);
 
-    const targetCutoff = Math.min(250, 155 + (clampedSpeed - 0.8) * 42 + steerMag * 35);
-    const targetNoiseGain = Math.min(0.048, 0.026 + (clampedSpeed - 0.7) * 0.01 + steerMag * 0.008);
+    const targetCutoff = Math.min(295, 210 + (clampedSpeed - 0.8) * 48 + steerMag * 40);
+    const targetNoiseGain = Math.min(0.125, 0.078 + (clampedSpeed - 0.7) * 0.022 + steerMag * 0.018);
 
     try {
       if (this.ambience.motorOsc?.frequency) {
@@ -424,7 +469,10 @@ export class GentleAudio {
     }
   }
 
-  stopShipAmbience() {
+  stopShipAmbience({ keepWanted = false } = {}) {
+    if (!keepWanted) {
+      this.ambienceWanted = false;
+    }
     if (!this.ambience) return;
     const amb = this.ambience;
     this.ambience = null;

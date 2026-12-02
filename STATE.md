@@ -6,7 +6,7 @@
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (`main` protegida; commits locais ainda não publicados via `push`).
 - **Status do Selo:** **⚠️ APROVADA COM GUARDRAILS** — todas as correções técnicas **P0, P1, P2**, toolchain reproduzível, sincronização documental e **Direção de Áudio (Paisagem Sonora da Nave + Haptics + Hierarquia compatível com Audiobook)** foram implementadas e validadas em `feat/desenvolvimento`, porém o selo **"Padrão Ouro validado"** permanece pendente da validação manual em hardware físico (leitor de tela, zoom 200%, reduced motion, inclinação real, áudio com audiobook, uso offline real e benchmark de 60 fps em Android de entrada).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
-- **Service Worker:** `sw.js` em `trilha-do-foco-v23` (precache atômico de 100% de `src/` incluindo `src/engine/ids.js`, `event.waitUntil()` síncrono no caminho *stale-while-revalidate*, `cache.put()` aguardado em `respondWith()` no caminho *network-first*, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx).
+- **Service Worker:** `sw.js` em `trilha-do-foco-v24` (precache atômico de 100% de `src/` incluindo `src/engine/ids.js`, `event.waitUntil()` síncrono no caminho *stale-while-revalidate*, `cache.put()` aguardado em `respondWith()` no caminho *network-first*, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx).
 - **Documentação sincronizada:** `README.md`, `AGENTS.md`, `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 
 ## Validações Executadas

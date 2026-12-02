@@ -414,14 +414,20 @@ export class FocusGameEngine {
     if (side !== 'left' && side !== 'right') return;
     this.buttonHold[side] = Boolean(active);
     this.buttonDir = (this.buttonHold.right ? 1 : 0) - (this.buttonHold.left ? 1 : 0);
-    if (active) this.markUserActivity();
+    if (active) {
+      this.markUserActivity();
+      this.audio.unlockFromGesture?.();
+    }
   }
 
   setButtonDirection(dir) {
     this.buttonHold.left = dir < 0;
     this.buttonHold.right = dir > 0;
     this.buttonDir = dir < 0 ? -1 : dir > 0 ? 1 : 0;
-    if (this.buttonDir !== 0) this.markUserActivity();
+    if (this.buttonDir !== 0) {
+      this.markUserActivity();
+      this.audio.unlockFromGesture?.();
+    }
   }
 
   continueFromOverlay() {
@@ -480,6 +486,7 @@ export class FocusGameEngine {
   handleKeyDown(e) {
     if (this.paused) return;
     this.markUserActivity();
+    this.audio.unlockFromGesture?.();
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp') {
@@ -531,6 +538,7 @@ export class FocusGameEngine {
   handlePointerDown(e) {
     if (this.paused) return;
     this.markUserActivity();
+    this.audio.unlockFromGesture?.();
     this.pointerActive = true;
     this.updatePointerX(e);
   }
