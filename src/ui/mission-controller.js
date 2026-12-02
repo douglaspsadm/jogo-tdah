@@ -386,6 +386,12 @@ export function createMissionController({
       gentleOverride?.lowStim || getSessionLowStimOverride() || appState.store.preferences.lowStim
     );
 
+    audio.setPreferences?.({
+      ambientEnabled: appState.store.preferences.ambientSound !== false,
+      sfxEnabled: appState.store.preferences.sfxEnabled !== false,
+      hapticsEnabled: appState.store.preferences.hapticsEnabled !== false,
+      lowStim: effectiveLowStim,
+    });
     audio.setMuted(Boolean(appState.store.preferences.muted));
     el.btnLowStimToggle.setAttribute('aria-pressed', String(effectiveLowStim));
     syncMuteButtonElement(el.btnMuteToggle, appState.store.preferences.muted);
@@ -486,6 +492,7 @@ export function createMissionController({
           // Restaura bioma original ao estrear um novo Mundo pela primeira vez (não sequestrar estreia)
           if (nextWorld > prevWorld) {
             restoreOriginalBiome(appState.store);
+            audio.playWorldTransition?.(nextWorld);
           }
           if (unlockedItem.type === 'badge' && !appState.store.badges.includes(unlockedItem.label)) {
             appState.store.badges.push(unlockedItem.label);

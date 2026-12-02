@@ -1,18 +1,23 @@
 # STATE.md — Jogo TDAH
 
-Última atualização: 2026-12-01
+Última atualização: 2026-12-02
 
 ## Estado Atual
 - **Branch de desenvolvimento:** `feat/desenvolvimento` (`main` protegida; commits locais ainda não publicados via `push`).
-- **Status do Selo:** **⚠️ APROVADA COM GUARDRAILS** — todas as correções técnicas **P0, P1, P2**, toolchain reproduzível e sincronização documental foram implementadas e validadas em `feat/desenvolvimento`, porém o selo **"Padrão Ouro validado"** permanece pendente da validação manual em hardware físico (leitor de tela, zoom 200%, reduced motion, inclinação real, áudio, uso offline real e benchmark de 60 fps em Android de entrada).
+- **Status do Selo:** **⚠️ APROVADA COM GUARDRAILS** — todas as correções técnicas **P0, P1, P2**, toolchain reproduzível, sincronização documental e **Direção de Áudio (Paisagem Sonora da Nave + Haptics + Hierarquia compatível com Audiobook)** foram implementadas e validadas em `feat/desenvolvimento`, porém o selo **"Padrão Ouro validado"** permanece pendente da validação manual em hardware físico (leitor de tela, zoom 200%, reduced motion, inclinação real, áudio com audiobook, uso offline real e benchmark de 60 fps em Android de entrada).
 - **Repositório:** `douglaspsadm/jogo-tdah` (público — *Todos os direitos reservados*, consulte `LICENSE`).
 - **Service Worker:** `sw.js` em `trilha-do-foco-v23` (precache atômico de 100% de `src/` incluindo `src/engine/ids.js`, `event.waitUntil()` síncrono no caminho *stale-while-revalidate*, `cache.put()` aguardado em `respondWith()` no caminho *network-first*, `isCacheableResponse` bloqueando 4xx/5xx/opacas, fallback offline inclusive em 5xx).
 - **Documentação sincronizada:** `README.md`, `AGENTS.md`, `docs/GDD-trilha-do-foco.md`, `docs/decisoes-de-design.md`, `docs/guia-de-assets-visuais.md`, `docs/plano-de-validacao.md`, `docs/analise-pesquisas-e-jogo.md`, `docs/pesquisas/01..05`.
 
-## Validações Executadas (`npm run validate`)
+## Validações Executadas
 - `npm run lint`: **0 erros** (`eslint` versionado em `devDependencies` em `src/`, `sw.js`, `scripts/` e `tests/`).
-- `npm run test:unit`: **165/165 testes passando** em 29 arquivos (`node --test`).
-- `npm run test:e2e`: **0 erros** no Playwright Chromium real (`1280×800`, `390×844`, `844×390` + cenários C-01 exclusão após reload, M-03 `--primary-hover` nos 4 temas, M-04 diálogo gentil de meta diária e M-08 semântica do HUD), com falha estrita caso `playwright` não esteja instalado.
+- `npm run test:unit` (`npm test`): **169/169 testes passando** em 30 arquivos (`node --test`), incluindo `tests/audio_direction.test.mjs`.
+- `npm run test:e2e`: requer Playwright instalado no ambiente (`npm ci && npx playwright install chromium`).
+
+## Direção de Áudio — Paisagem Sonora da Nave (Auditada: ⚠️ Aprovada com Guardrails)
+- [x] `src/engine/audio.js`: som contínuo procedural da nave fora da faixa vocal (`lowpass ≤ 250 Hz` + sub-oscilador `68–88 Hz`) com grafo persistente, `navigator.audioSession.type = 'ambient'`, limitador suave (`DynamicsCompressorNode`), haptics curto com cooldown (`navigator.vibrate`), portais comuns silenciosos vs. portais especiais, transição de mundo em 3 tempos (`playWorldTransition`), assinatura do Boss (presença, pulsos discretos de carregamento do laser e captura/impacto) e controles independentes (`ambientEnabled`, `sfxEnabled`, `hapticsEnabled`, `lowStim`).
+- [x] `src/engine/game.js`, `src/ui/mission-controller.js`, `src/engine/crew.js`, `src/engine/progress.js`, `src/main.js`, `index.html`: integração completa no loop, pausa segura, `visibilitychange`/`pagehide`, mudança de mundo e 3 checkboxes independentes no modal de Ajustes.
+- [x] `tests/audio_direction.test.mjs` e `docs/GDD-trilha-do-foco.md`: cobertura unitária e registro documental.
 
 ## Plano de Correção P0 / P1 / P2 — Blocos Implementados
 - [x] **Bloco 1 — Toolchain reproduzível:** `package.json` (`devDependencies`: `eslint`, `playwright`; scripts `test:unit`, `test:e2e`, `validate`), `package-lock.json`, `.github/workflows/ci.yml`, `scripts/smoke-e2e.mjs` estrito e remoção do teste de lint com `t.skip` em `tests/audit_fixes.test.mjs`.

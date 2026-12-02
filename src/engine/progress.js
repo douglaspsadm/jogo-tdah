@@ -578,6 +578,9 @@ export function sanitizePreferences(raw) {
   const out = {};
   if (typeof raw.lowStim === 'boolean') out.lowStim = raw.lowStim;
   if (typeof raw.muted === 'boolean') out.muted = raw.muted;
+  if (typeof raw.ambientSound === 'boolean') out.ambientSound = raw.ambientSound;
+  if (typeof raw.sfxEnabled === 'boolean') out.sfxEnabled = raw.sfxEnabled;
+  if (typeof raw.hapticsEnabled === 'boolean') out.hapticsEnabled = raw.hapticsEnabled;
   if (typeof raw.tiltEnabled === 'boolean') out.tiltEnabled = raw.tiltEnabled;
   if (typeof raw.biomeIndex === 'number' && Number.isFinite(raw.biomeIndex)) {
     out.biomeIndex = Math.max(0, Math.min(3, Math.floor(raw.biomeIndex)));

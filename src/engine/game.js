@@ -271,6 +271,8 @@ export class FocusGameEngine {
     this.activeSpecimen = null;
     this.clearInputs();
     this.paused = true;
+    this.audio.stopShipAmbience?.();
+    this.audio.stopBossLaserCharge?.();
     this.audio.playRuleSwitch();
     const nextTarget = this.getCurrentTarget();
     this.announceEvent(`Novo alvo: ${nextTarget.name}.`, { force: true });
@@ -286,6 +288,8 @@ export class FocusGameEngine {
     if (this.running || this.completed) return;
     this.running = true;
     this.pausedAt = null;
+    this.audio.setPreferences?.({ lowStim: this.lowStim });
+    this.audio.startShipAmbience?.({ worldNumber: this.worldNumber });
     preloadSprites().then(() =>
       prewarmMissionSprites({
         biomeId: this.biome.id,
@@ -324,6 +328,8 @@ export class FocusGameEngine {
   destroy() {
     this.running = false;
     this.clearInputs();
+    this.audio.stopShipAmbience?.();
+    this.audio.stopBossLaserCharge?.();
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -369,12 +375,17 @@ export class FocusGameEngine {
     if (nextPaused && !this.paused) {
       this.pausedAt = now;
       this.clearInputs();
+      this.audio.stopShipAmbience?.();
+      this.audio.stopBossLaserCharge?.();
     } else if (!nextPaused && this.paused) {
       if (this.pausedAt !== null && this.activeSpecimen) {
         this.activeSpecimen.spawnedAt += Math.max(0, now - this.pausedAt);
       }
       this.pausedAt = null;
       this.lastTime = now;
+      if (this.running && !this.completed) {
+        this.audio.startShipAmbience?.({ worldNumber: this.worldNumber });
+      }
     }
     this.paused = nextPaused;
     if (!this.paused && this.running && !this.completed && !this.rafId && typeof requestAnimationFrame === 'function') {
@@ -385,6 +396,10 @@ export class FocusGameEngine {
   setLowStim(lowStim) {
     this.lowStim = Boolean(lowStim);
     this.reducedMotion = Boolean(this.lowStim || this.reducedMotionQuery?.matches);
+    this.audio.setPreferences?.({ lowStim: this.lowStim });
+    if (!this.lowStim && this.running && !this.paused && !this.completed && (this.phase === 'tutorial1' || this.phase === 'mission')) {
+      this.audio.startShipAmbience?.({ worldNumber: this.worldNumber });
+    }
   }
 
   setTiltEnabled(enabled) {
@@ -414,6 +429,7 @@ export class FocusGameEngine {
       this.paused = false;
       this.specimenSpawnTimerMs = 900;
       this.lastTime = performance.now();
+      this.audio.startShipAmbience?.({ worldNumber: this.worldNumber });
       this.onPhaseChange('mission', { target: this.getCurrentTarget() });
       if (this.running && !this.completed && !this.rafId && typeof requestAnimationFrame === 'function') {
         this.rafId = requestAnimationFrame(this.loop);
@@ -710,6 +726,17 @@ export class FocusGameEngine {
     const targetPilotLag = Math.max(-4, Math.min(4, -lateralDelta * 12));
     this.pilotLagX += (targetPilotLag - this.pilotLagX) * Math.min(1, dtSec * 6.5);
 
+    this.audio.updateShipAmbience?.({
+      speedRatio: pace.ratio,
+      steerDelta: lateralDelta,
+      bossLockOn: this.adaptive.bossLockOn,
+      active: !this.paused && (this.phase === 'tutorial1' || this.phase === 'mission'),
+    });
+    this.audio.updateBossLaserCharge?.(
+      this.adaptive.bossCharge,
+      Boolean(this.adaptive.bossActive && this.adaptive.bossLockOn && this.phase === 'mission' && !this.paused)
+    );
+
     // Movimento do Guardião (balança à frente na pista)
     this.bossSwayTime += dtSec * (1.2 + effSpeed * 0.7);
     this.bossX = Math.sin(this.bossSwayTime) * 0.42;
@@ -763,6 +790,7 @@ export class FocusGameEngine {
         if (!this.transitionPhase('intro2')) return;
         this.clearInputs();
         this.paused = true;
+        this.audio.stopShipAmbience?.();
         this.onPhaseChange('intro2', { target: this.getCurrentTarget() });
         return;
       }
@@ -793,7 +821,11 @@ export class FocusGameEngine {
       // Nos ~50% finais (48%–100%): o Guardião entra no horizonte para o encontro/sincronização!
       if (!this.adaptive.bossActive && this.missionElapsedMs >= this.missionDurationMs * 0.48) {
         activateBossChase(this.adaptive);
-        this.audio.playRuleSwitch();
+        if (typeof this.audio.playBossPresence === 'function') {
+          this.audio.playBossPresence();
+        } else {
+          this.audio.playRuleSwitch();
+        }
         const arrivalText = `${this.bossConfig?.name || 'Guardião'} no horizonte! Mantenha o ritmo para se conectar.`;
         this.feedbackBanner = {
           text: arrivalText,
@@ -857,13 +889,17 @@ export class FocusGameEngine {
         const dist = Math.abs(this.playerX - zObj.lane);
         const hit = dist <= 0.29;
         zObj.hit = hit;
+        const wasBossLockOn = this.adaptive.bossLockOn;
         if (this.phase === 'mission') {
           recordZoneEvent(this.adaptive, hit);
           this.checkAndTriggerBossCapture();
         }
         if (hit) {
           this.playerGlow = 1;
-          this.audio.playZoneHit();
+          const isSpecialPortal = Boolean(!wasBossLockOn && this.adaptive.bossLockOn);
+          if (typeof this.audio.playPortalPass === 'function') {
+            this.audio.playPortalPass({ special: isSpecialPortal });
+          }
           const px = this.projectTrackX(this.playerX, 0.88);
           const py = this.projectTrackY(0.88);
           this.spawnParticles(px, py, this.biome.zoneColor, 9);

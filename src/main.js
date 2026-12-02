@@ -134,6 +134,9 @@ const el = {
   btnCreateCrew: document.getElementById('btn-create-crew'),
   chkLowStim: document.getElementById('chk-low-stim'),
   chkTilt: document.getElementById('chk-tilt'),
+  chkAmbientSound: document.getElementById('chk-ambient-sound'),
+  chkSfxEnabled: document.getElementById('chk-sfx-enabled'),
+  chkHapticsEnabled: document.getElementById('chk-haptics-enabled'),
   sleepHygieneBanner: document.getElementById('sleep-hygiene-banner'),
   dailyDosagePill: document.getElementById('daily-dosage-pill'),
   btnChangeAge: document.getElementById('btn-change-age'),
@@ -821,6 +824,18 @@ function syncPreferencesToDom() {
   }
   el.chkLowStim.checked = savedLowStim;
   el.chkTilt.checked = Boolean(appState.store.preferences.tiltEnabled);
+  const ambientEnabled = appState.store.preferences.ambientSound !== false;
+  const sfxEnabled = appState.store.preferences.sfxEnabled !== false;
+  const hapticsEnabled = appState.store.preferences.hapticsEnabled !== false;
+  if (el.chkAmbientSound) el.chkAmbientSound.checked = ambientEnabled;
+  if (el.chkSfxEnabled) el.chkSfxEnabled.checked = sfxEnabled;
+  if (el.chkHapticsEnabled) el.chkHapticsEnabled.checked = hapticsEnabled;
+  audio.setPreferences?.({
+    ambientEnabled,
+    sfxEnabled,
+    hapticsEnabled,
+    lowStim: effectiveLowStim,
+  });
   audio.setMuted(Boolean(appState.store.preferences.muted));
   if (el.btnLowStimToggle) {
     el.btnLowStimToggle.setAttribute('aria-pressed', String(effectiveLowStim));
@@ -841,6 +856,7 @@ function setLowStimPreference(value, { persist = true, announce = false } = {}) 
   if (el.btnLowStimToggle) {
     el.btnLowStimToggle.setAttribute('aria-pressed', String(lowStim));
   }
+  audio.setPreferences?.({ lowStim });
   const activeEngine = missionController?.getEngine();
   if (activeEngine) activeEngine.setLowStim(lowStim);
   if (persist) persistRegistry();
@@ -1024,6 +1040,15 @@ el.btnCloseSettings.addEventListener('click', () => {
   }
   if (!el.chkTilt.disabled) {
     appState.store.preferences.tiltEnabled = el.chkTilt.checked;
+  }
+  if (el.chkAmbientSound) {
+    appState.store.preferences.ambientSound = el.chkAmbientSound.checked;
+  }
+  if (el.chkSfxEnabled) {
+    appState.store.preferences.sfxEnabled = el.chkSfxEnabled.checked;
+  }
+  if (el.chkHapticsEnabled) {
+    appState.store.preferences.hapticsEnabled = el.chkHapticsEnabled.checked;
   }
   const stageCfg = getStageConfig(appState.selectedStage);
   const unlockedBiomes = getUnlockedBiomeIds(appState.store.currentStage);
@@ -1361,10 +1386,16 @@ function handleAppBackgroundPause() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) handleAppBackgroundPause();
+  if (document.hidden) {
+    audio.stopShipAmbience?.();
+    audio.stopBossLaserCharge?.();
+    handleAppBackgroundPause();
+  }
 });
 window.addEventListener('blur', handleAppBackgroundPause);
 window.addEventListener('pagehide', () => {
+  audio.stopShipAmbience?.();
+  audio.stopBossLaserCharge?.();
   missionController.flushPendingAutosave();
   persistRegistry();
 });

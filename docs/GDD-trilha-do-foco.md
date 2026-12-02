@@ -161,3 +161,19 @@ O fluxo dentro da missão segue o *scaffolding* (uma regra por vez):
   - `dPrime`: Teoria de Detecção de Sinal (correção log-linear `+0.5 / +1`), exigindo `MIN_DPRIME_TRIALS_PER_TYPE = 4` alvos e 4 distratores (`null` abaixo disso).
 - **Observação regulatória (ANVISA RDC 657/2022 / CFP Res. 31/2022):** a faixa 75–85% é referência teórica da literatura usada apenas como parâmetro interno de calibração adaptativa — nunca promessa clínica ou diagnóstica.
 - **Recursos Implementados (Etapas 10–14 + Auditoria Técnica Rodadas 1–3 + Plano de Correção P0–P2):** Painel de Evolução (Expedição + Insígnias + Registro de Sessões com métricas recalculadas pelos contadores + Memória de Trabalho unitária), exclusão persistente verificável (`deleteCrewMemberPersisted`), retenção dos 366 dias mais recentes, Cartão A4 PDF (`beforeprint` + `@page`), check-in de energia gentil (`D-013`), check-in emocional 1 toque e `dailyTips` curados (`D-015`), proporção Go/No-Go progressiva (`D-016`), continuidade adaptativa conservadora (`D-017`), critério anti-AFK + pausa por inatividade (28s) com `tiltEngaged`, `inert` + Focus Trap, toast acessível sem `alert()`, TTS estritamente local (`localService === true`), cancelamento de áudio via `GainNode` mestre, ícones PWA `maskable` dedicados e `sw.js v23`.
+
+---
+
+## 8. Direção de Áudio — Paisagem Sonora da Nave (Auditada pelo `guardiao-padrao-ouro` · ⚠️ Aprovada com Guardrails)
+
+- **Princípio geral:** o áudio faz o jogador sentir que está viajando pelo espaço sem competir com outras experiências sonoras (como audiobooks/podcasts), valorizando também o silêncio. 100% procedural via Web Audio API (`src/engine/audio.js`, zero arquivos MP3/WAV no cache offline).
+- **Hierarquia em 4 camadas:**
+  1. **Ambiente (Nave e propulsores):** grafo persistente único (zero alocação por frame) com ruído marrom filtrado em passa-baixa (`lowpass ≤ 250 Hz`) + sub-oscilador senoidal discreto (`68–88 Hz`), modulando suavemente com velocidade e manobras laterais — mantendo limpa a faixa da voz humana (`300 Hz–3,4 kHz`).
+  2. **Interação (Acerto de alvo):** resposta rápida e satisfatória ("ver + ouvir + sentir") combinando dois tons curtos suaves com vibração tátil breve (`navigator.vibrate(18)` com *cooldown* de 120ms e fallback silencioso no iOS).
+  3. **Eventos (Portais e Mudança de mundo):** portais comuns permanecem silenciosos para evitar repetição; portais especiais (início da sintonia com o Guardião) têm assinatura cristalina própria; desbloqueio/chegada a um novo mundo dispara sequência ascendente de 3 tempos (*transição → descoberta → novo ambiente*).
+  4. **Perigo / Encontro (Boss / Guardião):** presença grave suave ao surgir no horizonte (~48% da missão), pulsos discretos progressivos de carregamento do feixe/laser (3 patamares limpos sem zumbido estridente) e assinatura expressiva de disparo/impacto/sincronização na captura.
+- **Guardrails de Acessibilidade e Convivência:**
+  - `navigator.audioSession.type = 'ambient'` quando suportado (não interrompe audiobooks/podcasts no mobile).
+  - Limitador suave (`DynamicsCompressorNode`) + 3 controles independentes no Modal de Ajustes (W3C COGA): **Som da nave (ambiente)**, **Efeitos de ação** e **Vibração (toque tátil)**, além do **Mudo em 1 toque (`🔊/🔇`)** no HUD.
+  - Desligamento automático do som contínuo da nave e da vibração no **Modo Baixo Estímulo (`lowStim`)**, `prefers-reduced-motion`, **Pausa Segura**, `visibilitychange` e `pagehide`.
+

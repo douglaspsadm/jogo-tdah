@@ -29,6 +29,9 @@ export function createCrewMemberData(ageId = 'kids', pilotId = 'raposa') {
     preferences: {
       lowStim: false,
       muted: false,
+      ambientSound: true,
+      sfxEnabled: true,
+      hapticsEnabled: true,
       tiltEnabled: false,
       biomeIndex: 0,
       selectedBiomeId: null,
